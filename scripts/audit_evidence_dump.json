@@ -1,21 +1,158 @@
 {
   "models": {
+    "crop_detector": {
+      "crop_detector": {
+        "crop": "crop_detector",
+        "architecture": "crop_detector",
+        "path": "models\\crop_detector",
+        "pth_exists": true,
+        "pth_size_bytes": 3843691,
+        "onnx_exists": false,
+        "onnx_size_bytes": 0,
+        "onnx_data_size_bytes": 0,
+        "onnx_int8_exists": false,
+        "onnx_int8_size_bytes": 0,
+        "confusion_matrix_exists": false,
+        "test_metrics": {
+          "test_accuracy": 0.9966666666666667,
+          "classification_report": {
+            "sugarcane": {
+              "precision": 1.0,
+              "recall": 0.99,
+              "f1-score": 0.9949748743718593,
+              "support": 100.0
+            },
+            "tomato": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1-score": 1.0,
+              "support": 100.0
+            },
+            "onion": {
+              "precision": 0.9900990099009901,
+              "recall": 1.0,
+              "f1-score": 0.9950248756218906,
+              "support": 100.0
+            },
+            "accuracy": 0.9966666666666667,
+            "macro avg": {
+              "precision": 0.9966996699669967,
+              "recall": 0.9966666666666667,
+              "f1-score": 0.9966665833312499,
+              "support": 300.0
+            },
+            "weighted avg": {
+              "precision": 0.9966996699669968,
+              "recall": 0.9966666666666667,
+              "f1-score": 0.99666658333125,
+              "support": 300.0
+            }
+          }
+        },
+        "calibration_metrics": null,
+        "training_config": null,
+        "training_history": null,
+        "config": null,
+        "classes": {
+          "0": "sugarcane",
+          "1": "tomato",
+          "2": "onion"
+        },
+        "num_classes": 3,
+        "param_count": 928739,
+        "buffer_count": 12146,
+        "total_state_dict_elements": 940885
+      }
+    },
     "onion": {
       "mobilenet_v3": {
         "crop": "onion",
         "architecture": "mobilenet_v3",
         "path": "models\\onion\\mobilenet_v3",
         "pth_exists": true,
-        "pth_size_bytes": 13079369,
+        "pth_size_bytes": 13079433,
         "onnx_exists": true,
-        "onnx_size_bytes": 368209,
+        "onnx_size_bytes": 25998603,
+        "onnx_data_size_bytes": 12825440,
+        "onnx_int8_exists": true,
+        "onnx_int8_size_bytes": 12433316,
+        "confusion_matrix_exists": false,
         "test_metrics": {
-          "test_accuracy": 0.95,
-          "macro_f1": 0.9494949494949495,
-          "macro_precision": 0.9583333333333334,
-          "macro_recall": 0.95
+          "test_accuracy": 0.9862,
+          "macro_f1": 0.9885,
+          "macro_precision": 0.9883,
+          "macro_recall": 0.9888,
+          "avg_latency_ms": 22.41,
+          "confusion_matrix": [
+            [
+              246,
+              6,
+              0,
+              1
+            ],
+            [
+              4,
+              228,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              115,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              197
+            ]
+          ],
+          "per_class": {
+            "Onion___healthy": {
+              "precision": 0.984,
+              "recall": 0.9723320158102767,
+              "f1-score": 0.9781312127236581,
+              "support": 253.0
+            },
+            "Onion___iris_yellow_virus": {
+              "precision": 0.9743589743589743,
+              "recall": 0.9827586206896551,
+              "f1-score": 0.9785407725321889,
+              "support": 232.0
+            },
+            "Onion___purple_blotch": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1-score": 1.0,
+              "support": 115.0
+            },
+            "Onion___stemphylium_blight": {
+              "precision": 0.9949494949494949,
+              "recall": 1.0,
+              "f1-score": 0.9974683544303797,
+              "support": 197.0
+            },
+            "accuracy": 0.986198243412798,
+            "macro avg": {
+              "precision": 0.9883271173271173,
+              "recall": 0.988772659124983,
+              "f1-score": 0.9885350849215566,
+              "support": 797.0
+            },
+            "weighted avg": {
+              "precision": 0.9862086983140934,
+              "recall": 0.986198243412798,
+              "f1-score": 0.9861855983304116,
+              "support": 797.0
+            }
+          }
         },
         "calibration_metrics": null,
+        "training_config": null,
+        "training_history": null,
+        "config": null,
         "classes": {
           "class_to_idx": {
             "Onion___healthy": 0,
@@ -30,9 +167,11 @@
             "3": "Onion___stemphylium_blight"
           }
         },
-        "num_classes": 2,
-        "param_count": 3400883,
-        "checkpoint_temperature": 2.2
+        "num_classes": 4,
+        "param_count": 3374516,
+        "buffer_count": 26367,
+        "total_state_dict_elements": 3400883,
+        "checkpoint_temperature": 1.3046599626541138
       }
     },
     "sugarcane": {
@@ -43,7 +182,11 @@
         "pth_exists": true,
         "pth_size_bytes": 19704712,
         "onnx_exists": true,
-        "onnx_size_bytes": 660446,
+        "onnx_size_bytes": 16629726,
+        "onnx_data_size_bytes": 15969280,
+        "onnx_int8_exists": true,
+        "onnx_int8_size_bytes": 16580026,
+        "confusion_matrix_exists": true,
         "test_metrics": {
           "model_architecture": "EfficientNet-B0",
           "checkpoint": "models\\sugarcane\\efficientnet_b0\\pipeline_trained\\best_model.pth",
@@ -167,6 +310,115 @@
           }
         },
         "calibration_metrics": null,
+        "training_config": {
+          "model_architecture": "EfficientNet-B0",
+          "num_classes": 5,
+          "input_resolution": [
+            224,
+            224
+          ],
+          "pretrained_weights": "EfficientNet_B0_Weights.DEFAULT (ImageNet-1K)",
+          "seed": 42,
+          "batch_size": 32,
+          "total_epochs": 5,
+          "head_epochs": 3,
+          "finetune_epochs": 2,
+          "head_lr": 0.001,
+          "finetune_lr": 0.0001,
+          "optimizer": "AdamW",
+          "weight_decay": 0.0001,
+          "scheduler": "CosineAnnealingLR",
+          "loss_function": "CrossEntropyLoss with balanced class weights and label_smoothing=0.1",
+          "class_weights": [
+            0.9581,
+            1.2131,
+            0.8814,
+            1.0226,
+            0.9248
+          ],
+          "execution_device": "CPU (Fallback: torch compiled without CUDA)",
+          "training_duration_seconds": 821.58,
+          "best_epoch": 5,
+          "best_val_macro_f1": 0.7501
+        },
+        "training_history": {
+          "epoch": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "stage": [
+            "Head_Warmup",
+            "Head_Warmup",
+            "Head_Warmup",
+            "FineTune_TopConv",
+            "FineTune_TopConv"
+          ],
+          "train_loss": [
+            1.3457,
+            1.0811,
+            1.0097,
+            0.983,
+            0.9718
+          ],
+          "train_acc": [
+            0.5115,
+            0.6954,
+            0.7201,
+            0.7461,
+            0.7387
+          ],
+          "val_loss": [
+            1.1535,
+            1.0347,
+            1.0122,
+            0.9893,
+            0.9672
+          ],
+          "val_acc": [
+            0.658,
+            0.7362,
+            0.7507,
+            0.7507,
+            0.7536
+          ],
+          "val_macro_f1": [
+            0.6525,
+            0.7349,
+            0.7483,
+            0.7465,
+            0.7501
+          ],
+          "learning_rate": [
+            0.000753,
+            0.000258,
+            1e-05,
+            5.1e-05,
+            1e-06
+          ]
+        },
+        "config": {
+          "model_architecture": "EfficientNet-B0",
+          "epochs": 1,
+          "batch_size": 32,
+          "initial_learning_rate": 0.0005,
+          "optimizer": "AdamW",
+          "scheduler": "CosineAnnealingLR",
+          "loss_function": "CrossEntropyLoss(label_smoothing=0.1)",
+          "num_classes": 5,
+          "classes": [
+            "Healthy",
+            "Mosaic",
+            "RedRot",
+            "Rust",
+            "Yellow"
+          ],
+          "device": "cpu",
+          "duration_seconds": 338.85,
+          "best_val_macro_f1": 0.9336
+        },
         "classes": {
           "class_to_idx": {
             "Healthy": 0,
@@ -183,8 +435,10 @@
             "4": "Yellow"
           }
         },
-        "num_classes": 2,
-        "param_count": 4470739,
+        "num_classes": 5,
+        "param_count": 4426113,
+        "buffer_count": 44626,
+        "total_state_dict_elements": 4470739,
         "checkpoint_epoch": 5
       },
       "mobilenet_v3": {
@@ -194,30 +448,75 @@
         "pth_exists": true,
         "pth_size_bytes": 15062357,
         "onnx_exists": true,
-        "onnx_size_bytes": 368213,
+        "onnx_size_bytes": 13194677,
+        "onnx_data_size_bytes": 12826464,
+        "onnx_int8_exists": true,
+        "onnx_int8_size_bytes": 12433581,
+        "confusion_matrix_exists": false,
         "test_metrics": null,
         "calibration_metrics": null,
-        "classes": null,
-        "num_classes": 0,
-        "param_count": 3401140,
+        "training_config": null,
+        "training_history": {
+          "train_loss": [
+            0.8405
+          ],
+          "train_acc": [
+            0.7957
+          ],
+          "val_loss": [
+            0.6964
+          ],
+          "val_acc": [
+            0.887
+          ],
+          "val_macro_f1": [
+            0.8831
+          ]
+        },
+        "config": {
+          "model_architecture": "MobileNetV3-Large",
+          "epochs": 1,
+          "batch_size": 32,
+          "initial_learning_rate": 0.0005,
+          "optimizer": "AdamW",
+          "scheduler": "CosineAnnealingLR",
+          "loss_function": "CrossEntropyLoss(label_smoothing=0.1)",
+          "num_classes": 5,
+          "classes": [
+            "Healthy",
+            "Mosaic",
+            "RedRot",
+            "Rust",
+            "Yellow"
+          ],
+          "device": "cpu",
+          "duration_seconds": 454.33,
+          "best_val_macro_f1": 0.8831
+        },
+        "classes": {
+          "class_to_idx": {
+            "Healthy": 0,
+            "Mosaic": 1,
+            "RedRot": 2,
+            "Rust": 3,
+            "Yellow": 4
+          },
+          "idx_to_class": {
+            "0": "Healthy",
+            "1": "Mosaic",
+            "2": "RedRot",
+            "3": "Rust",
+            "4": "Yellow"
+          }
+        },
+        "num_classes": 5,
+        "param_count": 3374773,
+        "buffer_count": 26367,
+        "total_state_dict_elements": 3401140,
         "checkpoint_epoch": 1
       }
     },
     "tomato": {
-      "efficientnet_b0": {
-        "crop": "tomato",
-        "architecture": "efficientnet_b0",
-        "path": "models\\tomato\\efficientnet_b0",
-        "pth_exists": false,
-        "pth_size_bytes": 0,
-        "onnx_exists": false,
-        "onnx_size_bytes": 0,
-        "test_metrics": null,
-        "calibration_metrics": null,
-        "classes": null,
-        "num_classes": 0,
-        "param_count": 0
-      },
       "mobilenet_v3": {
         "crop": "tomato",
         "architecture": "mobilenet_v3",
@@ -225,7 +524,11 @@
         "pth_exists": true,
         "pth_size_bytes": 16324894,
         "onnx_exists": true,
-        "onnx_size_bytes": 368234,
+        "onnx_size_bytes": 13199818,
+        "onnx_data_size_bytes": 12831584,
+        "onnx_int8_exists": true,
+        "onnx_int8_size_bytes": 12434906,
+        "confusion_matrix_exists": true,
         "test_metrics": {
           "model_architecture": "MobileNetV3-Large",
           "checkpoint": "models\\tomato\\mobilenet_v3\\best_model.pth",
@@ -421,151 +724,7 @@
               35
             ]
           ],
-          "misclassifications_count": 125,
-          "calibration": {
-            "uncalibrated": {
-              "temperature": 1.0,
-              "ece": 0.1059,
-              "is_well_calibrated": false,
-              "bin_details": [
-                {
-                  "bin_range": "0.1-0.2",
-                  "sample_count": 2,
-                  "avg_confidence": 0.1865,
-                  "accuracy": 0.0,
-                  "calibration_gap": 0.1865
-                },
-                {
-                  "bin_range": "0.2-0.3",
-                  "sample_count": 31,
-                  "avg_confidence": 0.2511,
-                  "accuracy": 0.3548,
-                  "calibration_gap": 0.1037
-                },
-                {
-                  "bin_range": "0.3-0.4",
-                  "sample_count": 72,
-                  "avg_confidence": 0.3558,
-                  "accuracy": 0.3889,
-                  "calibration_gap": 0.0331
-                },
-                {
-                  "bin_range": "0.4-0.5",
-                  "sample_count": 65,
-                  "avg_confidence": 0.4504,
-                  "accuracy": 0.5385,
-                  "calibration_gap": 0.088
-                },
-                {
-                  "bin_range": "0.5-0.6",
-                  "sample_count": 50,
-                  "avg_confidence": 0.552,
-                  "accuracy": 0.72,
-                  "calibration_gap": 0.168
-                },
-                {
-                  "bin_range": "0.6-0.7",
-                  "sample_count": 43,
-                  "avg_confidence": 0.644,
-                  "accuracy": 0.814,
-                  "calibration_gap": 0.17
-                },
-                {
-                  "bin_range": "0.7-0.8",
-                  "sample_count": 53,
-                  "avg_confidence": 0.7535,
-                  "accuracy": 0.9057,
-                  "calibration_gap": 0.1522
-                },
-                {
-                  "bin_range": "0.8-0.9",
-                  "sample_count": 39,
-                  "avg_confidence": 0.8476,
-                  "accuracy": 0.9487,
-                  "calibration_gap": 0.1011
-                },
-                {
-                  "bin_range": "0.9-1.0",
-                  "sample_count": 45,
-                  "avg_confidence": 0.9343,
-                  "accuracy": 1.0,
-                  "calibration_gap": 0.0657
-                }
-              ]
-            },
-            "calibrated": {
-              "temperature": 0.835,
-              "ece": 0.053,
-              "is_well_calibrated": true,
-              "ece_reduction_pct": 49.95,
-              "bin_details": [
-                {
-                  "bin_range": "0.1-0.2",
-                  "sample_count": 1,
-                  "avg_confidence": 0.196,
-                  "accuracy": 0.0,
-                  "calibration_gap": 0.196
-                },
-                {
-                  "bin_range": "0.2-0.3",
-                  "sample_count": 24,
-                  "avg_confidence": 0.2592,
-                  "accuracy": 0.3333,
-                  "calibration_gap": 0.0741
-                },
-                {
-                  "bin_range": "0.3-0.4",
-                  "sample_count": 40,
-                  "avg_confidence": 0.3573,
-                  "accuracy": 0.325,
-                  "calibration_gap": 0.0323
-                },
-                {
-                  "bin_range": "0.4-0.5",
-                  "sample_count": 66,
-                  "avg_confidence": 0.4467,
-                  "accuracy": 0.4394,
-                  "calibration_gap": 0.0073
-                },
-                {
-                  "bin_range": "0.5-0.6",
-                  "sample_count": 52,
-                  "avg_confidence": 0.5554,
-                  "accuracy": 0.6731,
-                  "calibration_gap": 0.1177
-                },
-                {
-                  "bin_range": "0.6-0.7",
-                  "sample_count": 47,
-                  "avg_confidence": 0.6515,
-                  "accuracy": 0.7021,
-                  "calibration_gap": 0.0507
-                },
-                {
-                  "bin_range": "0.7-0.8",
-                  "sample_count": 41,
-                  "avg_confidence": 0.753,
-                  "accuracy": 0.8293,
-                  "calibration_gap": 0.0763
-                },
-                {
-                  "bin_range": "0.8-0.9",
-                  "sample_count": 57,
-                  "avg_confidence": 0.8537,
-                  "accuracy": 0.9123,
-                  "calibration_gap": 0.0586
-                },
-                {
-                  "bin_range": "0.9-1.0",
-                  "sample_count": 72,
-                  "avg_confidence": 0.9515,
-                  "accuracy": 0.9861,
-                  "calibration_gap": 0.0346
-                }
-              ]
-            },
-            "optimal_temperature": 0.835
-          }
+          "misclassifications_count": 125
         },
         "calibration_metrics": {
           "uncalibrated": {
@@ -711,6 +870,86 @@
           },
           "optimal_temperature": 0.835
         },
+        "training_config": {
+          "model_architecture": "MobileNetV3-Large",
+          "arch_key": "mobilenet_v3",
+          "num_classes": 10,
+          "input_resolution": [
+            224,
+            224
+          ],
+          "pretrained_weights": "MobileNetV3-Large ImageNet-1K pretrained weights",
+          "seed": 42,
+          "batch_size": 32,
+          "total_epochs": 3,
+          "head_epochs": 2,
+          "finetune_epochs": 1,
+          "head_lr": 0.001,
+          "finetune_lr": 0.0001,
+          "optimizer": "AdamW",
+          "weight_decay": 0.0001,
+          "scheduler": "CosineAnnealingLR",
+          "loss_function": "CrossEntropyLoss with balanced class weights and label_smoothing=0.1",
+          "class_weights": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "execution_device": "CPU (Fallback: torch compiled without CUDA)",
+          "training_duration_seconds": 160.19,
+          "best_epoch": 3,
+          "best_val_macro_f1": 0.7009
+        },
+        "training_history": {
+          "epoch": [
+            1,
+            2,
+            3
+          ],
+          "stage": [
+            "Head_Warmup",
+            "Head_Warmup",
+            "FineTune_TopConv"
+          ],
+          "train_loss": [
+            1.6868,
+            1.0869,
+            0.9815
+          ],
+          "train_acc": [
+            0.524,
+            0.7727,
+            0.834
+          ],
+          "val_loss": [
+            2.0291,
+            1.543,
+            1.222
+          ],
+          "val_acc": [
+            0.3925,
+            0.55,
+            0.7125
+          ],
+          "val_macro_f1": [
+            0.2828,
+            0.4811,
+            0.7009
+          ],
+          "learning_rate": [
+            0.000505,
+            1e-05,
+            1e-06
+          ]
+        },
+        "config": null,
         "classes": {
           "class_to_idx": {
             "Bacterial_spot": 0,
@@ -740,13 +979,1052 @@
           "crop": "tomato",
           "description": "10-Class PlantVillage Tomato Pathology Dataset"
         },
-        "num_classes": 5,
-        "param_count": 3402425,
+        "num_classes": 10,
+        "param_count": 3376058,
+        "buffer_count": 26367,
+        "total_state_dict_elements": 3402425,
         "checkpoint_epoch": 3
       }
-    }
+    },
+    "root_onnx_files": [
+      {
+        "filename": "onion_mobilenetv3_large_int8.onnx",
+        "path": "models\\onion_mobilenetv3_large_int8.onnx",
+        "size_bytes": 12433316
+      },
+      {
+        "filename": "sugarcane_mobilenetv3_int8.onnx",
+        "path": "models\\sugarcane_mobilenetv3_int8.onnx",
+        "size_bytes": 12433581
+      },
+      {
+        "filename": "tomato_mobilenetv3_int8.onnx",
+        "path": "models\\tomato_mobilenetv3_int8.onnx",
+        "size_bytes": 12434906
+      }
+    ]
   },
   "routes": [
+    {
+      "path": "/api/v1/auth/register",
+      "name": "register_user",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/login",
+      "name": "login",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/me",
+      "name": "read_user_me",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farmer/profile",
+      "name": "get_farmer_profile",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Farmer Profile"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farmer/profile",
+      "name": "update_farmer_profile",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Farmer Profile"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farmers/profile",
+      "name": "get_farmer_profile",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Farmer Profile"
+      ],
+      "summary": "",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/v1/farmers/profile",
+      "name": "update_farmer_profile",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Farmer Profile"
+      ],
+      "summary": "",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/v1/farms",
+      "name": "create_farm",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Farm Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farms",
+      "name": "list_farms",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Farm Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farms/{farm_id}",
+      "name": "get_farm",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Farm Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farms/{farm_id}",
+      "name": "update_farm",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Farm Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farms/{farm_id}",
+      "name": "delete_farm",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Farm Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farms/{farm_id}/crops",
+      "name": "create_crop_cycle",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop-Cycle Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/farms/{farm_id}/crops",
+      "name": "list_crop_cycles_for_farm",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop-Cycle Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/crops/{crop_id}",
+      "name": "get_crop_cycle",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop-Cycle Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/crops/{crop_id}",
+      "name": "update_crop_cycle",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Crop-Cycle Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/crops/{crop_id}",
+      "name": "delete_crop_cycle",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Crop-Cycle Management"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diagnostics/predict",
+      "name": "predict_crop_disease",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/v1/diagnose/predict",
+      "name": "predict_crop_disease",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "Direct ML model inference endpoint for crop disease diagnosis",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/crops/{crop_id}/diagnoses",
+      "name": "create_crop_diagnosis",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "Submit crop leaf image for AI diagnosis",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/crops/{crop_id}/diagnoses",
+      "name": "list_crop_diagnoses",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "List all diagnostic records for a specific crop cycle",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diagnostics",
+      "name": "list_farmer_diagnostics",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "List all diagnostic records for authenticated farmer",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diagnostics/{diagnosis_id}",
+      "name": "get_diagnosis_detail",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "Get details of a specific diagnosis",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diagnostics/{diagnosis_id}",
+      "name": "delete_diagnosis",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "Delete a diagnostic record and its uploaded file",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diagnostics/{diagnosis_id}/pdf",
+      "name": "download_diagnosis_pdf",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/v1/diagnose/{diagnosis_id}/pdf",
+      "name": "download_diagnosis_pdf",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "Download Official Field Diagnostic Advisory PDF for a saved diagnosis",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diseases",
+      "name": "list_diseases",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "List all agricultural disease knowledge records",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diseases/search",
+      "name": "search_diseases",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Search disease knowledge across names, symptoms, causes, and pathogens",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diseases/{disease_id}",
+      "name": "get_disease_by_id",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Retrieve detailed disease knowledge by disease_id",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diseases/crop/{crop_name}",
+      "name": "get_diseases_by_crop",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Retrieve all disease knowledge entries for a specific crop",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/diseases/{disease_id}/rag",
+      "name": "get_disease_rag_document",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Retrieve RAG-ready document representation of disease knowledge",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/advisory/generate",
+      "name": "generate_agricultural_advisory",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural Advisory Engine"
+      ],
+      "summary": "Generate Context-Aware Agricultural Advisory",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/advisory/weather",
+      "name": "get_farm_microclimate",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Advisory Engine"
+      ],
+      "summary": "Retrieve Farm Microclimate & Spray Window Status",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/advisory/pdf",
+      "name": "generate_advisory_pdf_report",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural Advisory Engine"
+      ],
+      "summary": "Download Official Multilingual Field Advisory PDF",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/chat",
+      "name": "chat_with_assistant",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Interactive Multilingual Agricultural Chat (Multi-turn RAG)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/query",
+      "name": "query_assistant",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Direct Stateless Agronomic Query",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/multimodal-chat",
+      "name": "multimodal_chat",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Multimodal Conversational AI & LLM Agent Orchestrator",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/chat-stream",
+      "name": "chat_stream",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "ChatGPT-Style Real-time Streaming Response (Server-Sent Events)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/chunks",
+      "name": "list_knowledge_chunks",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "List Indexed Knowledge Chunks",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/weather/current",
+      "name": "get_current_weather",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Microclimate & Weather"
+      ],
+      "summary": "Get Current Weather & Soil Telemetry",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/weather/forecast",
+      "name": "get_weather_forecast",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Microclimate & Weather"
+      ],
+      "summary": "Get Agricultural Weather Forecast",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/weather/district/{district_name}",
+      "name": "get_district_weather",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Microclimate & Weather"
+      ],
+      "summary": "Get Weather for Maharashtra District",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/weather/locations",
+      "name": "list_weather_locations",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Microclimate & Weather"
+      ],
+      "summary": "List Pre-Configured Maharashtra Districts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/weather/historical",
+      "name": "get_historical_weather",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Microclimate & Weather"
+      ],
+      "summary": "Query Historical Weather Telemetry",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/weather/alerts",
+      "name": "get_weather_alerts",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Microclimate & Weather"
+      ],
+      "summary": "Get Meteorological Alerts & Government Warnings",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/multimodal/predict",
+      "name": "predict_multimodal_crop_health",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Multimodal Crop-Health Prediction Engine"
+      ],
+      "summary": "Execute Multimodal Crop-Health Diagnostic Forward Pass",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/multimodal/weather-risk",
+      "name": "assess_standalone_weather_risk",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Multimodal Crop-Health Prediction Engine"
+      ],
+      "summary": "Evaluate Standalone Environmental Crop-Health & Disease Risk",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/multimodal/crops",
+      "name": "list_multimodal_crops",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Multimodal Crop-Health Prediction Engine"
+      ],
+      "summary": "Get Supported Crops and Context Metadata Options",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/crop-health/crop-health/predict",
+      "name": "predict_crop_health",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Unified Multi-Crop Health Prediction"
+      ],
+      "summary": "",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/v1/crop-health/predict",
+      "name": "predict_crop_health",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Unified Multi-Crop Health Prediction"
+      ],
+      "summary": "Unified Multi-Crop Health Prediction Endpoint",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/models",
+      "name": "list_models",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "AI Models & Architecture"
+      ],
+      "summary": "List all deployed crop disease models",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/models/{crop}",
+      "name": "get_model_by_crop",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "AI Models & Architecture"
+      ],
+      "summary": "Get metadata for a specific crop model",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications",
+      "name": "list_notifications",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "List user notifications",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications/unread-count",
+      "name": "get_unread_count",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "Get unread notifications count",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications/{notification_id}/read",
+      "name": "mark_as_read",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "Mark notification as read",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications/create",
+      "name": "create_notification",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "Dispatch new alert (Admin/System)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/experts/request-review",
+      "name": "request_expert_review",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Expert Review & Verification"
+      ],
+      "summary": "Farmer requests human expert review",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/experts/pending-reviews",
+      "name": "list_pending_reviews",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Expert Review & Verification"
+      ],
+      "summary": "List pending reviews (Experts/Admins)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/experts/reviews/{review_id}/submit",
+      "name": "submit_expert_evaluation",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Expert Review & Verification"
+      ],
+      "summary": "Submit expert review evaluation",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/telemetry",
+      "name": "get_system_telemetry",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Platform telemetry and runtime health",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/summary",
+      "name": "get_system_summary",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "System business summary counts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/audit-logs",
+      "name": "get_audit_logs",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "List security and admin audit logs",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/users",
+      "name": "list_users",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "List all platform users",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/risk/environmental",
+      "name": "evaluate_environmental_risk",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Environmental Disease Risk"
+      ],
+      "summary": "Assess environmental disease risk",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/risk/districts",
+      "name": "list_monitored_districts",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Environmental Disease Risk"
+      ],
+      "summary": "List monitored Maharashtra districts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/sync/push",
+      "name": "push_offline_records",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Offline Edge Synchronization"
+      ],
+      "summary": "Push offline captured diagnoses and records to central backend",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/sync/pull",
+      "name": "pull_master_catalog",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Offline Edge Synchronization"
+      ],
+      "summary": "Pull latest master crop catalogs and model hashes for edge cache",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/devices",
+      "name": "register_iot_device",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Register a new physical IoT sensor node",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/devices",
+      "name": "list_iot_devices",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "List registered IoT sensor nodes",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/devices/{device_id}",
+      "name": "get_iot_device",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Get IoT device details",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/devices/{device_id}",
+      "name": "update_iot_device",
+      "methods": [
+        "PATCH"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Update IoT device configuration",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/devices/{device_id}",
+      "name": "delete_iot_device",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Decommission or delete an IoT sensor node",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/telemetry",
+      "name": "ingest_iot_telemetry",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Direct sensor telemetry ingest endpoint",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/lorawan/uplink",
+      "name": "ingest_lorawan_uplink",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "LoRaWAN Webhook Ingest (ChirpStack / The Things Network)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/farms/{farm_id}/latest",
+      "name": "get_farm_latest_telemetry",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Get latest in-situ telemetry observation for a farm",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/farms/{farm_id}/history",
+      "name": "get_farm_telemetry_history",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Get historical telemetry time-series for a farm",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/iot/farms/{farm_id}/summary",
+      "name": "get_farm_iot_summary",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "IoT & In-Situ Farm Telemetry"
+      ],
+      "summary": "Get 24h rolling in-situ agronomic summary & spray risk",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/health",
+      "name": "api_v1_health",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/diseases",
+      "name": "list_diseases",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "List all agricultural disease knowledge records",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/diseases/search",
+      "name": "search_diseases",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Search disease knowledge across names, symptoms, causes, and pathogens",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/diseases/{disease_id}",
+      "name": "get_disease_by_id",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Retrieve detailed disease knowledge by disease_id",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/diseases/crop/{crop_name}",
+      "name": "get_diseases_by_crop",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Retrieve all disease knowledge entries for a specific crop",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/diseases/{disease_id}/rag",
+      "name": "get_disease_rag_document",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Disease Knowledge Base"
+      ],
+      "summary": "Retrieve RAG-ready document representation of disease knowledge",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/crop-health/crop-health/predict",
+      "name": "predict_crop_health",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Unified Multi-Crop Health Prediction"
+      ],
+      "summary": "",
+      "include_in_schema": false
+    },
+    {
+      "path": "/api/crop-health/predict",
+      "name": "predict_crop_health",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Unified Multi-Crop Health Prediction"
+      ],
+      "summary": "Unified Multi-Crop Health Prediction Endpoint",
+      "include_in_schema": true
+    },
     {
       "path": "/",
       "name": "root",
@@ -756,7 +2034,8 @@
       "tags": [
         "System"
       ],
-      "summary": ""
+      "summary": "",
+      "include_in_schema": true
     },
     {
       "path": "/health",
@@ -767,15 +2046,44 @@
       "tags": [
         "System"
       ],
-      "summary": ""
+      "summary": "",
+      "include_in_schema": true
+    }
+  ],
+  "mounts": [
+    {
+      "path": "/uploads",
+      "name": "uploads",
+      "type": "Mount"
+    },
+    {
+      "path": "/models",
+      "name": "models",
+      "type": "Mount"
+    },
+    {
+      "path": "/assets",
+      "name": "assets",
+      "type": "Mount"
+    },
+    {
+      "path": "/dashboard",
+      "name": "dashboard",
+      "type": "Mount"
     }
   ],
   "database_tables": [
     "disease_knowledge",
     "users",
+    "weather_observations",
+    "audit_logs",
     "farms",
     "crop_cycles",
-    "diagnoses"
+    "iot_devices",
+    "diagnoses",
+    "iot_telemetry",
+    "expert_reviews",
+    "notifications"
   ],
   "datasets": {
     "onion": {
@@ -783,6 +2091,9 @@
         "datasets\\processed\\onion\\test_manifest.csv",
         "datasets\\processed\\onion\\train_manifest.csv",
         "datasets\\processed\\onion\\val_manifest.csv"
+      ],
+      "json_files": [
+        "datasets\\processed\\onion\\class_mapping.json"
       ],
       "image_file_count": 920
     },
@@ -792,21 +2103,123 @@
         "datasets\\processed\\sugarcane\\train_manifest.csv",
         "datasets\\processed\\sugarcane\\val_manifest.csv"
       ],
+      "json_files": [
+        "datasets\\processed\\sugarcane\\class_mapping.json"
+      ],
       "image_file_count": 0
     },
     "tomato": {
       "manifests": [
+        "datasets\\processed\\tomato\\balanced\\test_manifest.csv",
+        "datasets\\processed\\tomato\\balanced\\train_manifest.csv",
+        "datasets\\processed\\tomato\\balanced\\val_manifest.csv",
         "datasets\\processed\\tomato\\test_balanced.csv",
         "datasets\\processed\\tomato\\test_manifest.csv",
         "datasets\\processed\\tomato\\train_balanced.csv",
         "datasets\\processed\\tomato\\train_manifest.csv",
         "datasets\\processed\\tomato\\val_balanced.csv",
-        "datasets\\processed\\tomato\\val_manifest.csv",
-        "datasets\\processed\\tomato\\balanced\\test_manifest.csv",
-        "datasets\\processed\\tomato\\balanced\\train_manifest.csv",
-        "datasets\\processed\\tomato\\balanced\\val_manifest.csv"
+        "datasets\\processed\\tomato\\val_manifest.csv"
+      ],
+      "json_files": [
+        "datasets\\processed\\tomato\\balanced\\class_mapping.json",
+        "datasets\\processed\\tomato\\class_mapping.json",
+        "datasets\\processed\\tomato\\dataset_summary.json"
       ],
       "image_file_count": 0
+    },
+    "processed_files": [
+      {
+        "path": "datasets\\processed\\multimodal_weather_crop_health_dataset.csv",
+        "size_bytes": 3935
+      }
+    ],
+    "reports": {
+      "manifests": [
+        "datasets\\reports\\confusion_matrix_efficientnet_b0.csv",
+        "datasets\\reports\\confusion_matrix_mobilenet_v3.csv",
+        "datasets\\reports\\crop_suitability_matrix.csv",
+        "datasets\\reports\\dataset_audit_classes.csv",
+        "datasets\\reports\\dataset_integrity_report.csv",
+        "datasets\\reports\\model_comparison_benchmark.csv"
+      ],
+      "json_files": [
+        "datasets\\reports\\dataset_summary.json",
+        "datasets\\reports\\test_metrics_efficientnet_b0.json",
+        "datasets\\reports\\test_metrics_mobilenet_v3.json"
+      ],
+      "image_file_count": 10
+    },
+    "onion_dataset": {
+      "image_file_count": 10642,
+      "subdirectories": {
+        "annotations": {
+          "manifests": [],
+          "json_files": [
+            "onion_dataset\\annotations\\dataset_summary.json"
+          ],
+          "image_file_count": 0
+        },
+        "manifests": {
+          "manifests": [
+            "onion_dataset\\manifests\\onion_dataset_manifest.csv"
+          ],
+          "json_files": [],
+          "image_file_count": 0
+        },
+        "processed": {
+          "manifests": [],
+          "json_files": [],
+          "image_file_count": 5317
+        },
+        "raw": {
+          "manifests": [],
+          "json_files": [],
+          "image_file_count": 5317
+        },
+        "reports": {
+          "manifests": [],
+          "json_files": [
+            "onion_dataset\\reports\\gradcam_samples\\gradcam_verification_report.json",
+            "onion_dataset\\reports\\multimodal_comparison_report.json",
+            "onion_dataset\\reports\\quality_control_report.json",
+            "onion_dataset\\reports\\training_report.json"
+          ],
+          "image_file_count": 8
+        }
+      }
+    },
+    "raw_data": {
+      "image_file_count": 20667,
+      "subdirectories": {
+        "sugarcane": {
+          "manifests": [],
+          "json_files": [],
+          "image_file_count": 2521
+        },
+        "tomato": {
+          "manifests": [],
+          "json_files": [],
+          "image_file_count": 18146
+        }
+      },
+      "top_level_files": [
+        {
+          "path": "data\\raw\\.gitkeep",
+          "size_bytes": 21
+        },
+        {
+          "path": "data\\raw\\chiili and onion plant leaf images.pdf",
+          "size_bytes": 2749249
+        },
+        {
+          "path": "data\\raw\\PlantDoc-Dataset-master.zip",
+          "size_bytes": 984413268
+        },
+        {
+          "path": "data\\raw\\PlantVillage-Dataset-master.zip",
+          "size_bytes": 2504302720
+        }
+      ]
     }
   }
 }
