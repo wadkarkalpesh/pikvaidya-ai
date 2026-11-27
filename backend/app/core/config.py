@@ -1,5 +1,5 @@
 import logging
-from typing import List, Union
+from typing import List, Optional, Union
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = INSECURE_DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    LORAWAN_WEBHOOK_SECRET: Optional[str] = None
     
     # Database
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pikvaidya"
@@ -36,6 +37,14 @@ class Settings(BaseSettings):
     CONFIDENCE_THRESHOLD_HIGH: float = 0.75
     CONFIDENCE_THRESHOLD_MODERATE: float = 0.50
 
+    # Optional External LLM Providers for Conversational Synthesis
+    OPENAI_API_KEY: Optional[str] = None
+    OPENAI_MODEL: str = "gpt-4o-mini"
+    GEMINI_API_KEY: Optional[str] = None
+    GEMINI_MODEL: str = "gemini-2.0-flash"
+    OLLAMA_BASE_URL: Optional[str] = None
+    OLLAMA_MODEL: str = "llama3.1"
+
     # CORS Configuration
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
@@ -49,10 +58,10 @@ class Settings(BaseSettings):
     def validate_secret_key(cls, v: str, info) -> str:
         # Check environment from data if available
         env = info.data.get("ENVIRONMENT", "development").lower() if info.data else "development"
-        if env == "production":
+        if env in ("production", "staging"):
             if not v or v == INSECURE_DEFAULT_SECRET_KEY or len(v) < 32:
                 raise ValueError(
-                    "Production security violation: A secure, non-default SECRET_KEY of at least 32 characters must be configured in environment."
+                    f"{env.capitalize()} security violation: A secure, non-default SECRET_KEY of at least 32 characters must be configured in environment."
                 )
         return v
 
@@ -60,9 +69,9 @@ class Settings(BaseSettings):
     @classmethod
     def validate_cors(cls, v: List[str], info) -> List[str]:
         env = info.data.get("ENVIRONMENT", "development").lower() if info.data else "development"
-        if env == "production" and "*" in v:
+        if env in ("production", "staging") and any(origin.strip() == "*" for origin in v):
             raise ValueError(
-                "Production security violation: Wildcard CORS ('*') is forbidden in production environment."
+                f"{env.capitalize()} security violation: Wildcard CORS ('*') is forbidden in {env} environment."
             )
         return v
 

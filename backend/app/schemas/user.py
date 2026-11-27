@@ -16,7 +16,6 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=6)
     preferred_language: str = Field(default="en", max_length=10)
-    role: Optional[UserRole] = UserRole.FARMER
 
 
 class UserUpdate(BaseModel):

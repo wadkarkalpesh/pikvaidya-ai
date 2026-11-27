@@ -1,27 +1,82 @@
-import React, { useState } from 'react';
-import { X, UserCheck, Send, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, UserCheck, Send, CheckCircle2, Info } from 'lucide-react';
+import { authHeaders, getAuthToken } from '../utils/chatStorage';
 
 export default function KvkModal({
   isOpen,
   onClose,
   diagResult,
   district,
-  lang
+  memory,
+  lang,
+  t
 }) {
-  const [farmerName, setFarmerName] = useState('');
-  const [mobileNumber, setMobileNumber] = useState('');
+  const [farmerName, setFarmerName] = useState(memory?.farmer_name || '');
+  const [mobileNumber, setMobileNumber] = useState(memory?.mobile || '');
   const [remarks, setRemarks] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setFarmerName(memory?.farmer_name || '');
+      setMobileNumber(memory?.mobile || '');
+      setRemarks('');
+      setSubmitted(false);
+      setErrorMsg('');
+    }
+  }, [isOpen, memory]);
 
   if (!isOpen || !diagResult) return null;
 
-  const handleSubmit = (e) => {
+  const cropKey = (diagResult.crop || 'sugarcane').toLowerCase();
+  const cropName = t[cropKey] || cropKey;
+  const diseaseName =
+    (lang === 'mr' && diagResult.disease_name_mr) ||
+    (lang === 'hi' && diagResult.disease_name_hi) ||
+    diagResult.disease_name_en ||
+    diagResult.predicted_class ||
+    '';
+  const hasAuthAndDiagId = Boolean(getAuthToken() && diagResult.diagnosis_id);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      onClose();
-    }, 2200);
+    setSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      if (hasAuthAndDiagId) {
+        const res = await fetch('/api/v1/experts/request-review', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            diagnosis_id: Number(diagResult.diagnosis_id),
+            farmer_notes: [
+              farmerName ? `Farmer: ${farmerName}` : '',
+              mobileNumber ? `Mobile: ${mobileNumber}` : '',
+              district ? `District: ${district}` : '',
+              remarks.trim()
+            ]
+              .filter(Boolean)
+              .join(' | ')
+          })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || t.errorGeneric);
+        }
+      }
+      setSubmitted(true);
+      setTimeout(() => {
+        setSubmitted(false);
+        onClose();
+      }, 2000);
+    } catch (err) {
+      setErrorMsg(err.message || t.errorGeneric);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -30,9 +85,9 @@ export default function KvkModal({
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <UserCheck size={20} color="var(--accent-terracotta)" />
-            <h3>{lang === 'mr' ? 'KVK कृषी तज्ज्ञ पडताळणी' : 'KVK Expert Escalation Referral'}</h3>
+            <h3>{t.kvkTitle}</h3>
           </div>
-          <button className="modal-close-btn" onClick={onClose}>
+          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </div>
@@ -40,81 +95,74 @@ export default function KvkModal({
         <div className="modal-body">
           {submitted ? (
             <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
-              <CheckCircle2 size={48} color="var(--accent-green)" style={{ margin: '0 auto 0.75rem auto' }} />
-              <h4 style={{ fontSize: '1.1rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                {lang === 'mr' ? 'प्रकरण यशस्वीरित्या पाठवले गेले!' : 'Case Successfully Escalated!'}
+              <CheckCircle2 size={46} color="var(--accent-green)" style={{ margin: '0 auto 0.75rem auto' }} />
+              <h4 style={{ fontSize: '1.05rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                {t.kvkSuccessTitle}
               </h4>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                {lang === 'mr'
-                  ? 'आपला अहवाल आणि Grad-CAM पुरावे स्थानिक कृषी विज्ञान केंद्रातील तज्ज्ञांना पाठवले आहेत. लवकरच संपर्क केला जाईल.'
-                  : 'Your diagnostic evidence, leaf photo, and Grad-CAM saliency have been forwarded to the District KVK Pathologist.'}
+                {t.kvkSuccessBody}
               </p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {/* Diagnosis Summary Pill */}
-              <div style={{ background: 'var(--bg-secondary)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', fontSize: '0.8125rem' }}>
-                <div><strong>Crop:</strong> {diagResult.crop?.toUpperCase()}</div>
-                <div><strong>AI Diagnosis:</strong> {diagResult.predicted_class} ({(diagResult.confidence * 100).toFixed(1)}%)</div>
-                <div><strong>District:</strong> {district?.toUpperCase() || 'MAHARASHTRA'}</div>
+            <form onSubmit={handleSubmit} className="memory-form">
+              <div className="kvk-summary-pill">
+                <div>
+                  <strong>{t.cropLabel}:</strong> {cropName}
+                </div>
+                <div>
+                  <strong>{t.conditionLabel}:</strong> {diseaseName}
+                </div>
+                <div>
+                  <strong>{t.districtLabel}:</strong> {(district || 'pune').toUpperCase()}
+                </div>
               </div>
 
-              <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {lang === 'mr' ? 'शेतकऱ्याचे नाव (Farmer Name)' : 'Farmer Name'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Ramesh Patil"
-                  value={farmerName}
-                  onChange={(e) => setFarmerName(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-medium)', fontSize: '0.85rem' }}
-                />
+              {!hasAuthAndDiagId && (
+                <div className="kvk-guest-notice">
+                  <Info size={15} />
+                  <span>{t.kvkGuestNotice}</span>
+                </div>
+              )}
+
+              <div className="memory-grid-2">
+                <div className="memory-field">
+                  <label>{t.farmerNameLabel}</label>
+                  <input
+                    type="text"
+                    required
+                    value={farmerName}
+                    onChange={(e) => setFarmerName(e.target.value)}
+                    placeholder="Ramesh Patil"
+                  />
+                </div>
+
+                <div className="memory-field">
+                  <label>{t.mobileLabel}</label>
+                  <input
+                    type="tel"
+                    required
+                    value={mobileNumber}
+                    onChange={(e) => setMobileNumber(e.target.value)}
+                    placeholder="98220XXXXX"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {lang === 'mr' ? 'मोबाईल क्रमांक (Mobile Number)' : 'Mobile Number'}
-                </label>
-                <input
-                  type="tel"
-                  required
-                  placeholder="e.g. 98220XXXXX"
-                  value={mobileNumber}
-                  onChange={(e) => setMobileNumber(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-medium)', fontSize: '0.85rem' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {lang === 'mr' ? 'पानावरील लक्षणे / तज्ज्ञांसाठी नोंद (Symptoms / Remarks)' : 'Field Observations & Symptoms'}
-                </label>
+              <div className="memory-field">
+                <label>{t.kvkSymptomsLabel}</label>
                 <textarea
                   rows={3}
-                  placeholder="Describe foliar symptoms, spread rate, or recent irrigation/fertilizer applications..."
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-medium)', fontSize: '0.85rem', resize: 'vertical' }}
+                  placeholder={t.kvkSymptomsPlaceholder}
                 />
               </div>
 
-              <button
-                type="submit"
-                className="topbar-btn"
-                style={{
-                  background: 'var(--accent-terracotta)',
-                  color: '#ffffff',
-                  justifyContent: 'center',
-                  fontWeight: 600,
-                  padding: '0.65rem',
-                  borderColor: 'transparent',
-                  marginTop: '0.5rem'
-                }}
-              >
+              {errorMsg && <div className="kvk-error-text">{errorMsg}</div>}
+
+              <button type="submit" className="memory-save-btn" disabled={submitting}>
                 <Send size={15} />
-                <span>{lang === 'mr' ? 'KVK कडे पाठवा' : 'Send for KVK Expert Review'}</span>
+                <span>{t.kvkSubmitBtn}</span>
               </button>
             </form>
           )}
@@ -123,4 +171,3 @@ export default function KvkModal({
     </div>
   );
 }
-

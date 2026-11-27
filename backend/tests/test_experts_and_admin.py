@@ -189,3 +189,45 @@ def test_versioned_health_endpoint(client: TestClient):
     response = client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json()["status"] == "healthy"
+
+
+def test_expert_review_cannot_overwrite_finalized(
+    client: TestClient,
+    auth_headers: dict,
+    expert_headers: dict,
+    sample_diagnosis: Diagnosis,
+):
+    client.post("/api/v1/experts/request-review", json={"diagnosis_id": sample_diagnosis.id}, headers=auth_headers)
+    pending_list = client.get("/api/v1/experts/pending-reviews", headers=expert_headers).json()
+    review_id = pending_list[0]["id"]
+
+    first_eval = {
+        "is_agreement": True,
+        "expert_notes": "Confirmed early blight.",
+    }
+    res1 = client.post(f"/api/v1/experts/reviews/{review_id}/submit", json=first_eval, headers=expert_headers)
+    assert res1.status_code == 200
+    assert res1.json()["status"] == "CONFIRMED"
+
+    second_eval = {
+        "is_agreement": False,
+        "corrected_disease_en": "Late_blight",
+    }
+    res2 = client.post(f"/api/v1/experts/reviews/{review_id}/submit", json=second_eval, headers=expert_headers)
+    assert res2.status_code == 409
+
+
+def test_inactive_user_blocked_on_experts_and_admin(
+    client: TestClient,
+    db: Session,
+    expert_user: User,
+    expert_headers: dict,
+    admin_user: User,
+    admin_headers: dict,
+):
+    expert_user.is_active = False
+    admin_user.is_active = False
+    db.commit()
+
+    assert client.get("/api/v1/experts/pending-reviews", headers=expert_headers).status_code == 403
+    assert client.get("/api/v1/admin/telemetry", headers=admin_headers).status_code == 403

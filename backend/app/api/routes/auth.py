@@ -2,6 +2,7 @@ from typing import Union
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
+from app.core.rate_limit import auth_rate_limiter
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.db.session import get_db
 from app.dependencies import get_current_active_user
@@ -12,7 +13,12 @@ from app.schemas.user import UserCreate, UserResponse
 router = APIRouter()
 
 
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(auth_rate_limiter.check)],
+)
 def register_user(
     user_in: UserCreate,
     db: Session = Depends(get_db)
@@ -25,14 +31,14 @@ def register_user(
             detail="A user with this email already exists."
         )
 
-    # Hash password & create user (defaults to FARMER role)
+    # Hash password & create user (strictly enforce FARMER role on public registration)
     hashed_pwd = get_password_hash(user_in.password)
     user = User(
         name=user_in.name,
         email=user_in.email,
         password_hash=hashed_pwd,
         preferred_language=user_in.preferred_language or "en",
-        role=user_in.role or UserRole.FARMER,
+        role=UserRole.FARMER,
         is_active=True,
     )
     db.add(user)
@@ -41,7 +47,11 @@ def register_user(
     return user
 
 
-@router.post("/login", response_model=Token)
+@router.post(
+    "/login",
+    response_model=Token,
+    dependencies=[Depends(auth_rate_limiter.check)],
+)
 async def login(
     request: Request,
     db: Session = Depends(get_db)
@@ -56,7 +66,18 @@ async def login(
         email = form.get("username") or form.get("email")
         password = form.get("password")
     else:
-        body = await request.json()
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Malformed JSON request body.",
+            )
+        if not isinstance(body, dict):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid JSON payload; expected a JSON object.",
+            )
         email = body.get("email") or body.get("username")
         password = body.get("password")
 

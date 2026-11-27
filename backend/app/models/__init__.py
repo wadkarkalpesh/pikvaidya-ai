@@ -10,6 +10,10 @@ from app.models.expert_review import ExpertReview, ReviewStatus
 from app.models.audit_log import AuditLog
 from app.models.iot_device import IoTDevice
 from app.models.iot_telemetry import IoTTelemetry
+from app.models.soil_report import SoilReport
+from app.models.farm_economics import FarmExpense, ExpenseCategory
+from app.models.farmer_feedback import FarmerFeedback, TreatmentOutcome
+from app.models.conversation import ConversationThread, ConversationMessage, FarmerMemory
 
 __all__ = [
     "Base",
@@ -30,4 +34,12 @@ __all__ = [
     "AuditLog",
     "IoTDevice",
     "IoTTelemetry",
+    "SoilReport",
+    "FarmExpense",
+    "ExpenseCategory",
+    "FarmerFeedback",
+    "TreatmentOutcome",
+    "ConversationThread",
+    "ConversationMessage",
+    "FarmerMemory",
 ]

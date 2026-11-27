@@ -19,6 +19,8 @@ from app.api.routes import (
     risk,
     sync,
     iot,
+    soil,
+    economics,
 )
 
 api_router = APIRouter()
@@ -36,6 +38,9 @@ api_router.include_router(assistant.router, tags=["Agricultural RAG Assistant"])
 api_router.include_router(weather.router, tags=["Agricultural Microclimate & Weather"])
 api_router.include_router(multimodal.router, tags=["Multimodal Crop-Health Prediction Engine"])
 api_router.include_router(crop_health.router, prefix="/crop-health", tags=["Unified Multi-Crop Health Prediction"])
+# soil.router already defines prefix="/soil"
+api_router.include_router(soil.router, tags=["Soil & Nutrient Intelligence"])
+api_router.include_router(economics.router, tags=["Crop Yield & Farm Economics"])
 
 # Expanded Advanced Enterprise & Hardware IoT Routes
 api_router.include_router(models.router, prefix="/models", tags=["AI Models & Architecture"])

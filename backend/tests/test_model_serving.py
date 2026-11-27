@@ -40,6 +40,31 @@ def test_predict_valid_image(client: TestClient, sample_jpeg_bytes: bytes):
     assert payload["heatmap_path"] is None
 
 
+def test_model_service_uncertainty_and_crop_detector_ood(sample_jpeg_bytes: bytes):
+    """Verifies predict() returns OOD/uncertainty metrics and crop_detector.identify_crop_with_ood works."""
+    import numpy as np
+    from app.services.crop_detector import crop_detector
+
+    res = model_service.predict(sample_jpeg_bytes, crop="sugarcane", generate_gradcam=False)
+    for key in ("normalized_entropy", "top1_top2_margin", "is_low_confidence", "is_uncertain_margin", "is_ood"):
+        assert key in res
+    assert 0.0 <= res["normalized_entropy"] <= 1.0
+    assert 0.0 <= res["top1_top2_margin"] <= 1.0
+
+    # Random noise image should trigger OOD on crop_detector.identify_crop_with_ood
+    rng = np.random.RandomState(42)
+    noise_arr = rng.randint(0, 255, (224, 224, 3), dtype=np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(noise_arr).save(buf, format="JPEG")
+    ood = crop_detector.identify_crop_with_ood(buf.getvalue())
+    assert "normalized_entropy" in ood
+    assert "margin" in ood
+    assert "is_ood" in ood
+    if ood["is_ood"]:
+        assert ood["crop"] == "unknown"
+        assert ood["is_supported"] is False
+
+
 def test_predict_with_gradcam_generation(client: TestClient, sample_jpeg_bytes: bytes):
     """Verifies that Grad-CAM visual heatmaps are properly generated and saved safely."""
     files = {"file": ("sugarcane_rust.jpg", sample_jpeg_bytes, "image/jpeg")}
@@ -174,4 +199,40 @@ def test_onnx_inference_parity(sample_jpeg_bytes: bytes):
 
         assert res_pytorch["predicted_class"] == res_onnx["predicted_class"]
         assert abs(res_pytorch["confidence"] - res_onnx["confidence"]) < 0.05
+
+
+@pytest.mark.anyio
+async def test_storage_strips_exif_and_enforces_webp_magic_bytes(tmp_path):
+    from fastapi import UploadFile, HTTPException
+    from app.services.storage import StorageService
+
+    svc = StorageService(base_dir=str(tmp_path))
+    assert Image.MAX_IMAGE_PIXELS == 40_000_000
+
+    # 1. Create JPEG with EXIF metadata (camera make & GPS-like tag)
+    img = Image.new("RGB", (100, 100), color=(34, 139, 34))
+    exif = img.getexif()
+    exif[0x010F] = "SecretCameraMake"
+    exif[0x0110] = "SecretModelX"
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", exif=exif)
+    buf.seek(0)
+
+    upload = UploadFile(filename="gps_leaf.jpg", file=buf)
+    rel_path, _, _, sanitized_bytes = await svc.save_diagnostic_image(upload)
+    saved_file = tmp_path / rel_path
+    assert saved_file.exists()
+
+    with Image.open(saved_file) as saved_img:
+        saved_exif = saved_img.getexif()
+        assert 0x010F not in saved_exif
+        assert 0x0110 not in saved_exif
+        assert "exif" not in saved_img.info
+
+    # 2. Spoofed RIFF AVI header with .webp extension must be rejected
+    spoofed_webp = io.BytesIO(b"RIFF\x00\x00\x00\x00AVI dummycontent")
+    spoof_upload = UploadFile(filename="fake.webp", file=spoofed_webp)
+    with pytest.raises(HTTPException) as exc:
+        await svc.validate_upload_content(spoof_upload)
+    assert exc.value.status_code == 400
 

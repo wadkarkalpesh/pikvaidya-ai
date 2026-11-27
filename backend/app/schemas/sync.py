@@ -18,6 +18,7 @@ class OfflineDiagnosisItem(BaseModel):
     captured_at: str = Field(..., description="ISO 8601 offline capture timestamp")
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    crop_cycle_id: Optional[int] = Field(None, description="Optional target crop cycle ID")
 
 
 class SyncPushRequest(BaseModel):

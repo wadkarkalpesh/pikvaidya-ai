@@ -458,3 +458,47 @@ def test_api_multimodal_predict_onion(client: TestClient, sample_jpeg_bytes: byt
     assert "recommendations" in resp_json
     assert "spray_safety_verdict" in resp_json["recommendations"]
 
+
+def test_api_multimodal_predict_safeguards(client: TestClient, sample_jpeg_bytes: bytes):
+    """Verifies multimodal endpoint enforces quality gate (422), unsupported crop (400), and uncertainty gate."""
+    from PIL import ImageFilter
+    from app.services.model_service import model_service
+
+    # 1. Unsupported crop
+    res_unsup = client.post(
+        "/api/v1/multimodal/predict",
+        files={"file": ("soybean.jpg", sample_jpeg_bytes, "image/jpeg")},
+        data={"crop": "soybean"},
+    )
+    assert res_unsup.status_code == 400
+    assert "sugarcane" in res_unsup.json()["detail"].lower()
+
+    # 2. Blurry image rejected with 422 + rejection_category
+    sharp = Image.open(io.BytesIO(sample_jpeg_bytes))
+    blurry = sharp.filter(ImageFilter.GaussianBlur(radius=4))
+    buf = io.BytesIO()
+    blurry.save(buf, format="JPEG")
+    res_blur = client.post(
+        "/api/v1/multimodal/predict",
+        files={"file": ("blur.jpg", buf.getvalue(), "image/jpeg")},
+        data={"crop": "tomato"},
+    )
+    assert res_blur.status_code == 422
+    assert res_blur.json()["detail"]["rejection_category"] == "blurry"
+
+    # 3. Real leaf through multimodal/predict never reports unvalidated disease severity %
+    res_ok = client.post(
+        "/api/v1/multimodal/predict",
+        files={"file": ("leaf.jpg", sample_jpeg_bytes, "image/jpeg")},
+        data={"crop": "sugarcane", "generate_gradcam": "false"},
+    )
+    assert res_ok.status_code == 200
+    body = res_ok.json()
+    if "healthy" not in body["image_prediction"]["predicted_class"].lower():
+        assert body["image_prediction"]["affected_area_percentage"] is None
+        assert body["image_prediction"]["foliar_severity"] == "UNAVAILABLE"
+    assert body["recommendations"]["severity_estimation_status"] in (
+        "UNVALIDATED_NO_SEGMENTATION_MASKS",
+        "HEALTHY_BASELINE",
+    )
+

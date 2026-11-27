@@ -1,167 +1,209 @@
 import React, { useState, useEffect, useRef } from 'react';
-import './styles/claude-theme.css';
 import { translations } from './i18n/translations';
 import Sidebar from './components/Sidebar';
-import ArtifactPanel from './components/ArtifactPanel';
 import InputBar from './components/InputBar';
-import FarmModal from './components/FarmModal';
+import FarmMemoryModal from './components/FarmMemoryModal';
 import KvkModal from './components/KvkModal';
-import OfflineGuideModal from './components/OfflineGuideModal';
-import ProfileModal from './components/ProfileModal';
-
-import { syncManager } from './offline/syncManager';
 import {
-  saveDiagnosis,
-  getAllDiagnoses,
-  deleteDiagnosis,
-  getSyncQueueStats,
-  getStorageEstimate,
-  exportDatabaseToJson,
-  queueOfflineDiagnosis,
-  searchOfflineKnowledge
-} from './offline/db';
-import {
-  runLocalEdgeInference,
-  isModelCached,
-  cacheModelForOffline
-} from './offline/edgeInference';
-
-import {
-  PanelLeft,
-  PanelLeftClose,
-  Maximize2,
-  FileText,
-  Sprout,
-  Sun,
-  CloudRain,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  Cpu,
-  Volume2,
-  VolumeX
-} from 'lucide-react';
+  InlineDiagnosisCard,
+  InlineCitations,
+  InlineSoilCard,
+  InlineYieldCard,
+  InlineEconomicsCard
+} from './components/InlineAssistantCards';
+import { MarkdownLite } from './utils/markdownLite';
 import {
   IndicSpeechRecognizer,
   speakAgronomicText,
   stopAgronomicSpeech
 } from './utils/voiceAssistant';
+import {
+  DEFAULT_MEMORY,
+  authHeaders,
+  fileToBase64,
+  listThreads,
+  loadThreadMessages,
+  saveThreadLocally,
+  removeThread,
+  fetchFarmMemory,
+  saveFarmMemory
+} from './utils/chatStorage';
+import { syncManager } from './offline/syncManager';
+import {
+  saveDiagnosis,
+  queueOfflineDiagnosis,
+  searchOfflineKnowledge
+} from './offline/db';
+import { runLocalEdgeInference } from './offline/edgeInference';
+import {
+  PanelLeft,
+  Sprout,
+  SquarePen,
+  Volume2,
+  VolumeX,
+  Copy,
+  Check,
+  RotateCcw,
+  Pencil,
+  Loader2,
+  FileText
+} from 'lucide-react';
+
+function createLocalId(prefix = 'msg') {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
 
 export default function App() {
-  const [lang, setLang] = useState('mr'); // Default Marathi for regional farmers
+  const [lang, setLang] = useState('mr');
+  const t = translations[lang] || translations.en;
+
+  // Farm Memory & Location Context
+  const [memory, setMemory] = useState(DEFAULT_MEMORY);
   const [crop, setCrop] = useState('auto');
   const [district, setDistrict] = useState('pune');
   const [districtsList, setDistrictsList] = useState([]);
   const [gpsLocation, setGpsLocation] = useState(null);
-  const [weatherData, setWeatherData] = useState(null);
 
-  // Multimodal Prompt State
+  // Composer State (Text + up to 3 Images + 1 PDF)
   const [inputText, setInputText] = useState('');
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
-  const [useEdgeAi, setUseEdgeAi] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [attachedImages, setAttachedImages] = useState([]); // [{ id, name, preview, base64 }]
+  const [attachedPdf, setAttachedPdf] = useState(null); // { name, base64 }
+  const [composerNotice, setComposerNotice] = useState('');
 
-  // Active Diagnosis & Claude Artifact State
-  const [diagResult, setDiagResult] = useState(null);
-  const [activeArtifactOpen, setActiveArtifactOpen] = useState(false);
-  const [pdfDownloading, setPdfDownloading] = useState(false);
-
-  // Conversational Chat Feed State
-  const [chatMessages, setChatMessages] = useState([]);
+  // Chat & Streaming State
+  const [threads, setThreads] = useState([]);
   const [sessionId, setSessionId] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState(null);
 
-  // Layout & Navigation State
-  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
+  // Inline Message Edit State
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editingText, setEditingText] = useState('');
 
-  const handleMobileDismissSidebar = () => {
+  // Layout & Modals
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [showMemoryModal, setShowMemoryModal] = useState(false);
+  const [kvkModalDiag, setKvkModalDiag] = useState(null);
+
+  // Network State
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  // Voice STT / TTS State
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const recognizerRef = useRef(null);
+  const voiceBaseTextRef = useRef('');
+
+  const abortControllerRef = useRef(null);
+  const feedEndRef = useRef(null);
+
+  const closeSidebarOnMobile = () => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setSidebarOpen(false);
     }
   };
 
-  // Farm Plots State (SRS FR-005 to FR-008)
-  const [farms, setFarms] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pikvaidya_farms');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return [
-      { id: '1', name: 'Gat No. 104 (East Plot)', crop: 'sugarcane', variety: 'Co 86032', area: 3.5, soil_type: 'Black Cotton', irrigation: 'Drip' },
-      { id: '2', name: 'Wadi Plot (Tomato)', crop: 'tomato', variety: 'Abhinav', area: 1.5, soil_type: 'Red Loam', irrigation: 'Drip' }
-    ];
-  });
-  const [activeFarmId, setActiveFarmId] = useState('1');
+  // Load Farm Memory, Thread History, and Maharashtra Districts on mount
+  useEffect(() => {
+    let mounted = true;
+    async function initAppData() {
+      const [mem, threadList] = await Promise.all([fetchFarmMemory(), listThreads()]);
+      if (!mounted) return;
+      setMemory(mem);
+      if (mem.district) setDistrict(mem.district);
+      if (mem.primary_crop) setCrop(mem.primary_crop);
+      setThreads(threadList);
 
-  // Offline & Edge AI State
-  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
-  const [queueStats, setQueueStats] = useState({ pendingCount: 0, failedCount: 0, totalQueued: 0 });
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [historyList, setHistoryList] = useState([]);
-  const [storageInfo, setStorageInfo] = useState({ usageMB: '0.00', quotaMB: '0.00', percentUsed: 0 });
-  const [modelCachedMap, setModelCachedMap] = useState({ sugarcane: false, tomato: false, onion: false });
-  const [cachingCrop, setCachingCrop] = useState(null);
-
-  // Farmer Profile State (SRS FR-001 - FR-004, FR-007)
-  const [profile, setProfile] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pikvaidya_profile');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return {
-      name: 'Ramesh Patil',
-      mobile: '9822012345',
-      district: 'pune',
-      locationConsent: true,
-      notifyConsent: true
+      try {
+        const res = await fetch('/api/v1/weather/locations');
+        if (res.ok) {
+          const data = await res.json();
+          if (mounted) setDistrictsList(data.districts || data.locations || []);
+        }
+      } catch (_e) {
+        // Offline or unreachable; InputBar falls back to default district options
+      }
+    }
+    initAppData();
+    return () => {
+      mounted = false;
     };
-  });
+  }, []);
 
-  // Modals
-  const [showFarmModal, setShowFarmModal] = useState(false);
-  const [showKvkModal, setShowKvkModal] = useState(false);
-  const [showOfflineGuideModal, setShowOfflineGuideModal] = useState(false);
-  const [showProfileModal, setShowProfileModal] = useState(false);
+  // Network Listener
+  useEffect(() => {
+    const unsub = syncManager.addNetworkListener((online) => {
+      setIsOnline(online);
+    });
+    return () => unsub();
+  }, []);
 
-  // Voice Assistant State (Speech-To-Text & Text-To-Speech)
-  const [isListening, setIsListening] = useState(false);
-  const [speakingMsgIdx, setSpeakingMsgIdx] = useState(null);
-  const recognizerRef = useRef(null);
-
-  // Clean up speech synthesis & recognizer on unmount or language change
+  // Stop speech when language changes or component unmounts
   useEffect(() => {
     return () => {
       stopAgronomicSpeech();
+      setSpeakingMsgId(null);
       if (recognizerRef.current) {
         recognizerRef.current.stop();
       }
     };
   }, [lang]);
 
+  // Auto-scroll to latest message
+  useEffect(() => {
+    feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages, isLoading]);
+
+  // Clear temporary composer notice after 3.5s
+  useEffect(() => {
+    if (!composerNotice) return;
+    const timer = setTimeout(() => setComposerNotice(''), 3500);
+    return () => clearTimeout(timer);
+  }, [composerNotice]);
+
+  // Voice STT Toggle (Deduplicated continuous + interim tracking)
   const handleToggleVoice = () => {
+    setVoiceError('');
     if (isListening) {
-      if (recognizerRef.current) {
-        recognizerRef.current.stop();
-      }
+      recognizerRef.current?.stop();
       setIsListening(false);
       return;
     }
+
+    voiceBaseTextRef.current = inputText.trim();
 
     const recognizer = new IndicSpeechRecognizer({
       lang,
       onStart: () => setIsListening(true),
       onEnd: () => setIsListening(false),
-      onError: (err) => {
-        console.warn('Speech recognition error:', err);
+      onError: (evt) => {
         setIsListening(false);
+        const code = evt?.error || '';
+        if (code === 'not-supported') {
+          setVoiceError(t.voiceUnsupported);
+        } else if (code === 'not-allowed' || code === 'service-not-allowed') {
+          setVoiceError(t.voicePermissionDenied);
+        } else if (code === 'no-speech') {
+          setVoiceError(t.voiceNoSpeech);
+        } else if (code !== 'aborted') {
+          setVoiceError(t.voiceGenericError);
+        }
       },
       onResult: ({ finalTranscript, interimTranscript }) => {
-        const spoken = finalTranscript || interimTranscript;
-        if (spoken) {
-          setInputText((prev) => {
-            const trimmed = prev.trim();
-            return trimmed ? `${trimmed} ${spoken}` : spoken;
-          });
+        const combinedSpoken = [finalTranscript, interimTranscript].filter(Boolean).join(' ').trim();
+        const base = voiceBaseTextRef.current;
+        if (base && combinedSpoken) {
+          setInputText(`${base} ${combinedSpoken}`);
+        } else if (base) {
+          setInputText(base);
+        } else {
+          setInputText(combinedSpoken);
         }
       }
     });
@@ -173,669 +215,588 @@ export default function App() {
     }
   };
 
-  const handleToggleSpeak = (idx, textToSpeak) => {
-    if (speakingMsgIdx === idx) {
+  // Voice TTS Toggle
+  const handleToggleSpeak = (msgId, msg) => {
+    if (speakingMsgId === msgId) {
       stopAgronomicSpeech();
-      setSpeakingMsgIdx(null);
+      setSpeakingMsgId(null);
       return;
     }
 
-    setSpeakingMsgIdx(idx);
-    speakAgronomicText(textToSpeak, {
+    const parts = [
+      msg.text,
+      ...(Array.isArray(msg.recommendations) ? msg.recommendations : []),
+      msg.disclaimer
+    ].filter(Boolean);
+
+    if (parts.length === 0) return;
+
+    setSpeakingMsgId(msgId);
+    speakAgronomicText(parts.join('. '), {
       lang,
-      onEnd: () => setSpeakingMsgIdx(null),
-      onError: () => setSpeakingMsgIdx(null)
+      onEnd: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null)
     });
   };
 
-  const t = translations[lang] || translations.en;
-  const feedEndRef = useRef(null);
-
-  // Save farms to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('pikvaidya_farms', JSON.stringify(farms));
-    } catch (e) {}
-  }, [farms]);
-
-  // Save profile to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('pikvaidya_profile', JSON.stringify(profile));
-      if (profile.district && profile.district !== district) {
-        setDistrict(profile.district);
-      }
-    } catch (e) {}
-  }, [profile]);
-
-  // Sync / Offline listeners
-  useEffect(() => {
-    const unsubNet = syncManager.addNetworkListener((online) => {
-      setIsOnline(online);
-      refreshQueue();
-    });
-
-    const unsubSync = syncManager.addSyncListener(() => {
-      refreshQueue();
-      loadHistory();
-    });
-
-    refreshQueue();
-    refreshStorage();
-    checkModelCaches();
-    loadHistory();
-
-    return () => {
-      unsubNet();
-      unsubSync();
-    };
-  }, []);
-
-  const refreshQueue = async () => {
-    try {
-      const stats = await getSyncQueueStats();
-      setQueueStats(stats);
-    } catch (e) {}
-  };
-
-  const refreshStorage = async () => {
-    try {
-      const est = await getStorageEstimate();
-      setStorageInfo(est);
-    } catch (e) {}
-  };
-
-  const checkModelCaches = async () => {
-    try {
-      const [sc, tm, on] = await Promise.all([
-        isModelCached('sugarcane'),
-        isModelCached('tomato'),
-        isModelCached('onion')
-      ]);
-      setModelCachedMap({ sugarcane: sc, tomato: tm, onion: on });
-    } catch (e) {}
-  };
-
-  const loadHistory = async () => {
-    try {
-      const list = await getAllDiagnoses({ limit: 40 });
-      setHistoryList(list || []);
-    } catch (e) {}
-  };
-
-  // Fetch Maharashtra districts
-  useEffect(() => {
-    async function fetchDistricts() {
-      try {
-        const res = await fetch('/api/v1/weather/locations');
-        if (res.ok) {
-          const data = await res.json();
-          setDistrictsList(data.districts || data.locations || []);
-        }
-      } catch (err) {}
-    }
-    fetchDistricts();
-  }, []);
-
-  // Fetch weather telemetry whenever district or GPS changes
-  useEffect(() => {
-    async function fetchWeather() {
-      try {
-        let url = `/api/v1/weather/current?district=${encodeURIComponent(district)}`;
-        if (gpsLocation?.lat && gpsLocation?.lon) {
-          url = `/api/v1/weather/current?latitude=${gpsLocation.lat}&longitude=${gpsLocation.lon}`;
-        }
-        const res = await fetch(url);
-        if (res.ok) {
-          const data = await res.json();
-          setWeatherData(data);
-        }
-      } catch (err) {}
-    }
-    fetchWeather();
-  }, [district, gpsLocation]);
-
-  // Auto-scroll chat to bottom
-  useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages, isLoading]);
-
-  // GPS Location handler
+  // GPS Handler
   const handleUseGps = () => {
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGpsLocation({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude
-          });
-        },
-        (err) => alert('GPS error: ' + err.message)
-      );
+    if (!('geolocation' in navigator)) {
+      setComposerNotice(t.gpsError);
+      return;
     }
-  };
-
-  // Image selection
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedImage(file);
-      setImagePreview(URL.createObjectURL(file));
-    }
-  };
-
-  const handleRemoveImage = () => {
-    setSelectedImage(null);
-    setImagePreview(null);
-  };
-
-  // Model Caching
-  const handlePreloadModel = async (targetCrop) => {
-    try {
-      setCachingCrop(targetCrop);
-      await cacheModelForOffline(targetCrop);
-      setModelCachedMap((prev) => ({ ...prev, [targetCrop]: true }));
-      refreshStorage();
-    } catch (err) {
-      alert(`Model preloading failed: ${err.message}`);
-    } finally {
-      setCachingCrop(null);
-    }
-  };
-
-  // History Actions
-  const handleSelectHistory = (item) => {
-    setImagePreview(item.image_reference);
-    setDiagResult({
-      crop: item.crop_type,
-      crop_detection_method: item.is_local_inference ? 'edge_onnx_wasm_int8' : 'cloud_pytorch',
-      predicted_class: item.predicted_disease,
-      disease_name_multilingual: { en: item.predicted_disease, mr: item.predicted_disease, hi: item.predicted_disease },
-      confidence: item.confidence,
-      heatmap_path: item.gradcam_reference,
-      is_local_inference: item.is_local_inference,
-      model_version: item.is_local_inference ? 'MobileNetV3 INT8 Edge WASM' : 'PikVaidya Cloud PyTorch',
-      details: {
-        severity: item.risk_level || 'ANALYZED'
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsLocation({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude
+        });
       },
-      recommendations: {
-        cultural: item.recommendations?.length > 0 ? [item.recommendations[0]] : [],
-        chemical: item.recommendations?.length > 1 ? item.recommendations.slice(1) : []
+      () => {
+        setComposerNotice(t.gpsError);
       }
-    });
-    setActiveArtifactOpen(true);
-    handleMobileDismissSidebar();
+    );
   };
 
-  const handleDeleteHistory = async (diagId) => {
-    await deleteDiagnosis(diagId);
-    await loadHistory();
-    await refreshStorage();
-  };
+  // Image Attachment Handler (up to 3 images)
+  const handleImagesAdd = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
 
-  const handleExportHistory = async () => {
-    const jsonStr = await exportDatabaseToJson();
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pikvaidya_offline_backup_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  // Farm Plots Actions
-  const handleSelectFarm = (id) => {
-    setActiveFarmId(id);
-    const plot = farms.find((f) => f.id === id);
-    if (plot && plot.crop) {
-      setCrop(plot.crop);
+    const slotsLeft = 3 - attachedImages.length;
+    if (slotsLeft <= 0) {
+      setComposerNotice(t.maxImagesNotice);
+      return;
     }
-    handleMobileDismissSidebar();
-  };
 
-  const handleSaveFarm = (farmRecord) => {
-    setFarms((prev) => [farmRecord, ...prev]);
-    setActiveFarmId(farmRecord.id);
-    setCrop(farmRecord.crop);
-    setShowFarmModal(false);
-  };
-
-  const handleDeleteFarm = (id) => {
-    setFarms((prev) => prev.filter((f) => f.id !== id));
-  };
-
-  // Download PDF Field Advisory Report
-  const handleDownloadPdf = async () => {
-    if (!diagResult) return;
-    setPdfDownloading(true);
-
-    try {
-      const payload = {
-        crop_name: diagResult.crop || crop || 'sugarcane',
-        crop: diagResult.crop || crop || 'sugarcane',
-        predicted_disease: diagResult.predicted_class,
-        disease_name: diagResult.predicted_class,
-        confidence: diagResult.confidence,
-        severity: diagResult.details?.severity || 'MODERATE',
-        preferred_language: lang,
-        language: lang,
-        district: district,
-        latitude: gpsLocation?.lat || null,
-        longitude: gpsLocation?.lon || null,
-        image_path: diagResult.image_path || null,
-        heatmap_path: diagResult.heatmap_path || null,
-        contextual_advisory: diagResult.details?.contextual_advisory || null,
-        weather_telemetry: weatherData?.current || null,
-        spray_window: weatherData?.spray_window || null
-      };
-
-      const res = await fetch('/api/v1/advisory/pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) throw new Error('PDF generation failed');
-
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `PikVaidya_Advisory_${diagResult.crop}_${diagResult.predicted_class.replace(/\s+/g, '_')}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      alert('PDF generation error: ' + err.message);
-    } finally {
-      setPdfDownloading(false);
+    const accepted = files.slice(0, slotsLeft);
+    if (files.length > slotsLeft) {
+      setComposerNotice(t.maxImagesNotice);
     }
-  };
 
-  // Main Submit Handler (Multimodal Send)
-  const handleSend = async () => {
-    const textToSend = inputText.trim();
-    const hasImage = !!selectedImage;
-
-    if (!textToSend && !hasImage) return;
-
-    setIsLoading(true);
-
-    // 1. If an image is attached, run diagnosis!
-    if (hasImage) {
-      const userMessage = {
-        sender: 'user',
-        text: textToSend || (lang === 'mr' ? 'पानाचे रोग निदान करा.' : 'Analyze this crop leaf.'),
-        image: imagePreview
-      };
-      setChatMessages((prev) => [...prev, userMessage]);
-
-      const capturedPreview = imagePreview;
-      const targetCrop = crop === 'auto' ? 'sugarcane' : crop;
-
-      // Check if should run on Edge WASM
-      if (useEdgeAi || !isOnline) {
-        try {
-          const edgeResult = await runLocalEdgeInference(targetCrop, capturedPreview);
-
-          await queueOfflineDiagnosis({
-            image_data: capturedPreview,
-            image_name: selectedImage.name,
-            crop: targetCrop,
-            district,
-            latitude: gpsLocation?.lat || null,
-            longitude: gpsLocation?.lon || null,
-            captured_at: new Date().toISOString(),
-            client_preview: edgeResult,
-            is_local_inference: true,
-            farm_id: activeFarm ? activeFarm.id : null,
-            farm_name: activeFarm ? activeFarm.name : null
-          });
-
-          await refreshQueue();
-          await loadHistory();
-          await refreshStorage();
-
-          const normalizedResult = {
-            crop: targetCrop,
-            predicted_class: edgeResult.predicted_disease,
-            disease_name_multilingual: { en: edgeResult.predicted_disease, mr: edgeResult.predicted_disease, hi: edgeResult.predicted_disease },
-            confidence: edgeResult.confidence,
-            heatmap_path: null,
-            is_local_inference: true,
-            model_version: `MobileNetV3 INT8 Edge WASM (${edgeResult.inference_time_ms}ms)`,
-            top_predictions: edgeResult.top_predictions,
-            details: {
-              severity: 'ON_DEVICE_ANALYSIS',
-              contextual_advisory: {
-                cultural_practices: edgeResult.recommendations.slice(0, 1),
-                chemical_prescriptions: []
-              }
-            }
-          };
-
-          setDiagResult(normalizedResult);
-          setActiveArtifactOpen(true);
-
-          setChatMessages((prev) => [
-            ...prev,
-            {
-              sender: 'assistant',
-              text: lang === 'mr'
-                ? `⚡ ऑन-डिव्हाइस Edge AI (WASM INT8) द्वारे अवघ्या ${edgeResult.inference_time_ms}ms मध्ये निदान पूर्ण झाले: **${edgeResult.predicted_disease}** (अचूकता: ${edgeResult.confidence_percentage}%).`
-                : `⚡ Local on-device diagnosis completed in ${edgeResult.inference_time_ms}ms: **${edgeResult.predicted_disease}** (Confidence: ${edgeResult.confidence_percentage}%).`,
-              isDiagnosticArtifact: true,
-              result: normalizedResult
-            }
-          ]);
-        } catch (err) {
-          setChatMessages((prev) => [
-            ...prev,
-            { sender: 'assistant', text: `Edge AI Error: ${err.message}` }
-          ]);
-        } finally {
-          setIsLoading(false);
-          setSelectedImage(null);
-          setImagePreview(null);
-          setInputText('');
-        }
-        return;
-      }
-
-      // Cloud PyTorch Diagnosis with Grad-CAM
-      try {
-        const formData = new FormData();
-        formData.append('file', selectedImage);
-        formData.append('crop_type', crop);
-        formData.append('crop', crop);
-        formData.append('generate_gradcam', 'true');
-        formData.append('save_heatmap', 'true');
-        if (gpsLocation?.lat && gpsLocation?.lon) {
-          formData.append('latitude', gpsLocation.lat);
-          formData.append('longitude', gpsLocation.lon);
-        } else if (district) {
-          formData.append('district', district);
-        }
-
-        let response = await fetch('/api/crop-health/predict', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (!response.ok) {
-          response = await fetch('/api/v1/diagnose', {
-            method: 'POST',
-            body: formData
-          });
-        }
-
-        if (!response.ok) {
-          const errData = await response.json().catch(() => ({}));
-          const errMsg = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail || '');
-          const isFoliarRejection = response.status === 422 || errMsg.toLowerCase().includes('foliage') || errMsg.toLowerCase().includes('leaf') || errMsg.toLowerCase().includes('quality');
-
-          if (isFoliarRejection) {
-            setChatMessages((prev) => [
-              ...prev,
-              {
-                sender: 'assistant',
-                isQualityAlert: true,
-                text: lang === 'mr'
-                  ? "🌿 **पानाच्या दर्जा तपासणीत त्रुटी (Foliar Area < 15%)**\n\nअपलोड केलेल्या छायाचित्रात पुरेसे हिरवे पान किंवा रोगाचे स्पष्ट लक्षण आढळले नाही. अचूक निदानासाठी कृपया खालील सूचनांचे पालन करा:"
-                  : "🌿 **Foliage Quality Check Notice (< 15% Leaf Surface Area)**\n\nThe image was rejected by our foliar geometry filter because insufficient crop leaf area was detected. For an accurate neural diagnosis, please capture a new photo with these tips:",
-                tips: [
-                  lang === 'mr' ? "पानाचा संपूर्ण पृष्ठभाग कॅमेऱ्याच्या मध्यभागी ठेवा." : "Center the diseased leaf blade directly in the camera frame.",
-                  lang === 'mr' ? "सावली किंवा तीव्र प्रकाशाचे चकाकणे टाळा (नैसर्गिक उजेडात फोटो घ्या)." : "Use diffused natural daylight (avoid harsh glare or deep shadows).",
-                  lang === 'mr' ? "रोगाचे डाग/ठिपके स्पष्ट दिसतील असे स्पष्ट लक्ष केंद्रित (Focus) करा." : "Ensure diseased spots and lesions are in sharp focus.",
-                  lang === 'mr' ? "हाताची बोटे किंवा मातीपेक्षा पानावरील भाग जास्तीत जास्त व्यापेल याची खात्री करा." : "Keep the leaf occupying at least 60% of the frame without hand obstruction."
-                ]
-              }
-            ]);
-            return;
-          }
-
-          throw new Error(errMsg || `Diagnosis failed (HTTP ${response.status})`);
-        }
-
-        const data = await response.json();
-        
-        // Normalize between /api/crop-health/predict and /api/v1/diagnose
-        const normalized = {
-          crop: data.crop_type || data.crop || crop,
-          crop_detection_method: data.crop_detection_method || 'explicit_user_selection',
-          predicted_class: data.predicted_disease || data.predicted_class,
-          disease_name_multilingual: data.disease_name_multilingual || {
-            en: data.predicted_disease || data.predicted_class,
-            mr: data.predicted_disease || data.predicted_class,
-            hi: data.predicted_disease || data.predicted_class
-          },
-          confidence: data.model_confidence ?? data.confidence ?? 0.9,
-          heatmap_path: data.gradcam_image_url || data.heatmap_path || data.image_prediction?.heatmap_path,
-          model_version: data.image_prediction?.model_version || data.model_version || 'PikVaidya Cloud PyTorch',
-          details: {
-            severity: data.image_prediction?.foliar_severity || data.details?.severity || 'ANALYZED',
-            affected_area_percentage: data.image_prediction?.affected_area_percentage,
-            multimodal_assessment: data.combined_assessment ? {
-              multimodal_assessment: data.combined_assessment,
-              weather_risk: data.environmental_risk
-            } : data.details?.multimodal_assessment,
-            contextual_advisory: {
-              cultural_practices: data.advisory_recommendations?.cultural_practices || data.details?.contextual_advisory?.cultural_practices || [],
-              chemical_prescriptions: data.advisory_recommendations?.chemical_prescriptions || data.details?.contextual_advisory?.chemical_prescriptions || [],
-              disease_overview: data.details?.contextual_advisory?.disease_overview || {
-                en: `Detected ${data.predicted_disease || data.predicted_class} with ${((data.model_confidence ?? data.confidence ?? 0.9) * 100).toFixed(1)}% confidence.`
-              },
-              statutory_disclaimer: data.statutory_disclaimer ? { en: data.statutory_disclaimer } : data.details?.contextual_advisory?.statutory_disclaimer
-            }
-          }
+    const encoded = await Promise.all(
+      accepted.map(async (file) => {
+        const base64 = await fileToBase64(file);
+        return {
+          id: createLocalId('img'),
+          name: file.name || 'leaf_photo.jpg',
+          preview: base64,
+          base64
         };
+      })
+    );
 
-        setDiagResult(normalized);
-        setActiveArtifactOpen(true);
-
-        // Save to IndexedDB history with farm association
-        await saveDiagnosis({
-          crop_type: normalized.crop,
-          predicted_disease: normalized.predicted_class,
-          confidence: normalized.confidence,
-          image_reference: capturedPreview,
-          gradcam_reference: normalized.heatmap_path,
-          latitude: gpsLocation?.lat || null,
-          longitude: gpsLocation?.lon || null,
-          diagnosis_timestamp: new Date().toISOString(),
-          sync_status: 'synced',
-          is_local_inference: false,
-          farm_id: activeFarm ? activeFarm.id : null,
-          farm_name: activeFarm ? activeFarm.name : null,
-          recommendations: normalized.details?.contextual_advisory?.cultural_practices || []
-        });
-
-        await loadHistory();
-        await refreshStorage();
-
-        const diseaseName = normalized.disease_name_multilingual?.[lang] || normalized.predicted_class;
-        const confidencePct = (normalized.confidence * 100).toFixed(1);
-
-        setChatMessages((prev) => [
-          ...prev,
-          {
-            sender: 'assistant',
-            text: lang === 'mr'
-              ? `🔬 **${diseaseName}** चे निदान झाले आहे (कॅलिब्रेटेड अचूकता: ${confidencePct}%). तपशीलवार Grad-CAM लक्षवेध नकाशा व ICAR/CIBRC फवारणी सल्ला उजव्या कॅनव्हासमध्ये उघडण्यात आला आहे.`
-              : `🔬 Verified **${diseaseName}** with ${confidencePct}% calibrated confidence. Grad-CAM visual explainability heatmap and ICAR/CIBRC prescriptions are loaded in the diagnostic canvas.`,
-            isDiagnosticArtifact: true,
-            result: normalized,
-            sources: [{ source_name: 'ICAR Package of Practices' }, { source_name: 'CIBRC Registered Fungicides' }]
-          }
-        ]);
-      } catch (err) {
-        setChatMessages((prev) => [
-          ...prev,
-          { sender: 'assistant', text: `Diagnostic Error: ${err.message}` }
-        ]);
-      } finally {
-        setIsLoading(false);
-        setSelectedImage(null);
-        setImagePreview(null);
-        setInputText('');
-      }
-      return;
-    }
-
-    // 2. Pure Agronomic Text Query
-    await executeAgronomicQuery(textToSend, crop !== 'auto' ? crop : null);
+    setAttachedImages((prev) => [...prev, ...encoded]);
   };
 
-  const executeAgronomicQuery = async (queryText, targetCrop = null) => {
-    const textToSend = (queryText || '').trim();
-    if (!textToSend) return;
+  const handleRemoveImage = (index) => {
+    setAttachedImages((prev) => prev.filter((_, i) => i !== index));
+  };
 
-    const activeCropType = targetCrop || (crop !== 'auto' ? crop : (diagResult?.crop || 'sugarcane'));
-    if (targetCrop && targetCrop !== crop) {
-      setCrop(targetCrop);
+  // PDF Attachment Handler
+  const handlePdfAdd = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const base64 = await fileToBase64(file);
+    setAttachedPdf({
+      name: file.name || 'soil_report.pdf',
+      base64
+    });
+  };
+
+  const handleRemovePdf = () => {
+    setAttachedPdf(null);
+  };
+
+  // Save / Clear Farm Memory
+  const handleSaveMemory = async (updated) => {
+    const saved = await saveFarmMemory(updated);
+    setMemory(saved);
+    if (saved.district) setDistrict(saved.district);
+    if (saved.primary_crop) setCrop(saved.primary_crop);
+  };
+
+  const handleClearMemory = (resetMem) => {
+    const nextMem = resetMem || { ...DEFAULT_MEMORY };
+    setMemory(nextMem);
+    setDistrict(nextMem.district || DEFAULT_MEMORY.district);
+    setCrop(nextMem.primary_crop || DEFAULT_MEMORY.primary_crop);
+  };
+
+  // Thread Management
+  const handleNewChat = () => {
+    if (isLoading && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    stopAgronomicSpeech();
+    setSpeakingMsgId(null);
+    setSessionId(null);
+    setChatMessages([]);
+    setInputText('');
+    setAttachedImages([]);
+    setAttachedPdf(null);
+    setEditingMsgId(null);
+    setIsLoading(false);
+    closeSidebarOnMobile();
+  };
+
+  const handleSelectThread = async (targetSessionId) => {
+    if (isLoading && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      setIsLoading(false);
+    }
+    stopAgronomicSpeech();
+    setSpeakingMsgId(null);
+    setEditingMsgId(null);
+
+    const threadData = await loadThreadMessages(targetSessionId);
+    if (threadData) {
+      setSessionId(threadData.session_id || targetSessionId);
+      setChatMessages(threadData.messages || []);
+      if (threadData.crop) setCrop(threadData.crop);
+    }
+    closeSidebarOnMobile();
+  };
+
+  const handleDeleteThread = async (targetSessionId) => {
+    const updated = await removeThread(targetSessionId);
+    setThreads(updated);
+    if (sessionId === targetSessionId) {
+      setSessionId(null);
+      setChatMessages([]);
+    }
+  };
+
+  const persistConversationSnapshot = (activeSid, messagesList, activeCropVal) => {
+    const sid = activeSid || createLocalId('local_session');
+    const updatedList = saveThreadLocally(sid, messagesList, {
+      crop: activeCropVal || crop,
+      district
+    });
+    setThreads(updatedList);
+    if (!activeSid) setSessionId(sid);
+    return sid;
+  };
+
+  // Stop Generating Handler
+  const handleStopGenerating = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsLoading(false);
+    setChatMessages((prev) =>
+      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false, activeTool: null } : m))
+    );
+  };
+
+  // Copy Message Handler
+  const handleCopyMessage = async (msg) => {
+    const content = [
+      msg.text,
+      ...(Array.isArray(msg.recommendations) ? msg.recommendations : []),
+      msg.disclaimer
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMsgId(msg.id);
+      setTimeout(() => setCopiedMsgId(null), 1800);
+    } catch (_e) {
+      // Clipboard blocked
+    }
+  };
+
+  // Invisible Offline Fallback inside the same chat stream
+  const handleOfflineTurn = async ({ userMsg, assistantId, baseMessages }) => {
+    const targetCrop = crop === 'auto' ? 'sugarcane' : crop;
+    let replyText = '';
+    let diagResult = null;
+    let sources = [];
+
+    if (userMsg.images && userMsg.images.length > 0) {
+      try {
+        const firstImg = userMsg.images[0];
+        const edgeRes = await runLocalEdgeInference(targetCrop, firstImg.preview);
+        await queueOfflineDiagnosis({
+          image_data: firstImg.base64 || firstImg.preview,
+          image_name: firstImg.name,
+          crop: targetCrop,
+          district,
+          latitude: memory.location_consent ? gpsLocation?.lat || null : null,
+          longitude: memory.location_consent ? gpsLocation?.lon || null : null,
+          captured_at: new Date().toISOString(),
+          client_preview: edgeRes,
+          is_local_inference: true
+        });
+        diagResult = {
+          crop: targetCrop,
+          disease_name_en: edgeRes.predicted_disease,
+          confidence: edgeRes.confidence,
+          is_healthy: edgeRes.predicted_disease.toLowerCase().includes('healthy')
+        };
+        replyText = `${t.offlineImageFallback}\n\n${(edgeRes.recommendations || []).join('\n')}`;
+      } catch (_err) {
+        replyText = t.offlineImageError;
+      }
+    } else {
+      try {
+        const localChunks = await searchOfflineKnowledge(
+          crop !== 'auto' ? crop : null,
+          userMsg.text || '',
+          lang
+        );
+        if (localChunks.length > 0) {
+          replyText = `${t.offlineNotice}\n\n${localChunks[0].text || localChunks[0].snippet}`;
+          sources = [{ organization: localChunks[0].source || 'ICAR Offline Cache' }];
+        } else {
+          replyText = t.offlineNoMatch;
+        }
+      } catch (_err) {
+        replyText = t.offlineNoMatch;
+      }
     }
 
-    const userMessage = { sender: 'user', text: textToSend };
-    setChatMessages((prev) => [...prev, userMessage]);
-    setInputText('');
+    const finalMessages = baseMessages.map((m) =>
+      m.id === assistantId
+        ? {
+            ...m,
+            text: replyText,
+            diagnostic_result: diagResult,
+            sources,
+            isStreaming: false,
+            activeTool: null
+          }
+        : m
+    );
+    setChatMessages(finalMessages);
+    persistConversationSnapshot(sessionId, finalMessages, crop);
+    setIsLoading(false);
+  };
+
+  // Core SSE Streaming Execution for any User Turn
+  const executeStreamingTurn = async (userMsg, baseMessagesBeforeAssistant) => {
+    const assistantId = createLocalId('asst');
+    const initialAssistantMsg = {
+      id: assistantId,
+      sender: 'assistant',
+      text: '',
+      activeTool: t.thinking,
+      isStreaming: true,
+      originalImagePreview: userMsg.images?.[0]?.preview || null,
+      diagnostic_result: null,
+      diagnostic_results: [],
+      weather_result: null,
+      soil_result: null,
+      yield_result: null,
+      economics_result: null,
+      sources: [],
+      recommendations: [],
+      disclaimer: ''
+    };
+
+    const messagesWithPlaceholder = [...baseMessagesBeforeAssistant, initialAssistantMsg];
+    setChatMessages(messagesWithPlaceholder);
     setIsLoading(true);
 
-    // If offline, search client IndexedDB knowledge chunks
-    if (!isOnline) {
-      try {
-        const localChunks = await searchOfflineKnowledge(activeCropType !== 'auto' ? activeCropType : null, textToSend, lang);
-        if (localChunks.length > 0) {
-          setChatMessages((prev) => [
-            ...prev,
-            {
-              sender: 'assistant',
-              text: `[ऑफलाइन माहिती] ${localChunks[0].text}`,
-              sources: [{ source_name: localChunks[0].source || 'ICAR Offline Cache' }]
-            }
-          ]);
-        } else {
-          setChatMessages((prev) => [
-            ...prev,
-            {
-              sender: 'assistant',
-              text: lang === 'mr'
-                ? 'ऑफलाइन उपलब्ध माहितीमध्ये उत्तर सापडले नाही. इंटरनेट जोडणी झाल्यावर पूर्ण RAG उत्तरे मिळतील.'
-                : 'No matching offline knowledge found. Online connection required for comprehensive RAG assistant.'
-            }
-          ]);
-        }
-      } catch (err) {
-        setChatMessages((prev) => [
-          ...prev,
-          { sender: 'assistant', text: `Offline Search Error: ${err.message}` }
-        ]);
-      } finally {
-        setIsLoading(false);
-      }
+    if (!navigator.onLine) {
+      await handleOfflineTurn({
+        userMsg,
+        assistantId,
+        baseMessages: messagesWithPlaceholder
+      });
       return;
     }
 
-    // Online RAG Chat Assistant
-    try {
-      const payload = {
-        message: textToSend,
-        crop: activeCropType !== 'auto' ? activeCropType : 'sugarcane',
-        language: lang,
-        preferred_language: lang,
-        session_id: sessionId,
-        diagnostic_context: diagResult ? {
-          crop: diagResult.crop,
-          predicted_disease: diagResult.predicted_class,
-          confidence: diagResult.confidence,
-          severity: diagResult.details?.severity || 'MODERATE'
-        } : null,
-        weather_context: weatherData?.current ? {
-          temperature_c: weatherData.current.temperature_c,
-          relative_humidity_pct: weatherData.current.relative_humidity_pct,
-          wind_speed_kmh: weatherData.current.wind_speed_kmh,
-          is_safe_to_spray: weatherData.spray_window?.status === 'optimal'
-        } : null
-      };
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-      const res = await fetch('/api/v1/assistant/chat', {
+    const imagesB64 = (userMsg.images || []).map((img) => img.base64).filter(Boolean);
+    const activeDistrict = memory.location_consent ? district : undefined;
+    const activeLat = memory.location_consent && gpsLocation ? gpsLocation.lat : undefined;
+    const activeLon = memory.location_consent && gpsLocation ? gpsLocation.lon : undefined;
+
+    const payload = {
+      message: userMsg.text || undefined,
+      image_base64: imagesB64[0] || undefined,
+      images_base64: imagesB64,
+      image_filename: userMsg.images?.[0]?.name || undefined,
+      pdf_base64: userMsg.pdf?.base64 || undefined,
+      pdf_filename: userMsg.pdf?.name || undefined,
+      session_id: sessionId || undefined,
+      crop: userMsg.crop || crop || 'auto',
+      language: lang,
+      district: activeDistrict,
+      latitude: activeLat,
+      longitude: activeLon
+    };
+
+    let currentSessionId = sessionId;
+    let accumulatedText = '';
+    let latestMessages = messagesWithPlaceholder;
+
+    const updateAssistantBubble = (patchFn) => {
+      setChatMessages((prev) => {
+        const next = prev.map((m) => (m.id === assistantId ? patchFn(m) : m));
+        latestMessages = next;
+        return next;
+      });
+    };
+
+    try {
+      const response = await fetch('/api/v1/assistant/chat-stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.detail || `Assistant query failed (HTTP ${res.status})`);
+      if (!response.ok || !response.body) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.detail || errJson.error || t.errorGeneric);
       }
 
-      const data = await res.json();
-      if (data.session_id) setSessionId(data.session_id);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let sseBuffer = '';
 
-      const replyText = data.reply || data.answer || '';
-      const recs = data.key_recommendations || [];
-      const disclaimer = data.statutory_disclaimer || '';
+      const processSseFrame = (rawFrame) => {
+        const frame = rawFrame.replace(/\r\n/g, '\n').trim();
+        if (!frame) return;
 
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          sender: 'assistant',
-          text: replyText,
-          recommendations: recs,
-          disclaimer: disclaimer,
-          sources: data.sources || data.retrieved_sources || []
+        let eventType = 'message';
+        const dataLines = [];
+
+        for (const line of frame.split('\n')) {
+          if (line.startsWith('event:')) {
+            eventType = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).trim());
+          }
         }
-      ]);
+
+        if (dataLines.length === 0) return;
+        const rawData = dataLines.join('\n');
+        let parsed = null;
+        try {
+          parsed = JSON.parse(rawData);
+        } catch (_e) {
+          parsed = { token: rawData };
+        }
+
+        if (eventType === 'tool') {
+          const toolKey = parsed?.tool_name || 'default';
+          const friendlyLabel = t.tools[toolKey] || t.tools.default;
+          updateAssistantBubble((m) => ({
+            ...m,
+            activeTool: friendlyLabel
+          }));
+        } else if (eventType === 'token') {
+          const tok = parsed?.token ?? '';
+          if (tok) {
+            accumulatedText += tok;
+            updateAssistantBubble((m) => ({
+              ...m,
+              text: accumulatedText,
+              activeTool: null
+            }));
+          }
+        } else if (eventType === 'done') {
+          if (parsed?.session_id) {
+            currentSessionId = parsed.session_id;
+            setSessionId(parsed.session_id);
+          }
+          if (parsed?.active_crop) {
+            setCrop(parsed.active_crop);
+          }
+
+          const diag = parsed?.diagnostic_result || null;
+          if (diag && !diag.error) {
+            saveDiagnosis({
+              crop_type: diag.crop || crop,
+              predicted_disease: diag.disease_name_en || diag.predicted_class || 'Analyzed',
+              confidence: diag.confidence || 0,
+              image_reference: userMsg.images?.[0]?.preview || null,
+              gradcam_reference: diag.heatmap_url || diag.heatmap_path || null,
+              diagnosis_timestamp: new Date().toISOString(),
+              sync_status: 'synced',
+              is_local_inference: false
+            }).catch(() => {});
+          }
+
+          updateAssistantBubble((m) => ({
+            ...m,
+            text: accumulatedText || parsed?.reply || m.text,
+            isStreaming: false,
+            activeTool: null,
+            diagnostic_result: diag,
+            diagnostic_results: parsed?.diagnostic_results || [],
+            weather_result: parsed?.weather_result || null,
+            soil_result: parsed?.soil_result || null,
+            yield_result: parsed?.yield_result || null,
+            economics_result: parsed?.economics_result || null,
+            sources: parsed?.sources || [],
+            recommendations: parsed?.key_recommendations || [],
+            disclaimer: parsed?.statutory_disclaimer || ''
+          }));
+        } else if (eventType === 'error') {
+          throw new Error(parsed?.error || t.errorGeneric);
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (value) {
+          sseBuffer += decoder.decode(value, { stream: !done });
+          const normalized = sseBuffer.replace(/\r\n/g, '\n');
+          const parts = normalized.split('\n\n');
+          sseBuffer = parts.pop() || '';
+          for (const frame of parts) {
+            processSseFrame(frame);
+          }
+        }
+        if (done) {
+          if (sseBuffer.trim()) {
+            processSseFrame(sseBuffer);
+          }
+          break;
+        }
+      }
+
+      // Finalize streaming flag & persist thread
+      updateAssistantBubble((m) => ({
+        ...m,
+        isStreaming: false,
+        activeTool: null
+      }));
+      persistConversationSnapshot(currentSessionId, latestMessages, crop);
     } catch (err) {
-      setChatMessages((prev) => [
-        ...prev,
-        { sender: 'assistant', text: `Assistant Error: ${err.message}` }
-      ]);
+      if (err.name === 'AbortError') {
+        updateAssistantBubble((m) => ({
+          ...m,
+          isStreaming: false,
+          activeTool: null
+        }));
+        persistConversationSnapshot(currentSessionId, latestMessages, crop);
+      } else {
+        updateAssistantBubble((m) => ({
+          ...m,
+          text: accumulatedText || err.message || t.errorGeneric,
+          isStreaming: false,
+          activeTool: null
+        }));
+      }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsLoading(false);
     }
   };
 
-  const handleSuggestionClick = (promptQuery, targetCrop = null) => {
-    if (targetCrop === 'weather') {
-      const userMsg = {
-        sender: 'user',
-        text: lang === 'mr'
-          ? '🌦️ महाराष्ट्रातील शेताचे सूक्ष्म हवामान व फवारणी अनुकूलता तपासा.'
-          : '🌦️ Check real-time microclimate spray safety and 14-day weather risk.'
-      };
-      setChatMessages((prev) => [
-        ...prev,
-        userMsg,
-        {
-          sender: 'assistant',
-          isWeatherCard: true,
-          text: lang === 'mr'
-            ? `📍 **${weatherData?.location_name || district.toUpperCase()} (महाराष्ट्र)** हवामान व फवारणी अनुकूलता अहवाल:`
-            : `📍 Microclimate Spray Window Report for **${weatherData?.location_name || district.toUpperCase()}, Maharashtra**:`,
-          weather: weatherData
-        }
-      ]);
-      return;
+  // Send Handler from InputBar
+  const handleSend = async (overrideText = null, overrideCrop = null) => {
+    if (isLoading) return;
+    if (isListening) {
+      recognizerRef.current?.stop();
+      setIsListening(false);
     }
-    executeAgronomicQuery(promptQuery, targetCrop);
+
+    const textToSend = (overrideText !== null ? overrideText : inputText).trim();
+    const imagesToSend = overrideText !== null ? [] : attachedImages;
+    const pdfToSend = overrideText !== null ? null : attachedPdf;
+    const cropToUse = overrideCrop || crop;
+
+    if (!textToSend && imagesToSend.length === 0 && !pdfToSend) return;
+
+    const userMsg = {
+      id: createLocalId('usr'),
+      sender: 'user',
+      text: textToSend,
+      images: imagesToSend,
+      pdf: pdfToSend,
+      crop: cropToUse
+    };
+
+    if (overrideText === null) {
+      setInputText('');
+      setAttachedImages([]);
+      setAttachedPdf(null);
+    }
+    if (overrideCrop) {
+      setCrop(overrideCrop);
+    }
+
+    const nextHistory = [...chatMessages, userMsg];
+    await executeStreamingTurn(userMsg, nextHistory);
   };
 
-  const activeFarm = farms.find((f) => f.id === activeFarmId);
+  // Regenerate Response Handler
+  const handleRegenerate = async (assistantIdx) => {
+    if (isLoading) return;
+    let userIdx = -1;
+    for (let i = assistantIdx - 1; i >= 0; i--) {
+      if (chatMessages[i].sender === 'user') {
+        userIdx = i;
+        break;
+      }
+    }
+    if (userIdx === -1) return;
+
+    const userMsg = chatMessages[userIdx];
+    const truncated = chatMessages.slice(0, userIdx + 1);
+    await executeStreamingTurn(userMsg, truncated);
+  };
+
+  // Edit User Message Handlers
+  const handleStartEdit = (msg) => {
+    if (isLoading) return;
+    setEditingMsgId(msg.id);
+    setEditingText(msg.text || '');
+  };
+
+  const handleSaveEdit = async (msgIndex) => {
+    const trimmed = editingText.trim();
+    const original = chatMessages[msgIndex];
+    if (!original) return;
+    if (!trimmed && !(original.images?.length > 0) && !original.pdf) return;
+
+    const updatedUserMsg = {
+      ...original,
+      text: trimmed
+    };
+
+    setEditingMsgId(null);
+    setEditingText('');
+
+    const truncated = [...chatMessages.slice(0, msgIndex), updatedUserMsg];
+    await executeStreamingTurn(updatedUserMsg, truncated);
+  };
+
+  // Hero Greeting
+  const firstName = memory?.farmer_name?.trim()?.split(' ')[0];
+  const heroHeading = firstName
+    ? t.heroGreetingNamed.replace('{name}', firstName)
+    : t.heroGreetingGuest;
+
+  const activeThreadTitle = threads.find((th) => th.session_id === sessionId)?.title;
+  const activeCropLabel = crop === 'auto' ? t.autoDetect : t[crop] || crop;
 
   return (
     <div className="app-root">
-      {/* Mobile Backdrop Overlay */}
+      {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
           className="sidebar-mobile-backdrop"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close sidebar backdrop"
+          aria-label="Close sidebar"
         />
       )}
 
-      {/* Claude-Style Collapsible Sidebar */}
+      {/* Clean ChatGPT-style Sidebar */}
       <Sidebar
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -843,477 +804,326 @@ export default function App() {
         onLangChange={setLang}
         t={t}
         isOnline={isOnline}
-        queueStats={queueStats}
-        onManualSync={() => syncManager.syncNow()}
-        isSyncing={isSyncing}
-        farms={farms}
-        activeFarmId={activeFarmId}
-        onSelectFarm={handleSelectFarm}
-        onOpenFarmModal={() => setShowFarmModal(true)}
-        historyList={historyList}
-        onSelectHistory={handleSelectHistory}
-        onDeleteHistory={handleDeleteHistory}
-        onExportHistory={handleExportHistory}
-        onNewAnalysis={() => {
-          setDiagResult(null);
-          setActiveArtifactOpen(false);
-          setChatMessages([]);
-          setSelectedImage(null);
-          setImagePreview(null);
-          setInputText('');
-          handleMobileDismissSidebar();
-        }}
-        onOpenOfflineGuide={() => setShowOfflineGuideModal(true)}
-        storageInfo={storageInfo}
-        onPreloadModel={handlePreloadModel}
-        modelCachedMap={modelCachedMap}
-        cachingCrop={cachingCrop}
-        profile={profile}
-        onOpenProfile={() => setShowProfileModal(true)}
-        onCloseMobile={handleMobileDismissSidebar}
+        threads={threads}
+        activeSessionId={sessionId}
+        onSelectThread={handleSelectThread}
+        onDeleteThread={handleDeleteThread}
+        onNewChat={handleNewChat}
+        memory={memory}
+        onOpenMemoryModal={() => setShowMemoryModal(true)}
+        onCloseMobile={closeSidebarOnMobile}
       />
 
-      {/* Main Workspace Column */}
+      {/* Main Conversational Workspace */}
       <div className="claude-main-wrapper">
-        {/* Top Navbar */}
+        {/* Clean Minimal Topbar */}
         <header className="claude-topbar">
           <div className="topbar-left">
             {!sidebarOpen && (
               <button
+                type="button"
                 className="sidebar-toggle-btn"
                 onClick={() => setSidebarOpen(true)}
-                title="Expand Sidebar"
+                title="Open Sidebar"
+                aria-label="Open Sidebar"
               >
                 <PanelLeft size={18} />
               </button>
             )}
 
-            {/* Farm & Crop Breadcrumb */}
             <div className="topbar-breadcrumb">
               <span className="topbar-farm-name">
-                {activeFarm ? activeFarm.name : 'PikVaidya Farm'}
+                {activeThreadTitle || t.appTitle}
               </span>
-              <span style={{ color: 'var(--text-light)' }}>/</span>
-              <span style={{ color: 'var(--text-muted)', textTransform: 'capitalize' }}>
-                {crop === 'auto' ? 'Auto-Detect' : crop}
+              <span className="topbar-context-pill">
+                {activeCropLabel} · {(district || 'pune').toUpperCase()}
               </span>
             </div>
           </div>
 
           <div className="topbar-right">
-            {/* Live Microclimate Spray Pill */}
-            {weatherData?.spray_window && (
-              <div
-                className="topbar-spray-pill"
-                style={{
-                  backgroundColor:
-                    weatherData.spray_window.status === 'optimal'
-                      ? 'var(--status-optimal-bg)'
-                      : 'var(--status-warning-bg)',
-                  color:
-                    weatherData.spray_window.status === 'optimal'
-                      ? 'var(--status-optimal-text)'
-                      : 'var(--status-warning-text)'
-                }}
-              >
-                <CloudRain size={13} />
-                <span>
-                  {weatherData.spray_window.status === 'optimal' ? 'Spray: GO' : 'Spray: Caution'}
-                </span>
-                <span className="spray-pill-temp">({weatherData.current?.temperature_c ?? '--'}°C)</span>
-              </div>
-            )}
-
-            {/* Artifact Toggle Button if active diagnosis exists */}
-            {diagResult && (
+            {chatMessages.length > 0 && (
               <button
+                type="button"
                 className="topbar-btn"
-                onClick={() => setActiveArtifactOpen(!activeArtifactOpen)}
-                style={{
-                  background: activeArtifactOpen ? 'var(--accent-terracotta-light)' : 'transparent',
-                  color: activeArtifactOpen ? 'var(--accent-terracotta)' : 'var(--text-secondary)'
-                }}
+                onClick={handleNewChat}
+                title={t.newChat}
               >
-                <FileText size={15} />
-                <span>{activeArtifactOpen ? 'Hide' : 'Artifact'}</span>
+                <SquarePen size={15} />
+                <span className="desktop-only">{t.newChat}</span>
               </button>
             )}
           </div>
         </header>
 
-        {/* Split Canvas: Conversational Feed + Claude Artifact Panel */}
-        <div className="claude-split-canvas">
-          {/* Conversational Stream */}
-          <div className="claude-feed-column">
-            <div className="claude-feed-scroll">
-              <div className="feed-max-width">
-                {/* Empty State / Hero Greeting (Claude Style) */}
-                {chatMessages.length === 0 && (
-                  <div className="claude-hero-container">
-                    <div className="claude-hero-leaf-badge">
-                      <Sprout size={28} />
-                    </div>
-
-                    <h2 className="claude-hero-heading">
-                      {lang === 'mr'
-                        ? `शुभ दुपार, ${profile.name ? profile.name.split(' ')[0] : 'शेतकरी'} मित्र.`
-                        : lang === 'hi'
-                        ? `शुभ दोपहर, ${profile.name ? profile.name.split(' ')[0] : 'किसान'} मित्र.`
-                        : `Good afternoon, ${profile.name ? profile.name.split(' ')[0] : 'Shetkari Mitra'}.`}
-                    </h2>
-
-                    <p className="claude-hero-sub">
-                      {lang === 'mr'
-                        ? 'पानाचा फोटो जोडून अचूक रोग निदान व Grad-CAM दृश्य स्पष्टीकरण मिळवा, किंवा ICAR आणि CIBRC प्रमाणित शेती सल्ला विचारा.'
-                        : 'Upload a crop leaf photograph for instant explainable pathology diagnosis with Grad-CAM, or ask agronomic queries grounded in verified ICAR & CIBRC packages of practices.'}
-                    </p>
-
-                    {/* Claude-Style Suggestion Cards */}
-                    <div className="hero-suggestions-grid">
-                      <div
-                        className="suggestion-card"
-                        onClick={() => handleSuggestionClick(
-                          lang === 'mr'
-                            ? 'उसावरील लाल कुजव्या व तांबेरा रोगावर कोणते बुरशीनाशक वापरावे आणि ICAR शिफारसी काय आहेत?'
-                            : lang === 'hi'
-                            ? 'गन्ने के लाल सड़न (Red Rot) रोग पर कौन सी दवा और मात्रा उपयोगी है?'
-                            : 'What fungicide cures sugarcane red rot and what is the dose per liter?',
-                          'sugarcane'
-                        )}
-                      >
-                        <span className="suggestion-icon">🍬</span>
-                        <div className="suggestion-title">
-                          {lang === 'mr' ? 'ऊस: तांबेरा व लाल कुजव्या नियंत्रण' : 'Sugarcane: Red Rot & Rust Control'}
-                        </div>
-                        <div className="suggestion-desc">
-                          {lang === 'mr' ? 'ICAR-SBI प्रमाणित बुरशीनाशक मात्रा व प्रतिबंधक उपाय' : 'ICAR-SBI recommended fungicides and sett treatment'}
-                        </div>
-                      </div>
-
-                      <div
-                        className="suggestion-card"
-                        onClick={() => handleSuggestionClick(
-                          lang === 'mr'
-                            ? 'टोमॅटोच्या करपा रोगासाठी योग्य फवारणी आणि CIBRC शिफारस केलेले बुरशीनाशक कोणते?'
-                            : lang === 'hi'
-                            ? 'टमाटर के अगेती झुलसा (Early Blight) रोग के लिए अनुशंसित कीटनाशक और समय क्या है?'
-                            : 'What is the spray timing and CIBRC chemical for tomato early blight?',
-                          'tomato'
-                        )}
-                      >
-                        <span className="suggestion-icon">🍅</span>
-                        <div className="suggestion-title">
-                          {lang === 'mr' ? 'टोमॅटो: करपा व विषाणू नियंत्रण' : 'Tomato: Early Blight & TYLCV'}
-                        </div>
-                        <div className="suggestion-desc">
-                          {lang === 'mr' ? 'अल्टरनेरिया करपा आणि पांढरी माशी नियंत्रण सल्ला' : 'Alternaria blight fungicide spray and whitefly vector safety'}
-                        </div>
-                      </div>
-
-                      <div
-                        className="suggestion-card"
-                        onClick={() => handleSuggestionClick(
-                          lang === 'mr'
-                            ? 'कांद्यावरील जांभळा करपा (Purple Blotch) रोखण्यासाठी ICAR-DOGR प्रमाणित फवारणी सल्ला काय आहे?'
-                            : lang === 'hi'
-                            ? 'प्याज के बैंगनी धब्बा (Purple Blotch) रोग की पहचान और नियंत्रण के उपाय क्या हैं?'
-                            : 'How to identify and control onion purple blotch in rainy weather?',
-                          'onion'
-                        )}
-                      >
-                        <span className="suggestion-icon">🧅</span>
-                        <div className="suggestion-title">
-                          {lang === 'mr' ? 'कांदा: जांभळा करपा प्रतिबंध' : 'Onion: Purple Blotch Mitigation'}
-                        </div>
-                        <div className="suggestion-desc">
-                          {lang === 'mr' ? 'ICAR-DOGR प्रमाणित फवारणी व Pre-Harvest Interval (PHI)' : 'ICAR-DOGR approved spray schedules & PHI wait days'}
-                        </div>
-                      </div>
-
-                      <div
-                        className="suggestion-card"
-                        onClick={() => handleSuggestionClick('Check microclimate spray safety', 'weather')}
-                      >
-                        <span className="suggestion-icon">🌦️</span>
-                        <div className="suggestion-title">
-                          {lang === 'mr' ? 'हवामान व फवारणी अनुकूलता' : 'Microclimate Spray Window'}
-                        </div>
-                        <div className="suggestion-desc">
-                          {lang === 'mr' ? 'वारा, पाऊस व उष्णतेनुसार फवारणी सुरक्षितता' : 'Real-time wind drift, wash-off, and Delta-T safety check'}
-                        </div>
-                      </div>
-                    </div>
+        {/* Single Centered Conversational Stream */}
+        <div className="claude-feed-column">
+          <div className="claude-feed-scroll">
+            <div className="feed-max-width">
+              {/* Empty State / Hero */}
+              {chatMessages.length === 0 && (
+                <div className="claude-hero-container">
+                  <div className="claude-hero-leaf-badge">
+                    <Sprout size={26} />
                   </div>
-                )}
+                  <h2 className="claude-hero-heading">{heroHeading}</h2>
+                  <p className="claude-hero-sub">{t.heroSubtitle}</p>
 
-                {/* Chat Turns Stream */}
-                {chatMessages.map((msg, idx) => (
-                  <div key={idx} className={`chat-turn ${msg.sender}`}>
-                    {msg.sender === 'user' ? (
+                  <div className="hero-suggestions-grid">
+                    {t.suggestions.map((sug, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="suggestion-card"
+                        onClick={() => handleSend(sug.prompt, sug.crop)}
+                      >
+                        <span className="suggestion-icon">{sug.icon}</span>
+                        <div className="suggestion-title">{sug.title}</div>
+                        <div className="suggestion-desc">{sug.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Chat Turns */}
+              {chatMessages.map((msg, idx) => (
+                <div key={msg.id || idx} className={`chat-turn ${msg.sender}`}>
+                  {msg.sender === 'user' ? (
+                    <div className="user-turn-wrapper">
                       <div className="user-bubble">
-                        {msg.image && (
-                          <div style={{ marginBottom: '0.5rem', borderRadius: '8px', overflow: 'hidden', maxWidth: '240px' }}>
-                            <img src={msg.image} alt="User leaf upload" style={{ width: '100%', display: 'block' }} />
+                        {/* Uploaded Images */}
+                        {Array.isArray(msg.images) && msg.images.length > 0 && (
+                          <div className="user-turn-images">
+                            {msg.images.map((img, i) =>
+                              img.preview ? (
+                                <img
+                                  key={img.id || i}
+                                  src={img.preview}
+                                  alt={img.name || t.imageAttachedLabel}
+                                  className="user-turn-thumb"
+                                />
+                              ) : (
+                                <span key={i} className="user-turn-file-chip">
+                                  📷 {img.name}
+                                </span>
+                              )
+                            )}
                           </div>
                         )}
-                        <p>{msg.text}</p>
-                      </div>
-                    ) : (
-                      <div className="assistant-message-wrap">
-                        <div className="assistant-avatar">
-                          <Sprout size={16} />
-                        </div>
-                        <div className="assistant-content">
-                          <p style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</p>
 
-                          {/* Key Grounded Recommendations */}
-                          {msg.recommendations?.length > 0 && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.35rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                                {lang === 'mr' ? '🌾 ICAR/CIBRC प्रमाणित उपाय:' : '🌾 Verified Recommendations:'}
-                              </span>
-                              {msg.recommendations.map((rec, ri) => (
-                                <div key={ri} style={{
-                                  background: 'var(--bg-card)',
-                                  border: '1px solid var(--border-subtle)',
-                                  borderLeft: '3px solid var(--accent-green)',
-                                  borderRadius: '8px',
-                                  padding: '0.6rem 0.85rem',
-                                  fontSize: '0.84rem',
-                                  color: 'var(--text-primary)',
-                                  boxShadow: 'var(--shadow-sm)'
-                                }}>
-                                  {rec}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Statutory Legal Disclaimer */}
-                          {msg.disclaimer && (
-                            <div className="statutory-callout" style={{ marginTop: '0.5rem' }}>
-                              ⚖️ {msg.disclaimer}
-                            </div>
-                          )}
-
-                          {/* Claude-style Artifact Trigger Card */}
-                          {msg.isDiagnosticArtifact && msg.result && (
-                            <div
-                              className="artifact-trigger-card"
-                              onClick={() => {
-                                setDiagResult(msg.result);
-                                setActiveArtifactOpen(true);
-                              }}
-                            >
-                              <div className="artifact-trigger-left">
-                                <div className="artifact-doc-icon">
-                                  <FileText size={20} />
-                                </div>
-                                <div className="artifact-title-box">
-                                  <h4>{msg.result.crop?.toUpperCase()}: {msg.result.predicted_class}</h4>
-                                  <p>
-                                    Confidence: {((msg.result.confidence || 0) * 100).toFixed(1)}% · Grad-CAM Visual Saliency & Advisory
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="artifact-open-pill">
-                                <span>{lang === 'mr' ? 'अहवाल उघडा' : 'View Artifact'}</span>
-                                <ArrowRight size={14} />
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Foliar Quality Guidance Callout (SRS FR-010, FR-014, ERR-001) */}
-                          {msg.isQualityAlert && msg.tips && (
-                            <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '0.85rem 1rem', marginTop: '0.5rem' }}>
-                              <h5 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#92400E', marginBottom: '0.35rem' }}>
-                                📷 {lang === 'mr' ? 'फोटो काढण्यासाठी मार्गदर्शन:' : 'Recommended Photography Tips:'}
-                              </h5>
-                              <ul style={{ paddingLeft: '1.25rem', fontSize: '0.8rem', color: '#78350F', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                                {msg.tips.map((tip, ti) => (
-                                  <li key={ti}>{tip}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* Interactive Weather Card (SRS FR-021 to FR-029) */}
-                          {msg.isWeatherCard && msg.weather && (
-                            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1rem', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', boxShadow: 'var(--shadow-sm)' }}>
-                              {msg.weather.spray_window && (
-                                <div style={{
-                                  padding: '0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: msg.weather.spray_window.status === 'optimal' ? 'var(--status-optimal-bg)' : 'var(--status-warning-bg)',
-                                  color: msg.weather.spray_window.status === 'optimal' ? 'var(--status-optimal-text)' : 'var(--status-warning-text)',
-                                  fontWeight: 600,
-                                  fontSize: '0.85rem',
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center'
-                                }}>
-                                  <span>
-                                    {msg.weather.spray_window.status === 'optimal' ? '✅ Optimal Spray Window: GO' : '⚠️ Spray Window Gated: CAUTION'}
-                                  </span>
-                                  <span style={{ fontSize: '0.75rem' }}>Delta-T: {msg.weather.spray_window.delta_t_c ? msg.weather.spray_window.delta_t_c.toFixed(1) : '--'}°C</span>
-                                </div>
-                              )}
-
-                              <div className="weather-stats-grid">
-                                <div style={{ background: 'var(--bg-secondary)', padding: '0.5rem', borderRadius: '6px', textAlign: 'center' }}>
-                                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Temp</div>
-                                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{msg.weather.current?.temperature_c ?? '--'}°C</div>
-                                </div>
-                                <div style={{ background: 'var(--bg-secondary)', padding: '0.5rem', borderRadius: '6px', textAlign: 'center' }}>
-                                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Humidity</div>
-                                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{msg.weather.current?.relative_humidity_pct ?? '--'}%</div>
-                                </div>
-                                <div style={{ background: 'var(--bg-secondary)', padding: '0.5rem', borderRadius: '6px', textAlign: 'center' }}>
-                                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Wind</div>
-                                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{msg.weather.current?.wind_speed_kmh ?? '--'} km/h</div>
-                                </div>
-                                <div style={{ background: 'var(--bg-secondary)', padding: '0.5rem', borderRadius: '6px', textAlign: 'center' }}>
-                                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Rain</div>
-                                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{msg.weather.current?.precipitation_probability_6h ?? '0'}%</div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Source Citations */}
-                          {msg.sources?.length > 0 && (
-                            <div className="citations-row">
-                              {msg.sources.map((s, si) => (
-                                <span key={si} className="citation-chip">
-                                  📚 {s.source_name || s.organization || 'ICAR'}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Message Actions: Audio Read Aloud */}
-                          <div className="message-actions-strip">
-                            <button
-                              type="button"
-                              className={`message-audio-btn ${speakingMsgIdx === idx ? 'speaking' : ''}`}
-                              onClick={() => {
-                                const fullText = [
-                                  msg.text,
-                                  ...(msg.recommendations || []),
-                                  msg.disclaimer
-                                ].filter(Boolean).join('. ');
-                                handleToggleSpeak(idx, fullText);
-                              }}
-                              title={speakingMsgIdx === idx ? (t.stopReading || 'Stop Audio') : (t.readAloud || 'Read Aloud')}
-                            >
-                              {speakingMsgIdx === idx ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                              <span>{speakingMsgIdx === idx ? (t.stopReading || 'थांबवा') : (t.readAloud || 'ऐका')}</span>
-                            </button>
+                        {/* Uploaded PDF */}
+                        {msg.pdf && (
+                          <div className="user-turn-pdf-chip">
+                            <FileText size={14} />
+                            <span>{msg.pdf.name}</span>
                           </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                        )}
 
-                {/* Loading indicator */}
-                {isLoading && (
-                  <div className="chat-turn assistant">
+                        {/* Inline Edit Mode vs Display Text */}
+                        {editingMsgId === msg.id ? (
+                          <div className="inline-edit-box">
+                            <textarea
+                              rows={2}
+                              value={editingText}
+                              onChange={(e) => setEditingText(e.target.value)}
+                              className="inline-edit-textarea"
+                            />
+                            <div className="inline-edit-actions">
+                              <button
+                                type="button"
+                                className="inline-edit-cancel"
+                                onClick={() => setEditingMsgId(null)}
+                              >
+                                {t.cancel}
+                              </button>
+                              <button
+                                type="button"
+                                className="inline-edit-save"
+                                onClick={() => handleSaveEdit(idx)}
+                              >
+                                {t.saveAndSend}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          msg.text && <p className="user-msg-text">{msg.text}</p>
+                        )}
+                      </div>
+
+                      {!isLoading && editingMsgId !== msg.id && (
+                        <button
+                          type="button"
+                          className="user-edit-btn"
+                          onClick={() => handleStartEdit(msg)}
+                          title={t.editMessage}
+                        >
+                          <Pencil size={13} />
+                          <span>{t.editMessage}</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
                     <div className="assistant-message-wrap">
                       <div className="assistant-avatar">
                         <Sprout size={16} />
                       </div>
                       <div className="assistant-content">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                          <span style={{ animation: 'spin 1.5s linear infinite' }}>⏳</span>
-                          <span>{t.thinking}</span>
-                        </div>
+                        {/* Live Tool Execution Progress Pill */}
+                        {msg.isStreaming && msg.activeTool && (
+                          <div className="streaming-tool-pill">
+                            <Loader2 size={14} className="spinning" />
+                            <span>{msg.activeTool}</span>
+                          </div>
+                        )}
+
+                        {/* Streamed / Final Response Text */}
+                        {msg.text && (
+                          <div className={msg.isStreaming ? 'streaming-text-block' : ''}>
+                            <MarkdownLite text={msg.text} />
+                          </div>
+                        )}
+
+                        {/* Inline Leaf Visual Explanation Card */}
+                        {!msg.isStreaming && msg.diagnostic_result && (
+                          <InlineDiagnosisCard
+                            diag={msg.diagnostic_result}
+                            originalImagePreview={msg.originalImagePreview}
+                            sessionId={sessionId}
+                            lang={lang}
+                            t={t}
+                            onAskKvk={(diag) => setKvkModalDiag(diag)}
+                          />
+                        )}
+
+                        {/* Inline Structured Summary Cards (Soil / Yield / Economics) */}
+                        {!msg.isStreaming && msg.soil_result && (
+                          <InlineSoilCard soil={msg.soil_result} t={t} />
+                        )}
+                        {!msg.isStreaming && msg.yield_result && (
+                          <InlineYieldCard yieldData={msg.yield_result} t={t} />
+                        )}
+                        {!msg.isStreaming && msg.economics_result && (
+                          <InlineEconomicsCard economics={msg.economics_result} t={t} />
+                        )}
+
+                        {/* Key Recommendations */}
+                        {!msg.isStreaming && msg.recommendations?.length > 0 && (
+                          <div className="recommendations-block">
+                            <div className="recommendations-heading">{t.recommendationsTitle}</div>
+                            {msg.recommendations.map((rec, ri) => (
+                              <div key={ri} className="recommendation-item-card">
+                                {rec}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Inline Expandable Source Citations */}
+                        {!msg.isStreaming && msg.sources?.length > 0 && (
+                          <InlineCitations sources={msg.sources} t={t} />
+                        )}
+
+                        {/* Statutory Disclaimer */}
+                        {!msg.isStreaming && msg.disclaimer && (
+                          <div className="statutory-callout">⚖️ {msg.disclaimer}</div>
+                        )}
+
+                        {/* Message Action Bar: Listen, Copy, Regenerate */}
+                        {!msg.isStreaming && (
+                          <div className="message-actions-strip">
+                            <button
+                              type="button"
+                              className={`message-audio-btn ${speakingMsgId === msg.id ? 'speaking' : ''}`}
+                              onClick={() => handleToggleSpeak(msg.id, msg)}
+                            >
+                              {speakingMsgId === msg.id ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                              <span>{speakingMsgId === msg.id ? t.stopReading : t.readAloud}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="message-audio-btn"
+                              onClick={() => handleCopyMessage(msg)}
+                            >
+                              {copiedMsgId === msg.id ? <Check size={14} /> : <Copy size={14} />}
+                              <span>{copiedMsgId === msg.id ? t.copied : t.copy}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="message-audio-btn"
+                              onClick={() => handleRegenerate(idx)}
+                              disabled={isLoading}
+                            >
+                              <RotateCcw size={14} />
+                              <span>{t.regenerate}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+              ))}
 
-                <div ref={feedEndRef} />
-              </div>
+              <div ref={feedEndRef} />
             </div>
-
-            {/* Multimodal Claude Bottom Prompt Bar */}
-            <InputBar
-              text={inputText}
-              onTextChange={setInputText}
-              onSend={handleSend}
-              isLoading={isLoading}
-              selectedImage={selectedImage}
-              imagePreview={imagePreview}
-              onImageChange={handleImageChange}
-              onRemoveImage={handleRemoveImage}
-              crop={crop}
-              onCropChange={setCrop}
-              district={district}
-              onDistrictChange={setDistrict}
-              districtsList={districtsList}
-              gpsLocation={gpsLocation}
-              onUseGps={handleUseGps}
-              useEdgeAi={useEdgeAi}
-              onToggleEdgeAi={() => setUseEdgeAi(!useEdgeAi)}
-              lang={lang}
-              t={t}
-              isListening={isListening}
-              onToggleVoice={handleToggleVoice}
-            />
           </div>
 
-          {/* Claude-Style Artifact Panel (Split View on Right) */}
-          <ArtifactPanel
-            isOpen={activeArtifactOpen}
-            onClose={() => setActiveArtifactOpen(false)}
-            diagResult={diagResult}
-            imagePreview={imagePreview}
-            weatherData={weatherData}
+          {/* Unified Multimodal Bottom Composer */}
+          <InputBar
+            text={inputText}
+            onTextChange={setInputText}
+            onSend={() => handleSend()}
+            onStopGenerating={handleStopGenerating}
+            isLoading={isLoading}
+            attachedImages={attachedImages}
+            onImagesAdd={handleImagesAdd}
+            onRemoveImage={handleRemoveImage}
+            attachedPdf={attachedPdf}
+            onPdfAdd={handlePdfAdd}
+            onRemovePdf={handleRemovePdf}
+            crop={crop}
+            onCropChange={setCrop}
+            district={district}
+            onDistrictChange={setDistrict}
+            districtsList={districtsList}
+            gpsLocation={gpsLocation}
+            onUseGps={handleUseGps}
+            onClearGps={() => setGpsLocation(null)}
             lang={lang}
             t={t}
-            onDownloadPdf={handleDownloadPdf}
-            pdfDownloading={pdfDownloading}
-            onOpenKvkModal={() => setShowKvkModal(true)}
+            isListening={isListening}
+            onToggleVoice={handleToggleVoice}
+            voiceError={voiceError}
+            onDismissVoiceError={() => setVoiceError('')}
+            noticeMsg={composerNotice}
           />
         </div>
       </div>
 
-      {/* Modals */}
-      <FarmModal
-        isOpen={showFarmModal}
-        onClose={() => setShowFarmModal(false)}
-        farms={farms}
-        onSaveFarm={handleSaveFarm}
-        onDeleteFarm={handleDeleteFarm}
-        lang={lang}
-        district={district}
-      />
-
-      <KvkModal
-        isOpen={showKvkModal}
-        onClose={() => setShowKvkModal(false)}
-        diagResult={diagResult}
-        district={district}
-        lang={lang}
-      />
-
-      <OfflineGuideModal
-        isOpen={showOfflineGuideModal}
-        onClose={() => setShowOfflineGuideModal(false)}
+      {/* My Farm & Memory Modal */}
+      <FarmMemoryModal
+        isOpen={showMemoryModal}
+        onClose={() => setShowMemoryModal(false)}
+        memory={memory}
+        onSaveMemory={handleSaveMemory}
+        onClearMemory={handleClearMemory}
         lang={lang}
         t={t}
-        currentCrop={crop}
+        districtsList={districtsList}
       />
 
-      <ProfileModal
-        isOpen={showProfileModal}
-        onClose={() => setShowProfileModal(false)}
-        profile={profile}
-        onSaveProfile={setProfile}
+      {/* KVK Expert Consultation Modal */}
+      <KvkModal
+        isOpen={Boolean(kvkModalDiag)}
+        onClose={() => setKvkModalDiag(null)}
+        diagResult={kvkModalDiag}
+        district={district}
+        memory={memory}
         lang={lang}
-        onLangChange={setLang}
-        districtsList={districtsList}
+        t={t}
       />
     </div>
   );

@@ -23,6 +23,9 @@ class WeatherData:
     is_live: bool = True
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    data_source: str = "open-meteo"
+    is_stale_or_unavailable: bool = False
+    limitation_notice: Optional[Dict[str, str]] = None
 
 
 
@@ -164,5 +167,7 @@ class ComprehensiveWeatherReport(BaseModel):
     longitude: float
     data_source: str
     last_updated: str
+    is_stale_or_unavailable: bool = False
+    limitation_notice: Optional[Dict[str, str]] = None
 
     model_config = ConfigDict(from_attributes=True)

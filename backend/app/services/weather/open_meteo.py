@@ -235,7 +235,13 @@ class OpenMeteoProvider(BaseWeatherProvider):
                     "soil_temperature_0_to_7cm": [21.5, 23.0, 28.5, 25.0],
                 },
                 "is_fallback": True,
+                "is_stale_or_unavailable": True,
                 "fallback_reason": str(exc),
+                "limitation_notice": {
+                    "en": "Live historical weather could not be fetched from Open-Meteo Archive. Showing simulated regional baseline (not live observations).",
+                    "mr": "Open-Meteo कडून थेट ऐतिहासिक हवामान माहिती मिळू शकली नाही. सध्या अंदाजित प्रादेशिक आकडेवारी दाखवली आहे (थेट हवामान नाही).",
+                    "hi": "Open-Meteo से लाइव ऐतिहासिक मौसम डेटा प्राप्त नहीं हो सका। अनुमानित क्षेत्रीय आधार डेटा दिखाया जा रहा है।",
+                },
             }
 
 

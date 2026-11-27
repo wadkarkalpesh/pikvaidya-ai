@@ -178,7 +178,7 @@ def test_complete_19_step_farmer_workflow(client: TestClient, db: Session):
         "user_id": user_id,
         "title": "High Humidity Alert for Sugarcane",
         "message": "Continuous wet canopy detected. Scout for fungal midrib lesions.",
-        "notification_type": "WEATHER_ALERT",
+        "notification_type": "CROP_RISK",
         "severity": "WARNING",
         "related_diagnosis_id": diagnosis_id
     }

@@ -98,16 +98,48 @@ def test_rate_limiter_throttling():
 
 
 def test_predict_endpoint_rejects_non_leaf_image(client: TestClient):
-    # Uploading a pure white non-leaf image should trigger HTTP 400
-    white_img = Image.new("RGB", (100, 100), color=(255, 255, 255))
+    # Uploading a textured non-leaf blue/red image (224x224) should trigger HTTP 400 foliar rejection
+    rng = np.random.RandomState(7)
+    arr = rng.randint(50, 200, (224, 224, 3), dtype=np.uint8)
+    arr[..., 1] = rng.randint(10, 40, (224, 224))  # suppress green channel
+    non_leaf_img = Image.fromarray(arr)
     buf = io.BytesIO()
-    white_img.save(buf, format="JPEG")
-    white_bytes = buf.getvalue()
+    non_leaf_img.save(buf, format="JPEG", quality=92)
+    non_leaf_bytes = buf.getvalue()
 
-    files = {"file": ("white.jpg", white_bytes, "image/jpeg")}
+    files = {"file": ("non_leaf.jpg", non_leaf_bytes, "image/jpeg")}
     response = client.post("/api/v1/diagnose/predict", files=files, data={"crop": "sugarcane"})
     assert response.status_code == 400
     assert "below the minimum required threshold" in response.json()["detail"]
+
+
+def test_validate_image_quality_structured_metrics():
+    """Verifies structured quality metrics and rejection categories."""
+    # 1. Blurry image (Gaussian blur on textured leaf)
+    from PIL import ImageFilter
+    x = np.linspace(0, 1, 256)
+    y = np.linspace(0, 1, 256)
+    xx, yy = np.meshgrid(x, y)
+    wave = 0.5 + 0.5 * np.sin(yy * 40.0) * np.cos(xx * 20.0)
+    arr = np.zeros((256, 256, 3), dtype=np.uint8)
+    arr[..., 0] = (30 + 25 * wave).astype(np.uint8)
+    arr[..., 1] = (120 + 55 * wave).astype(np.uint8)
+    arr[..., 2] = (25 + 20 * wave).astype(np.uint8)
+    arr[124:132, 10:246] = [145, 195, 85]
+    for offset in range(20, 240, 24):
+        arr[40:124, offset:offset + 2] = [140, 185, 80]
+        arr[132:216, offset:offset + 2] = [140, 185, 80]
+    sharp_leaf = Image.fromarray(arr)
+    ok, _, metrics = segmentation_service.validate_image_quality(sharp_leaf)
+    assert ok is True
+    assert metrics["rejection_category"] == "ok"
+    assert metrics["exg_ratio"] > 0.04
+    assert metrics["edge_density"] > 0.0
+
+    blurry_leaf = sharp_leaf.filter(ImageFilter.GaussianBlur(radius=4))
+    ok_b, _, metrics_b = segmentation_service.validate_image_quality(blurry_leaf)
+    assert ok_b is False
+    assert metrics_b["rejection_category"] == "blurry"
 
 
 def test_predict_endpoint_returns_foliar_segmentation_details(
@@ -126,4 +158,10 @@ def test_predict_endpoint_returns_foliar_segmentation_details(
     assert "foliar_coverage_ratio" in foliar_data
     assert "empirical_affected_area_percentage" in foliar_data
     assert "empirical_severity" in foliar_data
+    assert "severity_estimation_status" in foliar_data
+    # Unvalidated disease severity percentages must never be fabricated
+    if "healthy" not in payload["predicted_class"].lower():
+        assert foliar_data["empirical_affected_area_percentage"] is None
+        assert foliar_data["empirical_severity"] == "UNAVAILABLE"
+        assert foliar_data["severity_estimation_status"] == "UNVALIDATED_NO_SEGMENTATION_MASKS"
 

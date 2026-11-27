@@ -6,10 +6,12 @@ LoRaWAN gateway integrations, time-series telemetry retrieval, and in-situ risk 
 """
 
 import logging
+import secrets
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, Query, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.dependencies import get_db, get_current_active_user
 from app.models.user import User, UserRole
 from app.models.iot_device import IoTDevice
@@ -113,14 +115,27 @@ def update_iot_device(
     if not device:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="IoT device not found.")
 
-    if current_user.role != UserRole.ADMIN and device.farm_id:
+    if current_user.role != UserRole.ADMIN:
+        if not device.farm_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this IoT device.")
         farm = db.query(Farm).filter(Farm.id == device.farm_id).first()
-        if farm and farm.user_id != current_user.id:
+        if not farm or farm.user_id != current_user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this IoT device.")
 
     if data.device_name is not None:
         device.device_name = data.device_name
     if data.farm_id is not None:
+        dest_farm = db.query(Farm).filter(Farm.id == data.farm_id).first()
+        if not dest_farm:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Farm ID {data.farm_id} does not exist.",
+            )
+        if current_user.role != UserRole.ADMIN and dest_farm.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot reassign IoT device to a farm owned by another user.",
+            )
         device.farm_id = data.farm_id
     if data.status is not None:
         device.status = data.status
@@ -206,8 +221,26 @@ def ingest_iot_telemetry(
 def ingest_lorawan_uplink(
     payload: LoRaWANUplinkPayload,
     db: Session = Depends(get_db),
-    x_lorawan_secret: Optional[str] = Header(None, description="Optional LoRaWAN gateway secret"),
+    x_lorawan_secret: Optional[str] = Header(None, description="LoRaWAN gateway webhook secret"),
 ):
+    expected_secret = settings.LORAWAN_WEBHOOK_SECRET
+    if not x_lorawan_secret:
+        if expected_secret or settings.ENVIRONMENT.lower() != "development":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing LoRaWAN webhook secret.",
+            )
+    elif not expected_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="LoRaWAN webhook authentication is not configured.",
+        )
+    elif not secrets.compare_digest(x_lorawan_secret, expected_secret):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid LoRaWAN webhook secret.",
+        )
+
     telemetry = iot_service.decode_lorawan_uplink(db=db, payload=payload)
     return telemetry
 

@@ -1,265 +1,151 @@
-# PikVaidya AI — Complete Production Deployment & Operations Guide
+# PikVaidya AI — Deployment & Operations Guide
 
-**Document Version:** 2.0  
-**Target Environments:** Ubuntu 22.04 / 24.04 LTS, Debian 12, or Enterprise Container Runtimes (Docker / Kubernetes)  
-**Security Standard:** HTTPS (TLS 1.3), Non-root execution, Least privilege  
+**Document Version:** 3.0  
+**Updated:** November 27, 2026  
+**Deployment Readiness:** Pre-Field Staging / Controlled KVK Evaluation *(see [`PRODUCTION_READINESS_REPORT.md`](PRODUCTION_READINESS_REPORT.md))*
 
 ---
 
-## 1. Hardware & System Prerequisites
+## 1. System Prerequisites & Runtime Stack
 
-| Resource | Minimum Requirement (Staging / Small Pilot) | Recommended (Production Cluster) |
+Verified directly against `Dockerfile`, `docker-compose.yml`, `backend/requirements.txt`, and `frontend/package.json`:
+
+| Component | Verified Requirement / Configuration |
+| :--- | :--- |
+| **Python Runtime** | Python `3.11` (Docker image: `python:3.11-slim`), `3.12`, or `3.13` locally |
+| **Node.js Runtime** | Node.js `20` (`node:20-alpine` in `Dockerfile`) for React 18 + Vite 6 SPA build |
+| **Database Driver** | **`psycopg[binary]>=3.1.18`** (`postgresql+psycopg://`, **psycopg3** — NOT `psycopg2`) |
+| **Relational Database** | PostgreSQL `16` (`postgres:16-alpine` in `docker-compose.yml`) for staging/prod; SQLite supported for local dev & `pytest` |
+| **ML Runtime** | CPU-optimized `torch`, `torchvision`, `onnxruntime>=1.17.0` |
+| **System Packages (Linux)** | `curl`, `libgomp1` (OpenMP runtime required by PyTorch/ONNX Runtime) |
+
+---
+
+## 2. Environment Variables (`backend/app/core/config.py`)
+
+Exact `Settings` fields defined in [`backend/app/core/config.py`](backend/app/core/config.py) (loaded from `.env` or `backend/.env` via `pydantic-settings`):
+
+| Variable | Default Value | Required / Notes |
 | :--- | :--- | :--- |
-| **CPU Architecture** | 4 Cores (x86_64 or ARM64) | 8–16 Cores (AVX2 / NEON instruction support) |
-| **System Memory (RAM)** | 8 GB | 16–32 GB ECC RAM |
-| **Storage (Disk)** | 50 GB NVMe SSD | 250+ GB NVMe SSD (Encrypted at rest) |
-| **GPU Acceleration** | None (CPU inference via INT8 ONNX) | NVIDIA T4 / A10G (Optional for large batch retraining) |
-| **Operating System** | Ubuntu 22.04 LTS | Ubuntu 24.04 LTS Server |
-| **Python Runtime** | Python 3.11 – 3.13 | Python 3.13 with `uv` package manager |
-| **Relational Database** | SQLite (Single-node / Edge) | PostgreSQL 15+ with Connection Pooling |
+| `ENVIRONMENT` | `"development"` | Set `"staging"` or `"production"` to enforce strict `SECRET_KEY` and `CORS_ORIGINS` validators. |
+| `SECRET_KEY` | `INSECURE_DEFAULT_SECRET_KEY` | **Mandatory in `staging`/`production`:** must be non-default and `>= 32` characters. |
+| `DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/pikvaidya` | Must use **`postgresql+psycopg://`** (psycopg3) for PostgreSQL, or `sqlite:///...` for local single-node dev. |
+| `CORS_ORIGINS` | `["http://localhost:3000","http://localhost:5173","http://127.0.0.1:3000","http://127.0.0.1:5173"]` | JSON array of allowed origins. Wildcard `"*"` is **forbidden** in `staging`/`production`. |
+| `UPLOAD_DIR` | `"uploads"` | Directory for sanitized diagnostic uploads and Grad-CAM heatmaps. |
+| `MAX_UPLOAD_SIZE_MB` | `10` | Maximum image upload size in megabytes (returns HTTP `413` if exceeded). |
+| `LORAWAN_WEBHOOK_SECRET` | `None` | Optional in `development`; **required** (`X-LoRaWAN-Secret` header) in `staging`/`production` for `POST /api/v1/iot/lorawan/uplink`. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | JWT expiration window in minutes (`HS256`). |
+| `OPENAI_API_KEY` | `None` | Optional external LLM synthesis key (`OPENAI_MODEL` defaults to `"gpt-4o-mini"`). |
+| `GEMINI_API_KEY` | `None` | Optional external LLM synthesis key (`GEMINI_MODEL` defaults to `"gemini-2.0-flash"`). |
+| `OLLAMA_BASE_URL` | `None` | Optional local Ollama server URL (`OLLAMA_MODEL` defaults to `"llama3.1"`). |
 
----
+> [!NOTE]
+> When none of `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OLLAMA_BASE_URL` is set, the orchestrator automatically uses its **deterministic grounded synthesizer** (`_synthesize_deterministic_reply`) offline with zero external LLM calls.
 
-## 2. Production Environment Variables (`.env.production`)
-
-Create `.env.production` in the project root:
-
+### Example `.env` / `backend/.env`
 ```bash
-# Core Environment
 ENVIRONMENT=production
-DEBUG=false
-PROJECT_NAME="PikVaidya AI Enterprise"
-VERSION="2.0.0"
-
-# Cryptographic Secret (MUST be at least 32 characters, cryptographically random)
-# Generate with: python -c "import secrets; print(secrets.token_urlsafe(48))"
-SECRET_KEY="c8f1e9a4d2b7e6f3a8b5c9d1e2f4a7b9c1d3e5f7a9b2c4d6e8f0a2b4c6d8e0f2"
-ACCESS_TOKEN_EXPIRE_MINUTES=1440
-
-# Database Configuration (PostgreSQL 15+)
-DATABASE_URL=postgresql+psycopg2://pikvaidya_user:SecureFarmDbPass2026@127.0.0.1:5432/pikvaidya_prod
-
-# CORS Allowed Origins
-CORS_ORIGINS=["https://pikvaidya.in","https://app.pikvaidya.in","https://api.pikvaidya.in"]
-
-# Storage & Uploads
-UPLOAD_DIR=/var/pikvaidya/uploads
-MAX_UPLOAD_SIZE_BYTES=10485760
-
-# Model Paths
-MODEL_DIR=/var/pikvaidya/models
-SUGARCANE_MODEL_PATH=/var/pikvaidya/models/sugarcane_model.pth
-TOMATO_MODEL_PATH=/var/pikvaidya/models/tomato_model.pth
-ONION_MODEL_PATH=/var/pikvaidya/models/onion_model.pth
-CROP_DETECTOR_PATH=/var/pikvaidya/models/crop_detector.pth
-
-# External Microclimate APIs
-OPEN_METEO_BASE_URL=https://api.open-meteo.com/v1/forecast
-WEATHER_CACHE_TTL_SECONDS=1800
+SECRET_KEY=<generate-with-python-secrets.token_urlsafe(48)>
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+DATABASE_URL=postgresql+psycopg://pikvaidya_user:<strong-password>@127.0.0.1:5432/pikvaidya_db
+CORS_ORIGINS=["https://app.example.org"]
+UPLOAD_DIR=/app/uploads
+MAX_UPLOAD_SIZE_MB=10
+LORAWAN_WEBHOOK_SECRET=<strong-webhook-secret>
 ```
 
 ---
 
-## 3. Containerized Deployment via Docker & Docker Compose
+## 3. Containerized Deployment (`Dockerfile` & `docker-compose.yml`)
 
-### 3.1 Production Backend Dockerfile (`backend/Dockerfile`)
-```dockerfile
-FROM python:3.13-slim AS base
+PikVaidya AI uses a **root multi-stage `Dockerfile`** ([`Dockerfile`](Dockerfile)) and **root `docker-compose.yml`** ([`docker-compose.yml`](docker-compose.yml)):
 
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    ENVIRONMENT=production
+### 3.1 Multi-Stage Build Summary (`Dockerfile`)
+1. **Stage 1 (`frontend-builder` — `node:20-alpine`):** Copies `frontend/package*.json`, runs `npm ci --prefer-offline --no-audit`, copies `frontend/`, and runs `npm run build` to produce `/build/frontend/dist`.
+2. **Stage 2 (`production-runtime` — `python:3.11-slim`):**
+   - Installs `curl` and `libgomp1`.
+   - Installs CPU-only `torch` and `torchvision` from `https://download.pytorch.org/whl/cpu`.
+   - Installs [`backend/requirements.txt`](backend/requirements.txt).
+   - Copies `backend/`, `models/`, `data/`, and compiled `/app/frontend/dist`.
+   - Creates non-root user `pikvaidya` and exposes port `8000`.
+   - Healthcheck: `curl -f http://127.0.0.1:8000/health || exit 1`.
+   - Entrypoint: `python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --app-dir backend` (single worker).
 
-WORKDIR /app
+### 3.2 Docker Compose Stack (`docker-compose.yml`)
+- `postgres`: `postgres:16-alpine` with `pikvaidya_pgdata` volume and `pg_isready` healthcheck on port `5432`.
+- `api`: builds root `Dockerfile`, depends on healthy `postgres`, mounts `pikvaidya_uploads:/app/uploads`, binds port `8000:8000`.
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
-    libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+> [!WARNING]
+> `docker-compose.yml` contains placeholder development credentials (`POSTGRES_PASSWORD=pikvaidya_secret`, `SECRET_KEY=pikvaidya-production-key-change-in-real-deployment-32chars`). Override `POSTGRES_PASSWORD`, `DATABASE_URL`, `SECRET_KEY`, and `CORS_ORIGINS` via an untracked `.env` or secrets manager before deploying beyond local Docker testing.
 
-# Install Python requirements
-COPY requirements.txt .
-RUN pip install --upgrade pip && pip install -r requirements.txt
-
-# Copy application and model artifacts
-COPY backend/app /app/app
-COPY models /app/models
-COPY datasets /app/datasets
-
-# Create non-root system user
-RUN useradd -m -u 1001 pikvaidya && \
-    mkdir -p /app/uploads && \
-    chown -R pikvaidya:pikvaidya /app
-
-USER pikvaidya
-
-EXPOSE 8000
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers"]
-```
-
-### 3.2 Production Docker Compose (`docker-compose.prod.yml`)
-```yaml
-version: "3.9"
-
-services:
-  db:
-    image: postgres:15-alpine
-    container_name: pikvaidya_db
-    restart: always
-    environment:
-      POSTGRES_DB: pikvaidya_prod
-      POSTGRES_USER: pikvaidya_user
-      POSTGRES_PASSWORD: SecureFarmDbPass2026
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pikvaidya_user -d pikvaidya_prod"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    container_name: pikvaidya_backend
-    restart: always
-    env_file: .env.production
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - uploads_data:/app/uploads
-      - ./models:/app/models:ro
-    ports:
-      - "127.0.0.1:8000:8000"
-
-  frontend:
-    image: nginx:alpine
-    container_name: pikvaidya_frontend
-    restart: always
-    volumes:
-      - ./frontend/dist:/usr/share/nginx/html:ro
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    ports:
-      - "80:80"
-      - "443:443"
-
-volumes:
-  postgres_data:
-  uploads_data:
-```
-
----
-
-## 4. Systemd Native Linux Service Deployment
-
-For bare-metal Ubuntu servers running Uvicorn directly under a systemd daemon:
-
-`/etc/systemd/system/pikvaidya.service`:
-```ini
-[Unit]
-Description=PikVaidya AI FastAPI Backend Application
-After=network.target postgresql.service
-
-[Service]
-Type=simple
-User=pikvaidya
-Group=pikvaidya
-WorkingDirectory=/var/www/pikvaidya
-EnvironmentFile=/var/www/pikvaidya/.env.production
-ExecStart=/var/www/pikvaidya/venv/bin/gunicorn app.main:app \
-    --workers 4 \
-    --worker-class uvicorn.workers.UvicornWorker \
-    --bind 127.0.0.1:8000 \
-    --access-logfile /var/log/pikvaidya/access.log \
-    --error-logfile /var/log/pikvaidya/error.log \
-    --timeout 120
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Enable and start the service:
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl enable pikvaidya
-sudo systemctl start pikvaidya
-sudo systemctl status pikvaidya
+# Build and start PostgreSQL 16 + unified FastAPI/SPA container
+docker compose up --build -d
+
+# Run Alembic migrations inside the running API container
+docker compose exec api alembic -c backend/alembic.ini upgrade head
 ```
 
 ---
 
-## 5. Nginx Reverse Proxy & TLS Configuration
+## 4. Database Migrations (`backend/alembic.ini`)
 
-`/etc/nginx/sites-available/pikvaidya.in`:
-```nginx
-server {
-    listen 80;
-    server_name api.pikvaidya.in app.pikvaidya.in;
-    return 301 https://$host$request_uri;
-}
+Alembic is configured in [`backend/alembic.ini`](backend/alembic.ini) and [`backend/alembic/env.py`](backend/alembic/env.py), which automatically overrides `sqlalchemy.url` with `settings.DATABASE_URL`.
 
-server {
-    listen 443 ssl http2;
-    server_name api.pikvaidya.in;
+### Migration Commands
+```bash
+# Recommended (from backend/ directory, since backend/alembic.ini sets script_location = alembic):
+cd backend && alembic upgrade head
 
-    ssl_certificate /etc/letsencrypt/live/api.pikvaidya.in/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.pikvaidya.in/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers HIGH:!aNULL:!MD5;
+# On Windows using the backend venv from repository root:
+Push-Location backend; .\venv\Scripts\python.exe -m alembic upgrade head; Pop-Location
+```
 
-    client_max_body_size 12M;
+> [!NOTE]
+> `backend/alembic.ini` configures `script_location = alembic`. Running `alembic -c backend/alembic.ini upgrade head` from the repository root will fail with `Path doesn't exist: alembic` unless executed with `backend/` as the working directory (or with `script_location` adjusted). Inside `backend/`, revisions `001`–`004` execute cleanly on both PostgreSQL (`postgresql+psycopg://`) and SQLite.
 
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 90;
-    }
+### Revision History (`001` – `004`)
+| Revision | File | Schema Changes |
+| :--- | :--- | :--- |
+| `001` | `001_initial_schema.py` | Creates `users`, `farms`, `crop_cycles` |
+| `002` | `002_add_diagnostics_schema.py` | Creates `diagnoses` |
+| `003` | `003_add_diagnostic_metadata.py` | Adds `heatmap_path`, `advisory_status` to `diagnoses` |
+| `004` | `004_add_conversational_soil_economics_tables.py` | Creates `soil_reports`, `farm_expenses`, `farmer_feedback`, `conversation_threads`, `conversation_messages`, `farmer_memories` |
 
-    location /uploads/ {
-        alias /var/pikvaidya/uploads/;
-        expires 30d;
-        add_header Cache-Control "public, no-transform";
-    }
-}
+*(Remaining ORM tables—`disease_knowledge`, `weather_observations`, `notifications`, `expert_reviews`, `audit_logs`, `iot_devices`, `iot_telemetry`—are initialized via `Base.metadata.create_all(bind=engine)` in `backend/app/main.py` lifespan startup, giving all `17` tables in SQLAlchemy metadata.)*
+
+---
+
+## 5. Local Development & Single-Worker Uvicorn Execution
+
+### 5.1 Uvicorn Worker Guidance
+Because [`backend/app/core/rate_limit.py`](backend/app/core/rate_limit.py) uses an **in-process in-memory `SlidingWindowRateLimiter`**, run Uvicorn with **`--workers 1`** unless you replace the rate limiter with a shared Redis store. Running multiple workers without Redis gives each worker process an independent IP counter and degrades per-IP throttling accuracy.
+
+### 5.2 Local Windows / Linux Startup
+```powershell
+# 1. Build frontend production bundle (optional if using Vite dev server on :5173)
+cd frontend
+npm install
+npm run build
+cd ..
+
+# 2. Apply database migrations (when using PostgreSQL or persistent SQLite)
+.\backend\venv\Scripts\python.exe -m alembic -c backend/alembic.ini upgrade head
+
+# 3. Start FastAPI backend (single worker; serves API + compiled frontend/dist if present)
+.\backend\venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --workers 1
+```
+
+For hot-reload frontend development alongside the backend:
+```bash
+cd frontend && npm run dev
 ```
 
 ---
 
-## 6. Database Migrations & Health Monitoring
+## 6. Health Probes & Operational Verification
 
-### 6.1 Executing Database Migrations
-```bash
-# Run schema upgrades to latest migration head
-alembic upgrade head
-```
-
-### 6.2 Health Probes & Monitoring
-- **Liveness Probe:** `GET /health` (Returns HTTP 200 OK)
-- **Readiness Probe:** `GET /api/v1/health` (Verifies DB connection and versioned API layer)
-- **Deep Telemetry Probe:** `GET /api/v1/admin/telemetry` (Requires Admin Bearer token; reports process memory, CPU utilization, and loaded model weights)
-
-### 6.3 Automated Database Backup Script (`scripts/backup_db.sh`)
-```bash
-#!/bin/bash
-BACKUP_DIR="/var/backups/pikvaidya"
-TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-mkdir -p "$BACKUP_DIR"
-
-# Perform PostgreSQL binary dump
-pg_dump -U pikvaidya_user -h 127.0.0.1 -Fc pikvaidya_prod > "$BACKUP_DIR/db_$TIMESTAMP.dump"
-
-# Retain only last 14 days of backups
-find "$BACKUP_DIR" -type f -name "*.dump" -mtime +14 -delete
-```
-
+- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status": "healthy", ...}`)
+- **Versioned API Readiness:** `GET /api/v1/health` -> `200 OK`
+- **Admin Runtime Telemetry:** `GET /api/v1/admin/telemetry` (requires `UserRole.ADMIN` Bearer JWT; reports Python version, `psutil` RSS/VMS memory & CPU, loaded ML model metadata, and DB record counts)
+- **Nginx Reverse Proxy:** If placing Nginx in front of Uvicorn (`127.0.0.1:8000`), set `client_max_body_size 12M;` (above `MAX_UPLOAD_SIZE_MB = 10`) and disable proxy buffering (`proxy_buffering off;`) on `/api/v1/assistant/chat-stream` so Server-Sent Events (SSE) stream incrementally.

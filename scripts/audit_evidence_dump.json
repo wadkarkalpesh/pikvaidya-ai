@@ -1446,7 +1446,7 @@
       "tags": [
         "Agricultural RAG Assistant"
       ],
-      "summary": "Multimodal Conversational AI & LLM Agent Orchestrator",
+      "summary": "Multimodal Conversational AI & Multi-Tool Agent Orchestrator",
       "include_in_schema": true
     },
     {
@@ -1458,7 +1458,79 @@
       "tags": [
         "Agricultural RAG Assistant"
       ],
-      "summary": "ChatGPT-Style Real-time Streaming Response (Server-Sent Events)",
+      "summary": "Incremental Real-Time Streaming Response (Server-Sent Events)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/threads",
+      "name": "list_conversation_threads",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "List Persistent Conversation Threads",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/threads/{session_id}",
+      "name": "get_conversation_thread",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Get Conversation Thread & Ordered Messages",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/threads/{session_id}",
+      "name": "delete_conversation_thread",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Delete Conversation Thread",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/memory",
+      "name": "get_farmer_memory",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Read Consent-Gated Farmer Memory",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/memory",
+      "name": "update_farmer_memory",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Update, Correct, or Clear Farmer Memory & Consent",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/memory",
+      "name": "delete_farmer_memory",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Delete Farmer Memory Record",
       "include_in_schema": true
     },
     {
@@ -1606,6 +1678,114 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/soil/analyze",
+      "name": "analyze_soil_metrics",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Soil & Nutrient Intelligence"
+      ],
+      "summary": "Analyze Soil Health Metrics & Generate Stage-Specific Nutrient Advice",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/soil/upload-report",
+      "name": "upload_soil_report",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Soil & Nutrient Intelligence"
+      ],
+      "summary": "Upload Soil Health Card PDF or Plain Text for Extraction & Analysis",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/soil/reports",
+      "name": "list_user_soil_reports",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Soil & Nutrient Intelligence"
+      ],
+      "summary": "List Authenticated Farmer's Soil Reports",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/soil/reports/{report_id}",
+      "name": "get_soil_report_by_id",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Soil & Nutrient Intelligence"
+      ],
+      "summary": "Get Specific Soil Report & Nutrient Interpretation",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/yield/estimate",
+      "name": "estimate_crop_yield",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop Yield & Farm Economics"
+      ],
+      "summary": "Estimate crop yield ranges and stage-wise management schedule",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/expenses",
+      "name": "create_farm_expense",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop Yield & Farm Economics"
+      ],
+      "summary": "Record a farm production expense",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/expenses",
+      "name": "list_farm_expenses",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop Yield & Farm Economics"
+      ],
+      "summary": "List authenticated farmer's recorded expenses",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/expenses/{expense_id}",
+      "name": "delete_farm_expense",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Crop Yield & Farm Economics"
+      ],
+      "summary": "Delete a saved farm expense",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/profitability/analyze",
+      "name": "analyze_crop_profitability",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Crop Yield & Farm Economics"
+      ],
+      "summary": "Analyze crop profitability, break-even price, and scenario comparisons",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/models",
       "name": "list_models",
       "methods": [
@@ -1711,6 +1891,42 @@
         "Expert Review & Verification"
       ],
       "summary": "Submit expert review evaluation",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/experts/feedback",
+      "name": "submit_farmer_feedback",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Expert Review & Verification"
+      ],
+      "summary": "Submit farmer treatment outcome and feedback (segregated from training data)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/experts/monitoring",
+      "name": "get_model_monitoring_summary",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Expert Review & Verification"
+      ],
+      "summary": "Model prediction monitoring summary (Experts/Admins)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/experts/approved-dataset",
+      "name": "export_approved_training_dataset",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Expert Review & Verification"
+      ],
+      "summary": "Export curated expert-approved dataset (Experts/Admins)",
       "include_in_schema": true
     },
     {
@@ -2077,12 +2293,18 @@
     "users",
     "weather_observations",
     "audit_logs",
+    "farmer_memories",
     "farms",
+    "conversation_threads",
     "crop_cycles",
     "iot_devices",
+    "soil_reports",
+    "conversation_messages",
     "diagnoses",
+    "farm_expenses",
     "iot_telemetry",
     "expert_reviews",
+    "farmer_feedback",
     "notifications"
   ],
   "datasets": {

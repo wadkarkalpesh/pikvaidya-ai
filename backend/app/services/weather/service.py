@@ -64,7 +64,10 @@ class WeatherService:
             weather_condition=curr.weather_condition,
             is_live=curr.is_live,
             latitude=lat,
-            longitude=lon
+            longitude=lon,
+            data_source=report.data_source,
+            is_stale_or_unavailable=report.is_stale_or_unavailable,
+            limitation_notice=report.limitation_notice,
         )
 
     async def get_comprehensive_weather(
@@ -85,13 +88,19 @@ class WeatherService:
         lat, lon, loc_name = resolve_location(loc_str, latitude, longitude)
 
 
-        # 1. Check Spatial Cache
+        # 1. Check Spatial Cache (only serve verified live cached telemetry)
         if not force_refresh:
             cached_data = await weather_cache.get(lat, lon, prefix="weather_comp")
             if cached_data:
-                return ComprehensiveWeatherReport.model_validate(cached_data)
+                cached_is_live = cached_data.get("current", {}).get("is_live", False)
+                cached_source = cached_data.get("data_source", "fallback")
+                cached_stale = cached_data.get("is_stale_or_unavailable", False)
+                if cached_is_live and cached_source != "fallback" and not cached_stale:
+                    return ComprehensiveWeatherReport.model_validate(cached_data)
 
         # 2. Fetch Live Telemetry from Primary Provider
+        is_stale_or_unavailable = False
+        limitation_notice: Optional[Dict[str, str]] = None
         try:
             telemetry = await self.primary_provider.fetch_current_and_forecast(
                 latitude=lat,
@@ -108,6 +117,30 @@ class WeatherService:
             logger.warning(f"Live weather provider error ({exc}). Activating regional baseline fallback.")
             current, soil, hourly_24h, daily_7d = self._build_fallback_weather(lat, lon, loc_name)
             data_source = "fallback"
+            is_stale_or_unavailable = True
+            limitation_notice = {
+                "en": (
+                    "Live weather could not be fetched from Open-Meteo/IMD. "
+                    "Simulated regional seasonal baseline values are displayed and must NOT be treated as live field conditions."
+                ),
+                "mr": (
+                    "Open-Meteo/IMD कडून थेट हवामान माहिती मिळू शकली नाही. "
+                    "सध्या प्रादेशिक अंदाजित हवामान दाखवले आहे; फवारणीपूर्वी प्रत्यक्ष शेतातील हवामान तपासा."
+                ),
+                "hi": (
+                    "Open-Meteo/IMD से लाइव मौसम डेटा प्राप्त नहीं हो सका। "
+                    "अनुमानित क्षेत्रीय मौसम दिखाया जा रहा है; इसे वास्तविक मौसम न मानें।"
+                ),
+            }
+
+        if not current.is_live or data_source == "fallback":
+            is_stale_or_unavailable = True
+            if limitation_notice is None:
+                limitation_notice = {
+                    "en": "Weather telemetry is simulated/stale because live conditions could not be retrieved.",
+                    "mr": "थेट हवामान उपलब्ध नसल्याने अंदाजित/जुनी माहिती दाखवली आहे.",
+                    "hi": "लाइव मौसम उपलब्ध न होने के कारण अनुमानित/पुराना डेटा दिखाया गया है।",
+                }
 
         # 3. Evaluate Agronomic Assessments
         spray_assessment = self.assess_spray_suitability(current)
@@ -129,10 +162,13 @@ class WeatherService:
             longitude=lon,
             data_source=data_source,
             last_updated=current.fetched_at,
+            is_stale_or_unavailable=is_stale_or_unavailable,
+            limitation_notice=limitation_notice,
         )
 
-        # 4. Cache Valid Result
-        await weather_cache.set(lat, lon, report.model_dump(), prefix="weather_comp", ttl_seconds=900)
+        # 4. Cache ONLY verified live results (never cache fallback/simulated weather)
+        if current.is_live and data_source != "fallback" and not is_stale_or_unavailable:
+            await weather_cache.set(lat, lon, report.model_dump(), prefix="weather_comp", ttl_seconds=900)
         return report
 
     async def get_forecast_only(

@@ -4,6 +4,7 @@ Pydantic v2 schemas for conversational agricultural queries, multimodal inputs,
 and LLM agent tool orchestration responses.
 """
 
+from datetime import datetime
 from typing import List, Dict, Optional, Any
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
@@ -12,7 +13,8 @@ class ChatQueryRequest(BaseModel):
     message: Optional[str] = Field(None, description="Farmer's conversational question in Marathi, Hindi, or English")
     query: Optional[str] = Field(None, description="Query alias for message")
     session_id: Optional[str] = Field(None, description="Optional UUID to continue previous dialogue session")
-    crop: str = Field("sugarcane", description="Target crop context")
+    client_session_key: Optional[str] = Field(None, description="Optional client session key for anonymous persistence")
+    crop: Optional[str] = Field("sugarcane", description="Target crop context")
     diagnosis_id: Optional[int] = Field(None, description="Optional ID of prior diagnosis to bind into context")
     farm_id: Optional[int] = Field(None, description="Optional ID of farm to bind GPS and microclimate into context")
     preferred_language: Optional[str] = Field(None, description="Preferred response language ('mr', 'hi', 'en')")
@@ -47,13 +49,20 @@ class MultimodalChatRequest(BaseModel):
     pdf_filename: Optional[str] = Field(None, description="Optional filename of uploaded PDF")
     voice_transcript: Optional[str] = Field(None, description="Transcribed voice speech in Marathi/Hindi/English")
     session_id: Optional[str] = Field(None, description="Dialogue session ID for conversational memory")
-    crop: str = Field("sugarcane", description="Target crop (sugarcane, tomato, onion)")
+    client_session_key: Optional[str] = Field(None, description="Client session key for anonymous persistent threads & memory")
+    save_memory: bool = Field(True, description="Whether to persist extracted farm context into FarmerMemory")
+    crop: Optional[str] = Field(None, description="Target crop (sugarcane, tomato, onion, or auto)")
     farm_id: Optional[int] = Field(None, description="Optional farm ID to bind GPS coordinates")
     diagnosis_id: Optional[int] = Field(None, description="Optional prior diagnosis ID to bind")
     language: Optional[str] = Field(None, description="Preferred language code ('mr', 'hi', 'en')")
     latitude: Optional[float] = Field(None, description="WGS84 GPS latitude")
     longitude: Optional[float] = Field(None, description="WGS84 GPS longitude")
     district: Optional[str] = Field(None, description="Optional Maharashtra district name (e.g. Pune, Kolhapur)")
+    soil_data: Optional[Dict[str, Any]] = Field(None, description="Optional measured soil parameters (pH, EC, OC, N, P, K, etc.)")
+    expenses: Optional[List[Dict[str, Any]]] = Field(None, description="Optional farm expenses for profitability calculation")
+    sale_price_per_unit: Optional[float] = Field(None, description="Optional expected selling price per tonne (INR)")
+    farm_area_acres: Optional[float] = Field(None, description="Optional cultivated plot area in acres")
+    edit_message_id: Optional[int] = Field(None, description="Optional message ID to edit/truncate thread from before re-running")
 
 
 class MultimodalChatResponse(BaseModel):
@@ -66,6 +75,12 @@ class MultimodalChatResponse(BaseModel):
     diagnostic_result: Optional[Dict[str, Any]] = None
     diagnostic_results: List[Dict[str, Any]] = Field(default_factory=list)
     weather_result: Optional[Dict[str, Any]] = None
+    soil_result: Optional[Dict[str, Any]] = None
+    yield_result: Optional[Dict[str, Any]] = None
+    economics_result: Optional[Dict[str, Any]] = None
+    clarification_needed: Optional[str] = None
+    farmer_memory: Optional[Dict[str, Any]] = None
+    weather_limitation: Optional[str] = None
     sources: List[Dict[str, str]] = Field(default_factory=list)
     retrieved_sources: List[Dict[str, str]] = Field(default_factory=list)
     key_recommendations: List[str] = Field(default_factory=list)
@@ -104,5 +119,96 @@ class KnowledgeChunkResponse(BaseModel):
     language: str
     snippet: str
     metadata: Dict[str, Any]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ConversationMessageSchema(BaseModel):
+    id: int
+    thread_id: int
+    role: str
+    content: str
+    language: str
+    attachments_json: Optional[Any] = None
+    tools_json: Optional[Any] = None
+    sources_json: Optional[Any] = None
+    structured_data_json: Optional[Dict[str, Any]] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ConversationThreadSummarySchema(BaseModel):
+    id: int
+    session_id: str
+    title: Optional[str] = None
+    language: str
+    active_crop: Optional[str] = None
+    active_disease: Optional[str] = None
+    active_farm_id: Optional[int] = None
+    message_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ConversationThreadDetailSchema(BaseModel):
+    id: int
+    session_id: str
+    title: Optional[str] = None
+    language: str
+    active_crop: Optional[str] = None
+    active_disease: Optional[str] = None
+    active_farm_id: Optional[int] = None
+    created_at: datetime
+    updated_at: datetime
+    messages: List[ConversationMessageSchema] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FarmerMemoryUpdateRequest(BaseModel):
+    client_session_key: Optional[str] = None
+    consent_granted: Optional[bool] = None
+    clear_memory: bool = False
+    farmer_location: Optional[str] = None
+    district: Optional[str] = None
+    farm_size_acres: Optional[float] = Field(None, ge=0.0)
+    active_crop: Optional[str] = None
+    crop_variety: Optional[str] = None
+    sowing_date: Optional[str] = None
+    growth_stage: Optional[str] = None
+    soil_type: Optional[str] = None
+    irrigation_system: Optional[str] = None
+    water_availability: Optional[str] = None
+    fertilizer_history: Optional[Any] = None
+    pesticide_history: Optional[Any] = None
+    previous_disease_observations: Optional[Any] = None
+    budget_constraints: Optional[str] = None
+    farming_preferences: Optional[str] = None
+
+
+class FarmerMemoryResponse(BaseModel):
+    id: Optional[int] = None
+    user_id: Optional[int] = None
+    client_session_key: Optional[str] = None
+    consent_granted: bool = True
+    farmer_location: Optional[str] = None
+    district: Optional[str] = None
+    farm_size_acres: Optional[float] = None
+    active_crop: Optional[str] = None
+    crop_variety: Optional[str] = None
+    sowing_date: Optional[str] = None
+    growth_stage: Optional[str] = None
+    soil_type: Optional[str] = None
+    irrigation_system: Optional[str] = None
+    water_availability: Optional[str] = None
+    fertilizer_history: Optional[Any] = None
+    pesticide_history: Optional[Any] = None
+    previous_disease_observations: Optional[Any] = None
+    budget_constraints: Optional[str] = None
+    farming_preferences: Optional[str] = None
+    updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)

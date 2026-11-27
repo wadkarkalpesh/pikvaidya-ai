@@ -22,28 +22,34 @@ def test_get_model_details_sugarcane(client: TestClient):
     response = client.get("/api/v1/models/sugarcane")
     assert response.status_code == 200
     data = response.json()
-    assert data["architecture"] == "MobileNetV3-Large"
+    assert data["architecture"] == "EfficientNet-B0"
     assert data["num_classes"] == 5
     assert "RedRot" in data["classes"]
-    assert data["test_accuracy"] == 0.9840
+    assert data["test_accuracy"] == 0.7635
+    assert data["macro_f1"] == 0.7649
+    assert data["checkpoint_path"] == "models/sugarcane/efficientnet_b0/pipeline_trained/best_model.pth"
 
 
 def test_get_model_details_tomato(client: TestClient):
     response = client.get("/api/v1/models/tomato")
     assert response.status_code == 200
     data = response.json()
+    assert data["architecture"] == "MobileNetV3-Large"
     assert data["num_classes"] == 10
     assert "Early_blight" in data["classes"]
-    assert data["test_accuracy"] == 0.9910
+    assert data["test_accuracy"] == 0.6875
+    assert data["macro_f1"] == 0.6694
 
 
 def test_get_model_details_onion(client: TestClient):
     response = client.get("/api/v1/models/onion")
     assert response.status_code == 200
     data = response.json()
+    assert data["architecture"] == "MobileNetV3-Large"
     assert data["num_classes"] == 4
-    assert "Purple_Blotch" in data["classes"]
+    assert "Onion___purple_blotch" in data["classes"]
     assert data["test_accuracy"] == 0.9862
+    assert data["macro_f1"] == 0.9885
 
 
 def test_get_model_unknown_crop_404(client: TestClient):

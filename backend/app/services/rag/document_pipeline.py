@@ -32,6 +32,9 @@ from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+DEFAULT_REGISTER_PATH = PROJECT_ROOT / "data" / "knowledge_base" / "document_register.json"
+
 # Try importing format parsers
 try:
     import pypdf
@@ -60,6 +63,7 @@ class DocumentMetadata:
     source_file_path: str = ""
     file_format: str = "txt"
     file_sha256: str = ""
+    document_version: str = "1.0"
     license: str = "Government Public Domain / University Extension"
     ingestion_timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
 
@@ -232,8 +236,15 @@ class SemanticSectionChunker:
 class DocumentSourceRegister:
     """Maintains a persistent JSON registry of all ingested agricultural documents."""
 
-    def __init__(self, register_path: str = "data/knowledge_base/document_register.json"):
-        self.register_path = Path(register_path)
+    def __init__(self, register_path: Optional[str] = None):
+        if register_path is None:
+            self.register_path = DEFAULT_REGISTER_PATH
+        else:
+            p = Path(register_path)
+            if not p.is_absolute() and str(p) == "data/knowledge_base/document_register.json":
+                self.register_path = DEFAULT_REGISTER_PATH
+            else:
+                self.register_path = p
         self.registry: Dict[str, Any] = {"version": "1.0", "updated_at": "", "documents": {}}
         self._load()
 
@@ -276,9 +287,44 @@ class AgriculturalDocumentPipeline:
     indexed document chunks for the RAG indexer.
     """
 
-    def __init__(self, register_path: str = "data/knowledge_base/document_register.json"):
+    def __init__(self, register_path: Optional[str] = None):
         self.register = DocumentSourceRegister(register_path)
         self.ingested_chunks: List[ExtractedChunk] = []
+
+    @staticmethod
+    def infer_metadata_from_path(file_path: Path) -> Dict[str, Any]:
+        """Infers crop, institutional authority, and document_version from path/folder/filename."""
+        path_lower = str(file_path).lower().replace("\\", "/")
+        name_lower = file_path.name.lower()
+        parts_lower = [p.lower() for p in file_path.parts]
+
+        inferred: Dict[str, Any] = {
+            "crop": "general",
+            "author_or_institution": "Maharashtra Agricultural Universities & ICAR",
+            "document_version": "2024.1",
+            "publication_year": 2024,
+        }
+
+        if "general_maharashtra_agronomy" in parts_lower or "maharashtra_soils" in name_lower:
+            inferred["crop"] = "general"
+            inferred["author_or_institution"] = "MPKV Rahuri / VNMKV Parbhani / Dr. PDKV Akola / ICAR"
+        elif "sugarcane" in parts_lower or "sugarcane" in name_lower:
+            inferred["crop"] = "sugarcane"
+            inferred["author_or_institution"] = (
+                "ICAR - Sugarcane Breeding Institute (SBI)"
+                if "icar" in name_lower
+                else "MPKV Rahuri & ICAR-SBI"
+            )
+            if "icar_bulletin" in name_lower:
+                inferred["primary_disease"] = "Sugarcane Smut & Red Rot"
+        elif "onion" in parts_lower or "onion" in name_lower:
+            inferred["crop"] = "onion"
+            inferred["author_or_institution"] = "ICAR-DOGR Rajgurunagar & MPKV Rahuri"
+        elif "tomato" in parts_lower or "tomato" in name_lower:
+            inferred["crop"] = "tomato"
+            inferred["author_or_institution"] = "ICAR-IIHR / ICAR-IIVR & MPKV Rahuri"
+
+        return inferred
 
     def compute_file_sha256(self, file_path: Path) -> str:
         """Computes SHA-256 hash of a file."""
@@ -300,17 +346,18 @@ class AgriculturalDocumentPipeline:
         file_sha256 = self.compute_file_sha256(file_path)
         ext = file_path.suffix.lower()
 
-        # Build DocumentMetadata
+        # Build DocumentMetadata using path/folder inference + explicit overrides
+        inferred_meta = self.infer_metadata_from_path(file_path)
         doc_id = re.sub(r"[^a-zA-Z0-9_-]", "_", file_path.stem).lower()
         title = file_path.stem.replace("_", " ").title()
-        
-        # Defaults
-        institution = "Maharashtra Agricultural Universities & ICAR"
-        year = 2024
-        crop = "general"
-        disease = None
+
+        institution = inferred_meta.get("author_or_institution", "Maharashtra Agricultural Universities & ICAR")
+        year = inferred_meta.get("publication_year", 2024)
+        crop = inferred_meta.get("crop", "general")
+        disease = inferred_meta.get("primary_disease")
         lang = "en"
         geo = "Maharashtra, India"
+        doc_version = inferred_meta.get("document_version", "2024.1")
 
         # Apply overrides if provided
         if metadata_override:
@@ -322,6 +369,7 @@ class AgriculturalDocumentPipeline:
             lang = metadata_override.get("language", lang)
             geo = metadata_override.get("geographic_relevance", geo)
             doc_id = metadata_override.get("document_id", doc_id)
+            doc_version = metadata_override.get("document_version", doc_version)
 
         meta = DocumentMetadata(
             document_id=doc_id,
@@ -334,7 +382,8 @@ class AgriculturalDocumentPipeline:
             geographic_relevance=geo,
             source_file_path=str(file_path),
             file_format=ext.lstrip("."),
-            file_sha256=file_sha256
+            file_sha256=file_sha256,
+            document_version=doc_version,
         )
 
         extracted_chunks: List[ExtractedChunk] = []
@@ -473,15 +522,16 @@ class AgriculturalDocumentPipeline:
         pattern = "**/*" if recursive else "*"
         all_chunks: List[ExtractedChunk] = []
 
-        for f in dir_p.glob(pattern):
+        for f in sorted(dir_p.glob(pattern)):
             if f.is_file() and f.suffix.lower() in [".pdf", ".md", ".txt", ".json", ".docx"]:
                 if f.name == "document_register.json":
                     continue
-                override = (metadata_map or {}).get(f.name, {})
+                inferred = self.infer_metadata_from_path(f)
+                override = {**inferred, **((metadata_map or {}).get(f.name, {}))}
                 try:
                     chunks = self.parse_file(f, metadata_override=override)
                     all_chunks.extend(chunks)
-                    logger.info(f"Successfully ingested {f.name}: {len(chunks)} chunks")
+                    logger.info(f"Successfully ingested {f.name} (crop={override.get('crop')}): {len(chunks)} chunks")
                 except Exception as e:
                     logger.error(f"Failed to ingest {f.name}: {e}")
 

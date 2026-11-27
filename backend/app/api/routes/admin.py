@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 
 from app.db.session import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_active_user
 from app.models.user import User, UserRole
 from app.models.farm import Farm
 from app.models.crop_cycle import CropCycle
@@ -56,7 +56,7 @@ class UserAdminResponse(BaseModel):
     created_at: datetime
 
 
-def require_admin(current_user: User = Depends(get_current_user)) -> User:
+def require_admin(current_user: User = Depends(get_current_active_user)) -> User:
     """Enforces strict role-based access control for administrative endpoints."""
     if current_user.role != UserRole.ADMIN:
         raise HTTPException(

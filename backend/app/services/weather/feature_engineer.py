@@ -68,7 +68,10 @@ class WeatherFeatureEngineer:
             cached = await weather_cache.get(lat, lon, prefix=f"hist_{crop_name.lower()}")
             if cached:
                 try:
-                    return HistoricalWeatherProfile.model_validate(cached)
+                    cached_stale = cached.get("is_stale_or_unavailable", False)
+                    cached_src = cached.get("data_source", "")
+                    if not cached_stale and "baseline" not in cached_src:
+                        return HistoricalWeatherProfile.model_validate(cached)
                 except Exception as e:
                     logger.debug(f"Cache validation error for historical profile: {e}")
 
@@ -86,11 +89,12 @@ class WeatherFeatureEngineer:
             logger.warning(f"Live historical weather fetch failed ({exc}). Synthesizing regional baseline.")
             profile = self._build_synthetic_regional_profile(lat, lon, resolved_loc, crop_name)
 
-        # Cache for 1 hour
-        try:
-            await weather_cache.set(lat, lon, profile.model_dump(), prefix=f"hist_{crop_name.lower()}", ttl_seconds=3600)
-        except Exception as c_err:
-            logger.debug(f"Failed to cache historical profile: {c_err}")
+        # Cache ONLY live historical profiles (never cache synthetic fallback baselines)
+        if not profile.is_stale_or_unavailable and "baseline" not in profile.data_source:
+            try:
+                await weather_cache.set(lat, lon, profile.model_dump(), prefix=f"hist_{crop_name.lower()}", ttl_seconds=3600)
+            except Exception as c_err:
+                logger.debug(f"Failed to cache historical profile: {c_err}")
 
         return profile
 
@@ -181,15 +185,25 @@ class WeatherFeatureEngineer:
 
         total_pts = len(temps)
         valid_pts = sum(1 for t in temps if t is not None)
-        completeness = (valid_pts / total_pts * 100.0) if total_pts > 0 else 100.0
+        completeness = (valid_pts / total_pts * 100.0) if total_pts > 0 else 0.0
+        is_fallback = bool(raw_telemetry.get("is_fallback")) or total_pts == 0
+        limitation_notice = None
+        if is_fallback:
+            limitation_notice = {
+                "en": "Live 14-day historical weather telemetry was unavailable; fallback baseline values used.",
+                "mr": "मागील १४ दिवसांची थेट हवामान माहिती उपलब्ध होऊ शकली नाही; अंदाजित आकडेवारी वापरली आहे.",
+                "hi": "पिछले 14 दिनों का लाइव ऐतिहासिक मौसम उपलब्ध नहीं हो सका; अनुमानित मान उपयोग किए गए हैं।",
+            }
 
         return HistoricalWeatherProfile(
             latitude=latitude,
             longitude=longitude,
             location_name=location_name,
             resolved_at=datetime.now(timezone.utc).isoformat(),
-            data_source="open-meteo-historical-archive",
+            data_source="maharashtra-regional-climatology-baseline" if is_fallback else "open-meteo-historical-archive",
             data_completeness_pct=round(completeness, 1),
+            is_stale_or_unavailable=is_fallback,
+            limitation_notice=limitation_notice,
             window_24h=w24,
             window_3d=w3d,
             window_7d=w7d,
@@ -359,6 +373,21 @@ class WeatherFeatureEngineer:
             resolved_at=datetime.now(timezone.utc).isoformat(),
             data_source="maharashtra-regional-climatology-baseline",
             data_completeness_pct=80.0,
+            is_stale_or_unavailable=True,
+            limitation_notice={
+                "en": (
+                    "Live historical weather could not be fetched from Open-Meteo. "
+                    "Using synthetic Maharashtra regional climatological baseline (not live telemetry)."
+                ),
+                "mr": (
+                    "Open-Meteo कडून थेट ऐतिहासिक हवामान माहिती मिळू शकली नाही. "
+                    "प्रादेशिक अंदाजित हवामान आधार वापरला आहे (थेट नोंदी नाहीत)."
+                ),
+                "hi": (
+                    "Open-Meteo से लाइव ऐतिहासिक मौसम डेटा नहीं मिल सका। "
+                    "सिंथेटिक क्षेत्रीय जलवायु आधार का उपयोग किया गया है।"
+                ),
+            },
             window_24h=self._build_default_window_metrics(24),
             window_3d=self._build_default_window_metrics(72),
             window_7d=self._build_default_window_metrics(168),

@@ -17,10 +17,23 @@ from app.schemas.advisory import AdvisoryGenerateRequest
 
 @pytest.fixture
 def tomato_test_leaf_bytes() -> bytes:
-    """Generates synthetic green tomato leaf bytes."""
-    img = Image.new("RGB", (224, 224), color=(34, 139, 34))
+    """Generates textured synthetic green tomato leaf bytes passing quality gates."""
+    import numpy as np
+    x = np.linspace(0, 1, 224)
+    y = np.linspace(0, 1, 224)
+    xx, yy = np.meshgrid(x, y)
+    wave = 0.5 + 0.5 * np.sin(yy * 40.0) * np.cos(xx * 20.0)
+    arr = np.zeros((224, 224, 3), dtype=np.uint8)
+    arr[..., 0] = (30 + 25 * wave).astype(np.uint8)
+    arr[..., 1] = (120 + 55 * wave).astype(np.uint8)
+    arr[..., 2] = (25 + 20 * wave).astype(np.uint8)
+    arr[108:116, 10:214] = [145, 195, 85]
+    for offset in range(20, 210, 24):
+        arr[36:108, offset:offset + 2] = [140, 185, 80]
+        arr[116:188, offset:offset + 2] = [140, 185, 80]
+    img = Image.fromarray(arr)
     buf = io.BytesIO()
-    img.save(buf, format="JPEG")
+    img.save(buf, format="JPEG", quality=92)
     return buf.getvalue()
 
 

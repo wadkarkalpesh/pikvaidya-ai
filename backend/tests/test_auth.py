@@ -145,3 +145,72 @@ def test_me_with_non_integer_sub(client: TestClient):
     assert response.status_code == 401
     assert response.json()["detail"] == "Could not validate credentials"
 
+
+def test_register_prevents_role_escalation(client: TestClient):
+    for attempted_role in ["ADMIN", "EXPERT"]:
+        email = f"escalate_{attempted_role.lower()}@example.com"
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Privilege Escalation Attempt",
+                "email": email,
+                "password": "strongpassword123",
+                "role": attempted_role,
+            },
+        )
+        assert response.status_code == 201
+        assert response.json()["role"] == "FARMER"
+
+
+def test_login_malformed_json_returns_400(client: TestClient):
+    response = client.post(
+        "/api/v1/auth/login",
+        content=b"{malformed-json",
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 400
+
+
+def test_config_rejects_insecure_secret_and_wildcard_cors_in_prod_and_staging():
+    from pydantic import ValidationError
+    from app.core.config import Settings, INSECURE_DEFAULT_SECRET_KEY
+
+    for env in ["production", "staging"]:
+        with pytest.raises(ValidationError):
+            Settings(ENVIRONMENT=env, SECRET_KEY=INSECURE_DEFAULT_SECRET_KEY)
+        with pytest.raises(ValidationError):
+            Settings(
+                ENVIRONMENT=env,
+                SECRET_KEY="a-very-secure-secret-key-at-least-32-chars-long",
+                CORS_ORIGINS=["*"],
+            )
+
+
+def test_rate_limit_bypass_only_in_testing(monkeypatch):
+    from starlette.requests import Request
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.core.rate_limit import SlidingWindowRateLimiter
+
+    limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=60)
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/v1/auth/login",
+        "headers": [(b"x-test-bypass-rate-limit", b"1")],
+        "client": ("10.0.0.1", 12345),
+    }
+    req = Request(scope)
+
+    # Bypass allowed in testing
+    monkeypatch.setattr(settings, "ENVIRONMENT", "testing")
+    limiter.check(req)
+    limiter.check(req)
+
+    # Bypass blocked in production
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    limiter.check(req)  # 1st allowed
+    with pytest.raises(HTTPException) as exc:
+        limiter.check(req)  # 2nd must fail with 429
+    assert exc.value.status_code == 429
+

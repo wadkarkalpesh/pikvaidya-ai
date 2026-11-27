@@ -13,7 +13,6 @@ POST /api/crop-health/predict (also available as POST /api/v1/crop-health/predic
 import io
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional, Dict, Any, List
 from PIL import Image
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
@@ -21,6 +20,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.rate_limit import inference_rate_limiter
+from app.models.diagnosis import DiagnosisSeverity
+from app.services.storage import storage_service
+from app.services.diagnostic_service import diagnostic_service
 from app.services.model_service import (
     model_service,
     UnsupportedCropError,
@@ -47,37 +49,6 @@ from app.schemas.multimodal import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Unified Multi-Crop Health Prediction"])
-
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
-MAGIC_HEADERS = [
-    b"\xff\xd8\xff",  # JPEG
-    b"\x89PNG\r\n\x1a\n",  # PNG
-    b"RIFF",  # WEBP
-]
-
-
-def _validate_image_file(file: UploadFile, content: bytes):
-    """Enforces strict MIME, file extension, and magic header byte validation."""
-    if not content:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file is empty (0 bytes).",
-        )
-
-    filename = file.filename or ""
-    suffix = Path(filename).suffix.lower()
-    if suffix not in ALLOWED_IMAGE_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file format '{suffix}'. Allowed formats: {', '.join(ALLOWED_IMAGE_EXTENSIONS)}",
-        )
-
-    is_valid_magic = any(content.startswith(magic) for magic in MAGIC_HEADERS)
-    if not is_valid_magic:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File content header does not match a valid image type (JPEG, PNG, WEBP).",
-        )
 
 
 @router.post(
@@ -133,47 +104,66 @@ async def predict_crop_health(
             detail="No image file provided. Please attach a valid leaf image.",
         )
 
-    # 1. Read & Validate Uploaded Image
-    try:
-        content = await upload_file.read()
-        _validate_image_file(upload_file, content)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to read image upload: {e}")
+    # 1. Unified Upload Validation (size cap, magic bytes incl. RIFF+WEBP, Image.verify)
+    content, _, _ = await storage_service.validate_upload_content(upload_file)
 
-    # 2. Foliage Quality Check (Out-of-Distribution Defense)
+    # 2. Full 7-Step Image Quality & Foliar OOD Check
     try:
         pil_img = Image.open(io.BytesIO(content)).convert("RGB")
-        is_valid_foliage, cov_ratio, foliar_msg = segmentation_service.validate_foliar_quality(pil_img)
-        if not is_valid_foliage:
+        is_valid_img, quality_msg, quality_metrics = segmentation_service.validate_image_quality(pil_img)
+        if not is_valid_img:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Invalid foliage sample: {foliar_msg} (Foliar coverage: {cov_ratio*100:.1f}%)",
+                detail={
+                    "message": quality_msg,
+                    "rejection_category": quality_metrics.get("rejection_category", "invalid"),
+                    "quality_metrics": quality_metrics,
+                },
             )
     except HTTPException:
         raise
     except Exception as err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Image processing error: {err}")
 
-    # 3. Resolve Target Crop (Auto-routing or Explicit Specification)
+    # 3. Resolve Target Crop (OOD-gated Auto-routing or Explicit Specification)
     target_crop = (crop_type or crop or crop_name or "auto").strip().lower()
     detection_method = "explicit_user_selection"
     detection_conf = None
 
     if target_crop in ("auto", "unknown", "detect", "", "none"):
-        target_crop, detection_conf, _ = crop_detector.identify_crop(content)
+        ood_res = crop_detector.identify_crop_with_ood(content)
+        if ood_res["is_ood"] or not ood_res["is_supported"]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "message": (
+                        "Could not reliably identify a supported crop (Sugarcane, Tomato, Onion). "
+                        f"{ood_res['reason']} Please select the crop manually or upload a clearer leaf photograph."
+                    ),
+                    "message_mr": (
+                        "फोटोतील पीक निश्चित ओळखता आले नाही (सध्या फक्त ऊस, टोमॅटो आणि कांदा उपलब्ध आहेत). "
+                        "कृपया पिकाचा प्रकार स्वतः निवडा किंवा पानाचा अधिक स्पष्ट फोटो अपलोड करा."
+                    ),
+                    "rejection_category": "ood_crop",
+                    "crop_detection": ood_res,
+                },
+            )
+        target_crop = ood_res["crop"]
+        detection_conf = ood_res["confidence"]
         detection_method = "auto_detected_classifier"
         logger.info(f"Unified router identified crop as '{target_crop}' (Confidence: {detection_conf:.4f})")
 
     if target_crop not in model_service.CROP_REGISTRY:
-        supported_crops = ", ".join(model_service.CROP_REGISTRY.keys())
+        supported_crops = ", ".join(c.capitalize() for c in model_service.CROP_REGISTRY.keys())
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported crop: '{target_crop}'. Supported crops: {supported_crops}",
+            detail=(
+                f"Unsupported crop: '{target_crop}'. "
+                f"PikVaidya AI currently only supports {supported_crops} pathology models."
+            ),
         )
 
-    # 4. Vision Forward Pass & Grad-CAM
+    # 4. Vision Forward Pass, Grad-CAM, Uncertainty Gate & Honest Severity
     try:
         vis_res = model_service.predict(
             image=content,
@@ -181,10 +171,17 @@ async def predict_crop_health(
             generate_gradcam=generate_gradcam,
             save_heatmap=True,
         )
-        emp_severity, emp_area = segmentation_service.estimate_foliar_severity(
-            image=pil_img,
-            predicted_class=vis_res["predicted_class"],
+        honest_severity, honest_area, severity_status = segmentation_service.get_honest_severity(
+            vis_res["predicted_class"]
+        )
+        safety_eval = diagnostic_service.evaluate_safety_and_advisory(
             crop=target_crop,
+            predicted_class=vis_res["predicted_class"],
+            confidence=vis_res["confidence"],
+            class_scores=vis_res["class_scores"],
+            heatmap_path=vis_res.get("heatmap_path"),
+            is_ood=vis_res.get("is_ood", False),
+            is_uncertain_margin=vis_res.get("is_uncertain_margin", False),
         )
     except UnsupportedCropError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -192,16 +189,23 @@ async def predict_crop_health(
         logger.error(f"Vision inference failure: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Inference forward pass failed.")
 
+    is_uncertain = safety_eval.advisory_status == "UNCERTAIN_PREDICTION"
+    reported_class = "Uncertain Foliar Symptoms" if is_uncertain else vis_res["predicted_class"]
+    if is_uncertain:
+        honest_severity = DiagnosisSeverity.UNAVAILABLE
+        honest_area = None
+        severity_status = "UNVALIDATED_NO_SEGMENTATION_MASKS"
+
     image_summary = ImageDiagnosisSummary(
         crop=target_crop,
-        predicted_class=vis_res["predicted_class"],
+        predicted_class=reported_class,
         confidence=vis_res["confidence"],
         class_scores=vis_res["class_scores"],
         model_version=vis_res["model_version"],
         explanation_status=vis_res["explanation_status"],
         heatmap_path=vis_res.get("heatmap_path"),
-        foliar_severity=emp_severity.value,
-        affected_area_percentage=round(emp_area, 2),
+        foliar_severity=honest_severity.value,
+        affected_area_percentage=honest_area,
     )
 
     # 5. Resolve Agricultural Context & Geographical Location
@@ -244,20 +248,40 @@ async def predict_crop_health(
         strategy=strategy or "CALIBRATED_BAYESIAN",
     )
 
+    recommendations_payload = dict(multimodal_res.recommendations)
+    recommendations_payload["advisory_status"] = safety_eval.advisory_status
+    recommendations_payload["severity_estimation_status"] = severity_status
+    recommendations_payload["chemical_suppressed"] = safety_eval.advisory_status in (
+        "LOW_CONFIDENCE_WARNING",
+        "UNCERTAIN_PREDICTION",
+    )
+    if is_uncertain:
+        display_multilingual = {
+            "en": "Uncertain Foliar Symptoms",
+            "mr": "अस्पष्ट पानांवरील लक्षणे",
+            "hi": "अस्पष्ट पत्ती के लक्षण",
+        }
+        recommendations_payload["safety_recommendations"] = {
+            "en": safety_eval.recommendations_en,
+            "mr": safety_eval.recommendations_mr,
+        }
+    else:
+        display_multilingual = multimodal_res.multimodal_assessment.display_name
+
     now_iso = datetime.now(timezone.utc).isoformat()
 
     return UnifiedCropHealthPredictResponse(
         crop_type=target_crop,
         crop_detection_method=detection_method,
         crop_detection_confidence=detection_conf,
-        predicted_disease=vis_res["predicted_class"],
-        disease_name_multilingual=multimodal_res.multimodal_assessment.display_name,
+        predicted_disease=reported_class,
+        disease_name_multilingual=display_multilingual,
         model_confidence=vis_res["confidence"],
         weather_summary=weather_risk.weather_summary,
         environmental_risk=weather_risk.model_dump(),
         combined_assessment=multimodal_res.multimodal_assessment.model_dump(),
         gradcam_image_url=vis_res.get("heatmap_path"),
-        advisory_recommendations=multimodal_res.recommendations,
+        advisory_recommendations=recommendations_payload,
         data_source=f"PikVaidya Multimodal v2.2.0 | {hist_profile.data_source}",
         timestamp=now_iso,
         image_prediction=image_summary,

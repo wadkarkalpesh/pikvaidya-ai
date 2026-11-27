@@ -67,12 +67,13 @@ class AgriculturalGroundingEngine:
             lang = "en"
 
         # 1. Anti-hallucination check: zero retrieved evidence or completely out-of-domain query
+        crop_hint = (diagnostic_context or {}).get("crop") if isinstance(diagnostic_context, dict) else None
         if not retrieval_results:
-            return cls._build_boundary_response(query, lang)
+            return cls._build_boundary_response(query, lang, crop_hint=crop_hint)
 
         top_res = retrieval_results[0]
         if top_res.lexical_score == 0.0 and top_res.dense_score < 0.35:
-            return cls._build_boundary_response(query, lang)
+            return cls._build_boundary_response(query, lang, crop_hint=crop_hint)
 
         # 2. Extract sources and facts
         sources = []
@@ -222,11 +223,26 @@ class AgriculturalGroundingEngine:
         return answer, rec_bullets[:4]
 
     @classmethod
-    def _build_boundary_response(cls, query: str, lang: str) -> GroundedResponse:
+    def _infer_marathi_crop_label(cls, query: str, crop_hint: Optional[str] = None) -> str:
+        """Resolves requested crop label in Marathi or defaults to all supported Maharashtra crops."""
+        combined = f"{crop_hint or ''} {query}".lower()
+        if "tomato" in combined or "टोमॅटो" in combined or "टमाटर" in combined:
+            return "टोमॅटो"
+        if "onion" in combined or "कांदा" in combined or "प्याज" in combined:
+            return "कांदा"
+        if "sugarcane" in combined or "ऊस" in combined or "गन्ना" in combined:
+            return "ऊस"
+        return "ऊस, टोमॅटो आणि कांदा"
+
+    @classmethod
+    def _build_boundary_response(
+        cls, query: str, lang: str, crop_hint: Optional[str] = None
+    ) -> GroundedResponse:
         """Returns safe, explicit boundary refusal when facts are absent."""
         if lang == "mr":
+            crop_label_mr = cls._infer_marathi_crop_label(query, crop_hint)
             answer = (
-                "मी केवळ ICAR व CIBRC प्रमाणित ऊस पीक संरक्षण आणि रोग व्यवस्थापनावर आधारित माहिती देतो. "
+                f"मी केवळ ICAR व CIBRC प्रमाणित {crop_label_mr} पीक संरक्षण आणि रोग व्यवस्थापनावर आधारित माहिती देतो. "
                 "आपल्या प्रश्नाशी संबंधित शास्त्रीय माहिती आमच्या अधिकृत संदर्भ ज्ञानकोशात उपलब्ध नाही. "
                 "अचूक सल्ल्यासाठी कृपया आपल्या स्थानिक तालुका कृषी अधिकारी किंवा कृषी विज्ञान केंद्राशी (KVK) प्रत्यक्ष संपर्क साधावा."
             )

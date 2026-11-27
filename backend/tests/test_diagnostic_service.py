@@ -84,6 +84,22 @@ def test_service_evaluate_moderate_confidence_suppression():
     assert "Propiconazole" not in eval_result.recommendations_en
 
 
+def test_service_evaluate_unmapped_class_never_falls_back_to_disease():
+    """Verifies unknown predicted_class never falls back to Early_blight/RedRot/Onion___purple_blotch."""
+    for crop_name in ("sugarcane", "tomato", "onion"):
+        eval_result = diagnostic_service.evaluate_safety_and_advisory(
+            crop=crop_name,
+            predicted_class="Unmapped_XYZ_Class",
+            confidence=0.95,
+            class_scores={"Unmapped_XYZ_Class": 0.95},
+        )
+        assert eval_result.advisory_status == "UNCERTAIN_PREDICTION"
+        assert eval_result.disease_name_en == "Uncertain / Unrecognized Symptoms"
+        assert eval_result.severity == DiagnosisSeverity.UNAVAILABLE
+        assert eval_result.affected_area_percentage is None
+        assert "WITHHELD" in eval_result.recommendations_en
+
+
 def test_service_evaluate_low_confidence_inconclusive():
     scores = {"Yellow": 0.42, "Mosaic": 0.30, "Rust": 0.15, "RedRot": 0.08, "Healthy": 0.05}
     eval_result = diagnostic_service.evaluate_safety_and_advisory(

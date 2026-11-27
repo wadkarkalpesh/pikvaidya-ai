@@ -10,6 +10,7 @@ Validates:
 
 import os
 import io
+import numpy as np
 import pytest
 import onnx
 from PIL import Image
@@ -24,10 +25,22 @@ def client():
 
 @pytest.fixture
 def sample_leaf_image_bytes():
-    """Generates synthetic RGB leaf image for integration testing."""
-    img = Image.new("RGB", (224, 224), color=(34, 139, 34))
+    """Generates textured synthetic RGB leaf image passing 7-step quality checks."""
+    x = np.linspace(0, 1, 224)
+    y = np.linspace(0, 1, 224)
+    xx, yy = np.meshgrid(x, y)
+    wave = 0.5 + 0.5 * np.sin(yy * 40.0) * np.cos(xx * 20.0)
+    arr = np.zeros((224, 224, 3), dtype=np.uint8)
+    arr[..., 0] = (30 + 25 * wave).astype(np.uint8)
+    arr[..., 1] = (120 + 55 * wave).astype(np.uint8)
+    arr[..., 2] = (25 + 20 * wave).astype(np.uint8)
+    arr[108:116, 10:214] = [145, 195, 85]
+    for offset in range(20, 210, 24):
+        arr[36:108, offset:offset + 2] = [140, 185, 80]
+        arr[116:188, offset:offset + 2] = [140, 185, 80]
+    img = Image.fromarray(arr)
     buf = io.BytesIO()
-    img.save(buf, format="JPEG")
+    img.save(buf, format="JPEG", quality=92)
     buf.seek(0)
     return buf.getvalue()
 

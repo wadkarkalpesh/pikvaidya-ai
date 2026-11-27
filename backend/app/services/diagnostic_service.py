@@ -457,6 +457,34 @@ ONION_PATHOLOGY_KNOWLEDGE: Dict[str, Dict[str, Any]] = {
     },
 }
 
+UNKNOWN_PATHOLOGY_KNOWLEDGE: Dict[str, Any] = {
+    "disease_name_en": "Uncertain / Unrecognized Symptoms",
+    "disease_name_mr": "अनिश्चित / अपरिचित लक्षणे",
+    "pathogen_type": "Indeterminate",
+    "authoritative_source": "ICAR / KVK Physical Verification Protocol",
+    "phi_days": None,
+    "symptoms_en": (
+        "The predicted symptom class is unrecognized or unmapped in the verified pathology catalog. "
+        "Physical inspection by a certified agronomist is required."
+    ),
+    "symptoms_mr": (
+        "छायाचित्रातील लक्षणे सत्यापित रोग यादीत जुळली नाहीत. कृषी तज्ज्ञांकडून प्रत्यक्ष तपासणी करणे आवश्यक आहे."
+    ),
+    "cultural_en": (
+        "Isolate visibly affected plants if spread is observed, remove severely damaged debris, "
+        "and consult your nearest Krishi Vigyan Kendra (KVK)."
+    ),
+    "cultural_mr": (
+        "लक्षणे पसरत असल्यास बाधित रोपे वेगळी ठेवा आणि जवळच्या कृषी विज्ञान केंद्रातील (KVK) तज्ज्ञांचा सल्ला घ्या."
+    ),
+    "chemical_en": (
+        "No chemical treatment recommended for unmapped symptoms. Do NOT spray synthetic pesticides without expert verification."
+    ),
+    "chemical_mr": (
+        "अपरिचित लक्षणांसाठी कोणतीही रासायनिक फवारणी सुचवलेली नाही. तज्ज्ञांच्या खात्रीशिवाय फवारणी करू नका."
+    ),
+}
+
 
 
 @dataclass
@@ -521,42 +549,106 @@ class DiagnosticService:
         heatmap_path: Optional[str] = None,
         severity: Optional[DiagnosisSeverity] = None,
         affected_area_percentage: Optional[float] = None,
+        is_ood: bool = False,
+        is_uncertain_margin: bool = False,
     ) -> DiagnosticInferenceResult:
         """Applies confidence-aware safety evaluation and conservative agronomic gating.
-        
+
         Threshold rules:
-        - High Confidence (>= 0.75): Verified diagnosis. CIBRC/ICAR advice with expert review notice.
+        - Unmapped class, OOD flag, or Low Confidence (< 0.50): Inconclusive/uncertain diagnosis.
+          All chemical prescriptions withheld.
         - Moderate Confidence (0.50 <= conf < 0.75): Low confidence warning. Chemical prescriptions suppressed.
-        - Low Confidence (< 0.50): Inconclusive/uncertain diagnosis. All chemical prescriptions suppressed.
-        
+        - High Confidence (>= 0.75): Verified diagnosis. CIBRC/ICAR advice with expert review notice.
+
         Severity policy:
         - Healthy: HEALTHY (0.0% area).
-        - Diseased: If provided from empirical segmentation and high confidence, uses computed severity;
-          otherwise defaults safely to UNAVAILABLE.
+        - Diseased: Defaults safely to UNAVAILABLE / None (no unvalidated segmentation %).
         """
         conf_high = settings.CONFIDENCE_THRESHOLD_HIGH
         conf_mod = settings.CONFIDENCE_THRESHOLD_MODERATE
 
-        if "tomato" in crop.lower():
-            knowledge = TOMATO_PATHOLOGY_KNOWLEDGE.get(
-                predicted_class, TOMATO_PATHOLOGY_KNOWLEDGE["Early_blight"]
-            )
-        elif "onion" in crop.lower():
+        crop_lower = crop.lower()
+        knowledge: Optional[Dict[str, Any]] = None
+        if "tomato" in crop_lower:
+            knowledge = TOMATO_PATHOLOGY_KNOWLEDGE.get(predicted_class)
+        elif "onion" in crop_lower:
             lookup_key = predicted_class
             if lookup_key not in ONION_PATHOLOGY_KNOWLEDGE:
-                lookup_key = f"Onion___{predicted_class}" if not predicted_class.startswith("Onion___") else predicted_class
-            knowledge = ONION_PATHOLOGY_KNOWLEDGE.get(
-                lookup_key, ONION_PATHOLOGY_KNOWLEDGE["Onion___purple_blotch"]
+                lookup_key = (
+                    f"Onion___{predicted_class}"
+                    if not predicted_class.startswith("Onion___")
+                    else predicted_class
+                )
+            knowledge = ONION_PATHOLOGY_KNOWLEDGE.get(lookup_key)
+        elif "sugarcane" in crop_lower:
+            knowledge = SUGARCANE_PATHOLOGY_KNOWLEDGE.get(predicted_class)
+
+        unmapped_class = knowledge is None
+        if unmapped_class:
+            knowledge = UNKNOWN_PATHOLOGY_KNOWLEDGE
+
+        # -------------------------------------------------------------
+        # TIER 3 (GATE FIRST): UNMAPPED CLASS, OOD, OR LOW CONFIDENCE (< 0.50)
+        # -------------------------------------------------------------
+        if unmapped_class or is_ood or confidence < conf_mod:
+            display_en = (
+                UNKNOWN_PATHOLOGY_KNOWLEDGE["disease_name_en"]
+                if unmapped_class
+                else "Uncertain Foliar Symptoms"
             )
-        else:
-            knowledge = SUGARCANE_PATHOLOGY_KNOWLEDGE.get(
-                predicted_class, SUGARCANE_PATHOLOGY_KNOWLEDGE["RedRot"]
+            display_mr = (
+                UNKNOWN_PATHOLOGY_KNOWLEDGE["disease_name_mr"]
+                if unmapped_class
+                else "अस्पष्ट पानांवरील लक्षणे"
+            )
+            symptoms_en = (
+                f"Image analysis is inconclusive (Highest class probability: {confidence:.1%}). "
+                f"The model cannot reliably distinguish whether the symptoms stem from biotic infection, "
+                f"nutritional deficiency, insect feeding, or environmental stress."
+            )
+            symptoms_mr = (
+                f"छायाचित्राचे विश्लेषण अनिर्णित आहे (कमाल विश्वासार्हता: {confidence:.1%}). "
+                f"पानावरील लक्षणे रोग, अन्नद्रव्यांची कमतरता, कीड किंवा हवामानातील ताण यातील फरक स्पष्ट करू शकले नाहीत."
+            )
+
+            # COMPLETE SUPPRESSION
+            rec_en = (
+                f"DIAGNOSIS UNCERTAIN — CHEMICAL PRESCRIPTION WITHHELD.\n\n"
+                f"The image provided does not show distinct pathological features with sufficient probabilistic confidence.\n"
+                f"Do NOT apply chemical pesticides based on this automated scan.\n\n"
+                f"Recommended Actions:\n"
+                f"1. Retake leaf photograph: Ensure leaves are clean, camera is focused on the lesion margins, and lighting is uniform.\n"
+                f"2. Physical Diagnostics: Visit the nearest Krishi Vigyan Kendra (KVK) or Taluka Agriculture Office for leaf scraping/microscopic inspection.\n\n"
+                f"{STATUTORY_DISCLAIMER_EN}"
+            )
+            rec_mr = (
+                f"निदान अत्यंत अनिश्चित — रासायनिक औषध सल्ला रोखण्यात आला आहे.\n\n"
+                f"अपलोड केलेल्या फोटोवरून रोगाची निश्चित खात्री पटत नाही. या अहवालाच्या आधारे कोणतीही रासायनिक औषध फवारणी करू नका.\n\n"
+                f"पुढील कृती:\n"
+                f"१. नवीन फोटो काढा: कॅमेरा पानावरील ठिपक्यांवर केंद्रित करून चांगल्या प्रकाशात नवीन फोटो घ्या.\n"
+                f"२. प्रत्यक्ष तपासणी: पाण्याचा नमुना घेऊन जवळच्या कृषी विज्ञान केंद्रात (KVK) जाऊन प्रत्यक्ष खात्री करा.\n\n"
+                f"{STATUTORY_DISCLAIMER_MR}"
+            )
+
+            return DiagnosticInferenceResult(
+                disease_name_en=display_en,
+                disease_name_mr=display_mr,
+                pathogen_type="Indeterminate",
+                confidence=round(confidence, 4),
+                severity=DiagnosisSeverity.UNAVAILABLE,
+                affected_area_percentage=None,
+                symptoms_en=symptoms_en,
+                symptoms_mr=symptoms_mr,
+                recommendations_en=rec_en,
+                recommendations_mr=rec_mr,
+                advisory_status="UNCERTAIN_PREDICTION",
+                heatmap_path=heatmap_path,
             )
 
         # -------------------------------------------------------------
-        # TIER 1: HIGH CONFIDENCE (>= 0.75)
+        # TIER 1: HIGH CONFIDENCE (>= 0.75) AND WELL-SEPARATED MARGIN
         # -------------------------------------------------------------
-        if confidence >= conf_high:
+        if confidence >= conf_high and not is_uncertain_margin:
             if predicted_class == "Healthy" or "healthy" in predicted_class.lower():
                 return DiagnosticInferenceResult(
                     disease_name_en=knowledge["disease_name_en"],
@@ -591,7 +683,6 @@ class DiagnosticService:
                 f"{STATUTORY_DISCLAIMER_MR}"
             )
 
-            # Use empirical segmentation if provided, else safe default
             final_severity = severity if severity is not None else DiagnosisSeverity.UNAVAILABLE
             final_area = affected_area_percentage if affected_area_percentage is not None else None
 
@@ -613,102 +704,53 @@ class DiagnosticService:
         # -------------------------------------------------------------
         # TIER 2: MODERATE CONFIDENCE (0.50 <= conf < 0.75) — WARNING
         # -------------------------------------------------------------
-        elif confidence >= conf_mod:
-            symptoms_en = (
-                f"Possible foliar indication: {knowledge['disease_name_en']} "
-                f"(Provisional classification confidence: {confidence:.1%}). "
-                f"Diagnostic symptoms are ambiguous and require physical confirmation."
-            )
-            symptoms_mr = (
-                f"संभाव्य लक्षण: {knowledge['disease_name_mr']} "
-                f"(तात्पुरती मॉडेल विश्वासार्हता: {confidence:.1%}). "
-                f"पानावरील लक्षणे स्पष्ट नसून प्रत्यक्ष पाहणी आवश्यक आहे."
-            )
+        symptoms_en = (
+            f"Possible foliar indication: {knowledge['disease_name_en']} "
+            f"(Provisional classification confidence: {confidence:.1%}). "
+            f"Diagnostic symptoms are ambiguous and require physical confirmation."
+        )
+        symptoms_mr = (
+            f"संभाव्य लक्षण: {knowledge['disease_name_mr']} "
+            f"(तात्पुरती मॉडेल विश्वासार्हता: {confidence:.1%}). "
+            f"पानावरील लक्षणे स्पष्ट नसून प्रत्यक्ष पाहणी आवश्यक आहे."
+        )
 
-            # SUPPRESS ALL CHEMICAL PRESCRIPTIONS
-            rec_en = (
-                f"CHEMICAL PRESCRIPTION SUPPRESSED DUE TO DIAGNOSTIC UNCERTAINTY "
-                f"(Model confidence {confidence:.1%} is below the safe threshold of {conf_high:.0%}).\n\n"
-                f"Automated chemical recommendations are withheld to prevent misdiagnosis, crop injury, and unnecessary expense.\n\n"
-                f"Recommended Next Steps:\n"
-                f"1. Cultural Inspection: {knowledge['cultural_en']}\n"
-                f"2. Retake Photograph: Capture a well-lit, sharp close-up photo of symptomatic leaves in natural indirect daylight.\n"
-                f"3. Expert Consultation: Take a fresh leaf sample to your nearest Krishi Vigyan Kendra (KVK) or consult a certified agronomist.\n\n"
-                f"{STATUTORY_DISCLAIMER_EN}"
-            )
-            rec_mr = (
-                f"निदानाच्या अनिश्चिततेमुळे रासायनिक औषध शिफारस तात्पुरती स्थगित करण्यात आली आहे "
-                f"(मॉडेल विश्वासार्हता {confidence:.1%} ही सुरक्षित मर्यादेपेक्षा कमी आहे ({conf_high:.0%})).\n\n"
-                f"चुकीचे निदान, पिकाचे नुकसान आणि विनाकारण आर्थिक भुर्दंड टाळण्यासाठी औषधांचा सल्ला रोखण्यात आला आहे.\n\n"
-                f"पुढील उपाययोजना:\n"
-                f"१. मशागतीय दक्षता: {knowledge['cultural_mr']}\n"
-                f"२. नवीन फोटो घ्या: चांगल्या नैसर्गिक प्रकाशात, पानांचा स्पष्ट व केंद्रित (in-focus) फोटो पुन्हा अपलोड करा.\n"
-                f"३. तज्ज्ञ सल्ला: जवळच्या कृषी विज्ञान केंद्रातील (KVK) शास्त्रज्ञ किंवा तालुका कृषी अधिकाऱ्यांचा प्रत्यक्ष सल्ला घ्या.\n\n"
-                f"{STATUTORY_DISCLAIMER_MR}"
-            )
+        # SUPPRESS ALL CHEMICAL PRESCRIPTIONS
+        rec_en = (
+            f"CHEMICAL PRESCRIPTION SUPPRESSED DUE TO DIAGNOSTIC UNCERTAINTY "
+            f"(Model confidence {confidence:.1%} is below the safe threshold of {conf_high:.0%}).\n\n"
+            f"Automated chemical recommendations are withheld to prevent misdiagnosis, crop injury, and unnecessary expense.\n\n"
+            f"Recommended Next Steps:\n"
+            f"1. Cultural Inspection: {knowledge['cultural_en']}\n"
+            f"2. Retake Photograph: Capture a well-lit, sharp close-up photo of symptomatic leaves in natural indirect daylight.\n"
+            f"3. Expert Consultation: Take a fresh leaf sample to your nearest Krishi Vigyan Kendra (KVK) or consult a certified agronomist.\n\n"
+            f"{STATUTORY_DISCLAIMER_EN}"
+        )
+        rec_mr = (
+            f"निदानाच्या अनिश्चिततेमुळे रासायनिक औषध शिफारस तात्पुरती स्थगित करण्यात आली आहे "
+            f"(मॉडेल विश्वासार्हता {confidence:.1%} ही सुरक्षित मर्यादेपेक्षा कमी आहे ({conf_high:.0%})).\n\n"
+            f"चुकीचे निदान, पिकाचे नुकसान आणि विनाकारण आर्थिक भुर्दंड टाळण्यासाठी औषधांचा सल्ला रोखण्यात आला आहे.\n\n"
+            f"पुढील उपाययोजना:\n"
+            f"१. मशागतीय दक्षता: {knowledge['cultural_mr']}\n"
+            f"२. नवीन फोटो घ्या: चांगल्या नैसर्गिक प्रकाशात, पानांचा स्पष्ट व केंद्रित (in-focus) फोटो पुन्हा अपलोड करा.\n"
+            f"३. तज्ज्ञ सल्ला: जवळच्या कृषी विज्ञान केंद्रातील (KVK) शास्त्रज्ञ किंवा तालुका कृषी अधिकाऱ्यांचा प्रत्यक्ष सल्ला घ्या.\n\n"
+            f"{STATUTORY_DISCLAIMER_MR}"
+        )
 
-            return DiagnosticInferenceResult(
-                disease_name_en=f"Provisional: {knowledge['disease_name_en']}",
-                disease_name_mr=f"संभाव्य: {knowledge['disease_name_mr']}",
-                pathogen_type=knowledge["pathogen_type"],
-                confidence=round(confidence, 4),
-                severity=DiagnosisSeverity.UNAVAILABLE,
-                affected_area_percentage=None,
-                symptoms_en=symptoms_en,
-                symptoms_mr=symptoms_mr,
-                recommendations_en=rec_en,
-                recommendations_mr=rec_mr,
-                advisory_status="LOW_CONFIDENCE_WARNING",
-                heatmap_path=heatmap_path,
-            )
-
-        # -------------------------------------------------------------
-        # TIER 3: LOW CONFIDENCE (< 0.50) — UNCERTAIN / INCONCLUSIVE
-        # -------------------------------------------------------------
-        else:
-            symptoms_en = (
-                f"Image analysis is inconclusive (Highest class probability: {confidence:.1%}). "
-                f"The model cannot reliably distinguish whether the symptoms stem from biotic infection, "
-                f"nutritional deficiency, insect feeding, or environmental stress."
-            )
-            symptoms_mr = (
-                f"छायाचित्राचे विश्लेषण अनिर्णित आहे (कमाल विश्वासार्हता: {confidence:.1%}). "
-                f"पानावरील लक्षणे रोग, अन्नद्रव्यांची कमतरता, कीड किंवा हवामानातील ताण यातील फरक स्पष्ट करू शकले नाहीत."
-            )
-
-            # COMPLETE SUPPRESSION
-            rec_en = (
-                f"DIAGNOSIS UNCERTAIN — CHEMICAL PRESCRIPTION WITHHELD.\n\n"
-                f"The image provided does not show distinct pathological features with sufficient probabilistic confidence.\n"
-                f"Do NOT apply chemical pesticides based on this automated scan.\n\n"
-                f"Recommended Actions:\n"
-                f"1. Retake leaf photograph: Ensure leaves are clean, camera is focused on the lesion margins, and lighting is uniform.\n"
-                f"2. Physical Diagnostics: Visit the nearest Krishi Vigyan Kendra (KVK) or Taluka Agriculture Office for leaf scraping/microscopic inspection.\n\n"
-                f"{STATUTORY_DISCLAIMER_EN}"
-            )
-            rec_mr = (
-                f"निदान अत्यंत अनिश्चित — रासायनिक औषध सल्ला रोखण्यात आला आहे.\n\n"
-                f"अपलोड केलेल्या फोटोवरून रोगाची निश्चित खात्री पटत नाही. या अहवालाच्या आधारे कोणतीही रासायनिक औषध फवारणी करू नका.\n\n"
-                f"पुढील कृती:\n"
-                f"१. नवीन फोटो काढा: कॅमेरा पानावरील ठिपक्यांवर केंद्रित करून चांगल्या प्रकाशात नवीन फोटो घ्या.\n"
-                f"२. प्रत्यक्ष तपासणी: पाण्याचा नमुना घेऊन जवळच्या कृषी विज्ञान केंद्रात (KVK) जाऊन प्रत्यक्ष खात्री करा.\n\n"
-                f"{STATUTORY_DISCLAIMER_MR}"
-            )
-
-            return DiagnosticInferenceResult(
-                disease_name_en="Uncertain Foliar Symptoms",
-                disease_name_mr="अस्पष्ट पानांवरील लक्षणे",
-                pathogen_type="Indeterminate",
-                confidence=round(confidence, 4),
-                severity=DiagnosisSeverity.UNAVAILABLE,
-                affected_area_percentage=None,
-                symptoms_en=symptoms_en,
-                symptoms_mr=symptoms_mr,
-                recommendations_en=rec_en,
-                recommendations_mr=rec_mr,
-                advisory_status="UNCERTAIN_PREDICTION",
-                heatmap_path=heatmap_path,
-            )
+        return DiagnosticInferenceResult(
+            disease_name_en=f"Provisional: {knowledge['disease_name_en']}",
+            disease_name_mr=f"संभाव्य: {knowledge['disease_name_mr']}",
+            pathogen_type=knowledge["pathogen_type"],
+            confidence=round(confidence, 4),
+            severity=DiagnosisSeverity.UNAVAILABLE,
+            affected_area_percentage=None,
+            symptoms_en=symptoms_en,
+            symptoms_mr=symptoms_mr,
+            recommendations_en=rec_en,
+            recommendations_mr=rec_mr,
+            advisory_status="LOW_CONFIDENCE_WARNING",
+            heatmap_path=heatmap_path,
+        )
 
     async def run_standalone_prediction(
         self,
@@ -732,14 +774,15 @@ class DiagnosticService:
         full_content, ext, filename = await storage_service.validate_upload_content(file)
         normalized_crop = self.check_crop_support(crop)
 
-        # 1. Foliar vegetation validation (OOD Defense)
+        # 1. Full Image Quality & Foliar OOD Defense
         pil_img = Image.open(io.BytesIO(full_content)).convert("RGB")
-        is_valid, cov_ratio, val_msg = segmentation_service.validate_foliar_quality(pil_img)
+        is_valid, val_msg, quality_metrics = segmentation_service.validate_image_quality(pil_img)
         if not is_valid:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=val_msg,
             )
+        cov_ratio = quality_metrics.get("foliage_coverage", 0.0)
 
         # 2. Run inference through PyTorch singleton
         pred = model_service.predict(
@@ -749,11 +792,9 @@ class DiagnosticService:
             save_heatmap=save_heatmap,
         )
 
-        # 3. Empirically estimate foliar lesion severity
-        emp_severity, emp_area = segmentation_service.estimate_foliar_severity(
-            image=pil_img,
-            predicted_class=pred["predicted_class"],
-            crop=normalized_crop,
+        # 3. Honest severity policy (no fabricated unvalidated lesion percentages)
+        honest_severity, honest_area, severity_status = segmentation_service.get_honest_severity(
+            pred["predicted_class"]
         )
 
         safety_eval = self.evaluate_safety_and_advisory(
@@ -762,15 +803,21 @@ class DiagnosticService:
             confidence=pred["confidence"],
             class_scores=pred["class_scores"],
             heatmap_path=pred.get("heatmap_path"),
+            is_ood=pred.get("is_ood", False),
+            is_uncertain_margin=pred.get("is_uncertain_margin", False),
         )
+        if safety_eval.advisory_status == "UNCERTAIN_PREDICTION":
+            honest_severity = DiagnosisSeverity.UNAVAILABLE
+            honest_area = None
+            severity_status = "UNVALIDATED_NO_SEGMENTATION_MASKS"
 
         # 4. Synthesize end-to-end Context-Aware Advisory
         advisory_req = AdvisoryGenerateRequest(
             crop_name=normalized_crop,
             predicted_disease=pred["predicted_class"],
             confidence=pred["confidence"],
-            severity=emp_severity.value,
-            affected_area_percentage=emp_area,
+            severity=honest_severity.value,
+            affected_area_percentage=honest_area,
         )
         try:
             adv_res = await recommendation_engine.generate_advisory(advisory_req)
@@ -817,8 +864,8 @@ class DiagnosticService:
                     model_version=pred["model_version"],
                     explanation_status=pred["explanation_status"],
                     heatmap_path=pred.get("heatmap_path"),
-                    foliar_severity=emp_severity.value,
-                    affected_area_percentage=emp_area,
+                    foliar_severity=honest_severity.value,
+                    affected_area_percentage=honest_area,
                 )
                 fused = multimodal_fusion_engine.fuse(
                     image_prediction=image_summary,
@@ -845,10 +892,20 @@ class DiagnosticService:
                 "pathogen_type": safety_eval.pathogen_type,
                 "severity": safety_eval.severity.value,
                 "affected_area_percentage": safety_eval.affected_area_percentage,
+                "severity_estimation_status": severity_status,
+                "image_quality": quality_metrics,
+                "uncertainty": {
+                    "normalized_entropy": pred.get("normalized_entropy"),
+                    "top1_top2_margin": pred.get("top1_top2_margin"),
+                    "is_low_confidence": pred.get("is_low_confidence"),
+                    "is_uncertain_margin": pred.get("is_uncertain_margin"),
+                    "is_ood": pred.get("is_ood"),
+                },
                 "foliar_segmentation": {
                     "foliar_coverage_ratio": round(cov_ratio, 4),
-                    "empirical_affected_area_percentage": emp_area,
-                    "empirical_severity": emp_severity.value,
+                    "empirical_affected_area_percentage": honest_area,
+                    "empirical_severity": honest_severity.value,
+                    "severity_estimation_status": severity_status,
                 },
                 "recommendations_en": safety_eval.recommendations_en,
                 "recommendations_mr": safety_eval.recommendations_mr,
@@ -905,9 +962,9 @@ class DiagnosticService:
             await storage_service.save_diagnostic_image(file)
         )
 
-        # 4. Foliar vegetation validation (OOD Defense)
+        # 4. Full Image Quality & Foliar OOD Defense
         pil_img = Image.open(io.BytesIO(full_content)).convert("RGB")
-        is_valid, cov_ratio, val_msg = segmentation_service.validate_foliar_quality(pil_img)
+        is_valid, val_msg, _ = segmentation_service.validate_image_quality(pil_img)
         if not is_valid:
             storage_service.remove_file(storage_path)
             raise HTTPException(
@@ -937,10 +994,8 @@ class DiagnosticService:
                 save_heatmap=True,
             )
 
-            emp_severity, emp_area = segmentation_service.estimate_foliar_severity(
-                image=pil_img,
-                predicted_class=pred["predicted_class"],
-                crop=normalized_crop,
+            honest_severity, honest_area, _ = segmentation_service.get_honest_severity(
+                pred["predicted_class"]
             )
 
             safety_eval = self.evaluate_safety_and_advisory(
@@ -949,7 +1004,12 @@ class DiagnosticService:
                 confidence=pred["confidence"],
                 class_scores=pred["class_scores"],
                 heatmap_path=pred.get("heatmap_path"),
+                is_ood=pred.get("is_ood", False),
+                is_uncertain_margin=pred.get("is_uncertain_margin", False),
             )
+            if safety_eval.advisory_status == "UNCERTAIN_PREDICTION":
+                honest_severity = DiagnosisSeverity.UNAVAILABLE
+                honest_area = None
 
             # Synthesize context-aware recommendations fusing microclimate
             rec_en = safety_eval.recommendations_en
@@ -959,8 +1019,8 @@ class DiagnosticService:
                     crop_name=normalized_crop,
                     predicted_disease=pred["predicted_class"],
                     confidence=pred["confidence"],
-                    severity=emp_severity.value,
-                    affected_area_percentage=emp_area,
+                    severity=honest_severity.value,
+                    affected_area_percentage=honest_area,
                     crop_stage=crop.growth_stage,
                     temperature=temperature,
                     humidity=humidity,

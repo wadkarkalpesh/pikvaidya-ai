@@ -15,7 +15,7 @@ Capabilities:
 """
 
 import logging
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Dict, Any
 from PIL import Image
 import numpy as np
 
@@ -25,33 +25,57 @@ logger = logging.getLogger(__name__)
 
 
 class FoliarSegmentationService:
-    """Performs empirical vegetation segmentation and lesion area quantification."""
+    """Performs empirical vegetation validation, quality gating, and foliar analysis."""
 
-    # Minimum percentage of total image pixels that must match foliage color signature
-    MIN_FOLIAGE_THRESHOLD: float = 0.05  # 5%
+    # Minimum percentage of total image pixels that must match foliage signature
+    MIN_FOLIAGE_THRESHOLD: float = 0.08  # 8%
+    MIN_EXG_THRESHOLD: float = 0.04  # 4% Excess Green Index pixels
+    MIN_CENTER_FOLIAGE_THRESHOLD: float = 0.05  # 5% foliar presence in central 50% crop
     MIN_RESOLUTION_PX: int = 150
     MAX_RESOLUTION_PX: int = 6000
     BLUR_VARIANCE_THRESHOLD: float = 65.0  # Laplacian variance threshold
+    MIN_ENTROPY_BITS: float = 1.5  # Rejects solid-color / blank / degenerate images
+    BLOCKINESS_RATIO_THRESHOLD: float = 4.0  # Rejects severely quantized 8x8 JPEG block artifacts
+    MAX_ANALYSIS_SIDE_PX: int = 512
 
-    def evaluate_blur_score(self, image: Image.Image) -> float:
-        """Calculates sharpness using 2D discrete Laplacian variance in pure NumPy.
-        
-        A lower variance indicates a lack of high-frequency edges (blurry/out-of-focus image).
-        """
-        # Resize large image to standardized dimensions for consistent blur thresholding
-        resized = image.convert("L").resize((400, 400), Image.Resampling.BILINEAR)
-        gray = np.array(resized, dtype=float)
-        
+    def _resize_preserving_aspect(self, gray_img: Image.Image) -> Image.Image:
+        """Proportionally downscales oversized images without distorting aspect ratio or upscaling."""
+        w, h = gray_img.size
+        max_side = max(w, h)
+        if max_side <= self.MAX_ANALYSIS_SIDE_PX:
+            return gray_img
+        scale = self.MAX_ANALYSIS_SIDE_PX / float(max_side)
+        new_w = max(3, int(round(w * scale)))
+        new_h = max(3, int(round(h * scale)))
+        return gray_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+    def _compute_laplacian_and_edges(self, image: Image.Image) -> Tuple[float, float]:
+        """Computes 2D discrete Laplacian variance and edge density preserving aspect ratio."""
+        gray_img = self._resize_preserving_aspect(image.convert("L"))
+        gray = np.array(gray_img, dtype=float)
+        if gray.shape[0] < 3 or gray.shape[1] < 3:
+            return 0.0, 0.0
+
         # 3x3 Discrete Laplacian kernel [[0, 1, 0], [1, -4, 1], [0, 1, 0]]
         laplacian = (
             gray[:-2, 1:-1] + gray[2:, 1:-1] + gray[1:-1, :-2] + gray[1:-1, 2:]
             - 4.0 * gray[1:-1, 1:-1]
         )
-        return float(np.var(laplacian))
+        blur_var = float(np.var(laplacian))
+        edge_density = float(np.mean(np.abs(laplacian) > 15.0))
+        return blur_var, edge_density
+
+    def evaluate_blur_score(self, image: Image.Image) -> float:
+        """Calculates sharpness using 2D discrete Laplacian variance in pure NumPy.
+
+        A lower variance indicates a lack of high-frequency edges (blurry/out-of-focus image).
+        """
+        blur_var, _ = self._compute_laplacian_and_edges(image)
+        return blur_var
 
     def evaluate_lighting(self, image: Image.Image) -> Tuple[bool, float, str]:
         """Evaluates whether image lighting is sufficient for diagnostic pathology.
-        
+
         Returns:
             Tuple of (is_acceptable, mean_brightness, description)
         """
@@ -61,79 +85,74 @@ class FoliarSegmentationService:
         overexposed_ratio = float(np.mean(gray > 230.0))
 
         if mean_brightness < 0.14 or underexposed_ratio > 0.72:
-            return False, mean_brightness, "Severe underexposure: The photo is too dark to resolve pathological symptoms. Please take the photo in well-lit natural daylight."
+            return (
+                False,
+                mean_brightness,
+                "Severe underexposure: The photo is too dark to resolve pathological symptoms. Please take the photo in well-lit natural daylight.",
+            )
         if mean_brightness > 0.89 or overexposed_ratio > 0.65:
-            return False, mean_brightness, "Severe overexposure: The photo is washed out by direct flash or glare. Please avoid direct sunlight reflections."
+            return (
+                False,
+                mean_brightness,
+                "Severe overexposure: The photo is washed out by direct flash or glare. Please avoid direct sunlight reflections.",
+            )
 
         return True, mean_brightness, "Lighting is acceptable."
 
-    def validate_image_quality(self, image: Image.Image) -> Tuple[bool, str, dict]:
-        """Performs comprehensive responsible AI image quality assessment.
-        
-        Evaluates:
-        1. Dimension / Resolution boundaries
-        2. Blurriness / Camera focus via Laplacian edge variance
-        3. Lighting / Luminance distribution (avoiding severe underexposure/glare)
-        4. Foliar vegetation coverage via HSV / Excess Green Index
-        
+    def evaluate_compression_and_entropy(self, image: Image.Image) -> Tuple[bool, float, float, str]:
+        """Detects uniform/solid-color blank images and severe 8x8 JPEG blockiness artifacts.
+
         Returns:
-            Tuple of (is_valid, message, metrics_dict)
+            Tuple of (is_acceptable, entropy_bits, block_ratio, description)
         """
-        width, height = image.size
-        metrics = {
-            "width": width,
-            "height": height,
-            "blur_variance": 0.0,
-            "mean_brightness": 0.0,
-            "foliage_coverage": 0.0,
-        }
+        gray = np.array(image.convert("L"), dtype=float)
+        hist, _ = np.histogram(gray.astype(np.uint8), bins=256, range=(0, 256))
+        total = float(np.sum(hist))
+        if total <= 0:
+            return False, 0.0, 0.0, "Image is empty or unreadable."
 
-        # 1. Dimension validation
-        if width < self.MIN_RESOLUTION_PX or height < self.MIN_RESOLUTION_PX:
-            msg = (
-                f"Image resolution too low ({width}x{height}px). Minimum required is "
-                f"{self.MIN_RESOLUTION_PX}x{self.MIN_RESOLUTION_PX}px to discern foliar micro-lesions."
+        probs = hist[hist > 0] / total
+        entropy = float(-np.sum(probs * np.log2(probs)))
+
+        if entropy < self.MIN_ENTROPY_BITS:
+            return (
+                False,
+                entropy,
+                0.0,
+                f"Image rejected: Uniform, blank, or severely degenerate image (entropy {entropy:.2f} < {self.MIN_ENTROPY_BITS}). Please upload a real crop leaf photograph.",
             )
-            return False, msg, metrics
-        if width > self.MAX_RESOLUTION_PX or height > self.MAX_RESOLUTION_PX:
-            msg = f"Image dimensions ({width}x{height}px) exceed maximum allowed {self.MAX_RESOLUTION_PX}px."
-            return False, msg, metrics
 
-        # 2. Lighting validation
-        is_light_ok, brightness, light_msg = self.evaluate_lighting(image)
-        metrics["mean_brightness"] = round(brightness, 3)
-        if not is_light_ok:
-            return False, light_msg, metrics
+        # Measure 8x8 JPEG block boundary discontinuities vs interior pixel gradients
+        block_ratio = 1.0
+        h_px, w_px = gray.shape
+        if h_px >= 24 and w_px >= 24:
+            dh = np.abs(gray[:, 1:] - gray[:, :-1])
+            dv = np.abs(gray[1:, :] - gray[:-1, :])
+            b_h = float(np.mean(dh[:, 7::8])) if dh.shape[1] > 8 else 0.0
+            i_h = float(np.mean(np.delete(dh, slice(7, None, 8), axis=1))) if dh.shape[1] > 8 else 0.0
+            b_v = float(np.mean(dv[7::8, :])) if dv.shape[0] > 8 else 0.0
+            i_v = float(np.mean(np.delete(dv, slice(7, None, 8), axis=0))) if dv.shape[0] > 8 else 0.0
 
-        # 3. Sharpness / Blur validation
-        blur_score = self.evaluate_blur_score(image)
-        metrics["blur_variance"] = round(blur_score, 2)
-        if blur_score < self.BLUR_VARIANCE_THRESHOLD:
-            msg = (
-                f"Image rejected: Photo appears blurry or out of focus (sharpness score {blur_score:.1f} < "
-                f"threshold {self.BLUR_VARIANCE_THRESHOLD}). Please retake a clear, steady close-up photo of the crop leaf."
-            )
-            return False, msg, metrics
+            ratio_h = (b_h / max(i_h, 1e-3)) if b_h > 3.0 else 1.0
+            ratio_v = (b_v / max(i_v, 1e-3)) if b_v > 3.0 else 1.0
+            block_ratio = max(ratio_h, ratio_v)
 
-        # 4. Foliar vegetation presence validation
-        is_foliar, coverage, foliar_msg = self.validate_foliar_quality(image)
-        metrics["foliage_coverage"] = round(coverage, 3)
-        if not is_foliar:
-            return False, foliar_msg, metrics
+            if block_ratio > self.BLOCKINESS_RATIO_THRESHOLD:
+                return (
+                    False,
+                    entropy,
+                    block_ratio,
+                    f"Image rejected: Excessive JPEG compression blockiness detected (artifact ratio {block_ratio:.2f}). Please upload a higher-quality photo.",
+                )
 
-        return True, "Image passes all agricultural quality and foliar presence criteria.", metrics
+        return True, entropy, block_ratio, "Image compression and tonal entropy are acceptable."
 
-    def validate_foliar_quality(self, image: Image.Image) -> Tuple[bool, float, str]:
-        """Validates that the uploaded image contains legitimate foliar vegetation.
-        
-        Uses HSV color-space bounds and Excess Green Index (ExG = 2G - R - B)
-        to identify vegetation chlorophyll.
-        
-        Returns:
-            Tuple of (is_valid, foliage_coverage_ratio, message)
-        """
+    def _compute_foliar_metrics(self, image: Image.Image) -> Dict[str, float]:
+        """Computes HSV green/yellow-green coverage, Excess Green Index (ExG), and center crop coverage."""
         rgb_img = image.convert("RGB")
         arr = np.array(rgb_img, dtype=float) / 255.0
+        r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+        exg = 2.0 * g - r - b
 
         hsv_img = rgb_img.convert("HSV")
         hsv_arr = np.array(hsv_img, dtype=float)
@@ -142,21 +161,146 @@ class FoliarSegmentationService:
         s = hsv_arr[..., 1] / 255.0
         v = hsv_arr[..., 2] / 255.0
 
-        # Foliar vegetation signature:
-        # Non-degenerate saturation & brightness, with hue in yellowish-green to deep green band
-        foliage_mask = (s > 0.12) & (v > 0.12) & (h > 12) & (h < 125)
-        foliage_pixels = np.sum(foliage_mask)
-        total_pixels = arr.shape[0] * arr.shape[1]
-        coverage_ratio = float(foliage_pixels / max(total_pixels, 1))
+        # Foliar vegetation signature: HSV yellowish-green to deep green band
+        hsv_mask = (s > 0.12) & (v > 0.12) & (h > 12) & (h < 125)
+        exg_mask = (exg > 0.03) & (v > 0.10)
 
-        if coverage_ratio < self.MIN_FOLIAGE_THRESHOLD:
+        hsv_coverage = float(np.mean(hsv_mask))
+        exg_ratio = float(np.mean(exg_mask))
+
+        # Check central 50% region for obstructed/background-dominated photos
+        hh, ww = hsv_mask.shape
+        y0, y1 = max(0, hh // 4), min(hh, (3 * hh) // 4)
+        x0, x1 = max(0, ww // 4), min(ww, (3 * ww) // 4)
+        center_mask = hsv_mask[y0:y1, x0:x1]
+        center_coverage = float(np.mean(center_mask)) if center_mask.size > 0 else hsv_coverage
+
+        return {
+            "foliage_coverage": hsv_coverage,
+            "exg_ratio": exg_ratio,
+            "center_coverage": center_coverage,
+        }
+
+    def validate_image_quality(self, image: Image.Image) -> Tuple[bool, str, dict]:
+        """Performs comprehensive responsible AI image quality assessment.
+
+        Evaluates:
+        1. Dimension / Resolution boundaries
+        2. Lighting / Luminance distribution (avoiding severe underexposure/glare)
+        3. Compression / Entropy integrity (rejecting solid-color or heavily blocked JPEGs)
+        4. Blurriness / Camera focus via aspect-preserving Laplacian edge variance
+        5. Foliar vegetation presence via HSV band + Excess Green Index (ExG) + center check
+
+        Returns:
+            Tuple of (is_valid, message, metrics_dict)
+        """
+        width, height = image.size
+        metrics: Dict[str, Any] = {
+            "width": width,
+            "height": height,
+            "blur_variance": 0.0,
+            "mean_brightness": 0.0,
+            "foliage_coverage": 0.0,
+            "exg_ratio": 0.0,
+            "edge_density": 0.0,
+            "entropy": 0.0,
+            "rejection_category": "ok",
+        }
+
+        # 1. Dimension validation
+        if width < self.MIN_RESOLUTION_PX or height < self.MIN_RESOLUTION_PX:
+            metrics["rejection_category"] = "low_res"
             msg = (
-                f"Image rejected: Foliar coverage ({coverage_ratio:.1%}) is below the minimum required "
+                f"Image resolution too low ({width}x{height}px). Minimum required is "
+                f"{self.MIN_RESOLUTION_PX}x{self.MIN_RESOLUTION_PX}px to discern foliar micro-lesions."
+            )
+            return False, msg, metrics
+        if width > self.MAX_RESOLUTION_PX or height > self.MAX_RESOLUTION_PX:
+            metrics["rejection_category"] = "low_res"
+            msg = f"Image dimensions ({width}x{height}px) exceed maximum allowed {self.MAX_RESOLUTION_PX}px."
+            return False, msg, metrics
+
+        # 2. Lighting validation
+        is_light_ok, brightness, light_msg = self.evaluate_lighting(image)
+        metrics["mean_brightness"] = round(brightness, 3)
+        if not is_light_ok:
+            metrics["rejection_category"] = "dark" if "underexposure" in light_msg.lower() else "bright"
+            return False, light_msg, metrics
+
+        # 3. Compression / Uniformity / Entropy validation
+        is_comp_ok, entropy, _, comp_msg = self.evaluate_compression_and_entropy(image)
+        metrics["entropy"] = round(entropy, 3)
+        if not is_comp_ok:
+            metrics["rejection_category"] = "compressed"
+            return False, comp_msg, metrics
+
+        # 4. Sharpness / Blur validation
+        blur_score, edge_density = self._compute_laplacian_and_edges(image)
+        metrics["blur_variance"] = round(blur_score, 2)
+        metrics["edge_density"] = round(edge_density, 4)
+        if blur_score < self.BLUR_VARIANCE_THRESHOLD:
+            metrics["rejection_category"] = "blurry"
+            msg = (
+                f"Image rejected: Photo appears blurry or out of focus (sharpness score {blur_score:.1f} < "
+                f"threshold {self.BLUR_VARIANCE_THRESHOLD}). Please retake a clear, steady close-up photo of the crop leaf."
+            )
+            return False, msg, metrics
+
+        # 5. Foliar vegetation presence validation (HSV + ExG + center presence)
+        foliar_metrics = self._compute_foliar_metrics(image)
+        metrics["foliage_coverage"] = round(foliar_metrics["foliage_coverage"], 3)
+        metrics["exg_ratio"] = round(foliar_metrics["exg_ratio"], 3)
+
+        is_foliar, coverage, foliar_msg = self.validate_foliar_quality(image)
+        metrics["foliage_coverage"] = round(coverage, 3)
+        if not is_foliar:
+            metrics["rejection_category"] = "non_leaf"
+            return False, foliar_msg, metrics
+
+        return True, "Image passes all agricultural quality and foliar presence criteria.", metrics
+
+    def validate_foliar_quality(self, image: Image.Image) -> Tuple[bool, float, str]:
+        """Validates that the uploaded image contains legitimate foliar vegetation.
+
+        Uses both HSV color-space bounds and Excess Green Index (ExG = 2G - R - B)
+        plus central-region plant presence to reject non-leaf or obstructed photos.
+
+        Returns:
+            Tuple of (is_valid, foliage_coverage_ratio, message)
+        """
+        foliar = self._compute_foliar_metrics(image)
+        coverage_ratio = foliar["foliage_coverage"]
+        exg_ratio = foliar["exg_ratio"]
+        center_coverage = foliar["center_coverage"]
+
+        if coverage_ratio < self.MIN_FOLIAGE_THRESHOLD or exg_ratio < self.MIN_EXG_THRESHOLD:
+            msg = (
+                f"Image rejected: Foliar coverage ({coverage_ratio:.1%}, ExG {exg_ratio:.1%}) is below the minimum required "
                 f"threshold ({self.MIN_FOLIAGE_THRESHOLD:.0%}). Please upload a clear photo centered on crop foliage."
             )
             return False, coverage_ratio, msg
 
+        if center_coverage < self.MIN_CENTER_FOLIAGE_THRESHOLD:
+            msg = (
+                f"Image rejected: Center region foliar coverage ({center_coverage:.1%}) is below the minimum required "
+                f"threshold ({self.MIN_CENTER_FOLIAGE_THRESHOLD:.0%}) due to excessive background or obstruction. "
+                f"Please center the crop leaf in the frame."
+            )
+            return False, coverage_ratio, msg
+
         return True, coverage_ratio, "Valid foliar vegetation confirmed."
+
+    def get_honest_severity(self, predicted_class: str) -> Tuple[DiagnosisSeverity, Optional[float], str]:
+        """Returns clinically honest severity without fabricating unvalidated area percentages.
+
+        Healthy foliage baseline is 0.0% / HEALTHY; diseased or uncertain predictions return
+        UNAVAILABLE / None because pixel-level lesion segmentation masks have not been
+        validated against ground-truth field annotations.
+        """
+        norm_class = (predicted_class or "").strip().lower()
+        if "healthy" in norm_class:
+            return DiagnosisSeverity.HEALTHY, 0.0, "HEALTHY_BASELINE"
+        return DiagnosisSeverity.UNAVAILABLE, None, "UNVALIDATED_NO_SEGMENTATION_MASKS"
 
     def estimate_foliar_severity(
         self,
@@ -164,13 +308,18 @@ class FoliarSegmentationService:
         predicted_class: str,
         crop: Optional[str] = None,
     ) -> Tuple[DiagnosisSeverity, Optional[float]]:
-        """Empirically segments foliar lesions and quantifies surface area percentage.
-        
+        """Legacy color-heuristic prototype for foliar lesion area estimation.
+
+        NOTE: Unvalidated against ground-truth pixel segmentation masks; kept for
+        unit-test backwards compatibility only. Production diagnostic endpoints must
+        use ``get_honest_severity()`` and report ``UNAVAILABLE`` / ``None`` for
+        diseased classes until a validated segmentation dataset is available.
+
         Args:
             image: PIL Image of the crop leaf.
-            predicted_class: Classification label (Sugarcane or Tomato class).
-            crop: Optional crop identifier ('sugarcane', 'tomato').
-            
+            predicted_class: Classification label (Sugarcane, Tomato, or Onion class).
+            crop: Optional crop identifier ('sugarcane', 'tomato', 'onion').
+
         Returns:
             Tuple of (DiagnosisSeverity, affected_area_percentage).
         """

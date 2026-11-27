@@ -365,3 +365,88 @@ def test_orchestrator_insitu_integration(db_session, test_user, test_farm):
     assert weather_trace is not None
     assert "In-Situ IoT Node" in weather_trace.summary
     assert "Leaf Wetness" in weather_trace.summary
+
+
+def test_lorawan_webhook_secret_enforcement(client, db_session, test_user, test_farm, monkeypatch):
+    """Verifies LoRaWAN webhook rejects missing/invalid secrets and accepts matching secret."""
+    from app.core.config import settings
+
+    dev_id = "0004A30B001F8888"
+    iot_service.register_device(
+        db=db_session,
+        user=test_user,
+        data=IoTDeviceCreate(
+            device_id=dev_id,
+            device_name="LoRaWAN Secret Node",
+            farm_id=test_farm.id,
+        ),
+    )
+
+    payload = {
+        "end_device_ids": {"device_id": dev_id},
+        "decoded_payload": {"temperature": 26.0, "humidity": 70.0},
+    }
+
+    # Missing secret -> 401
+    res_missing = client.post("/api/v1/iot/lorawan/uplink", json=payload)
+    assert res_missing.status_code == 401
+
+    monkeypatch.setattr(settings, "LORAWAN_WEBHOOK_SECRET", "super-secret-lorawan-token")
+
+    # Wrong secret -> 401
+    res_wrong = client.post(
+        "/api/v1/iot/lorawan/uplink",
+        json=payload,
+        headers={"X-LoRaWAN-Secret": "wrong-secret"},
+    )
+    assert res_wrong.status_code == 401
+
+    # Valid secret -> 201
+    res_ok = client.post(
+        "/api/v1/iot/lorawan/uplink",
+        json=payload,
+        headers={"X-LoRaWAN-Secret": "super-secret-lorawan-token"},
+    )
+    assert res_ok.status_code == 201
+    assert res_ok.json()["device_id"] == dev_id
+
+
+def test_patch_iot_device_cross_user_farm_forbidden(client, db_session, test_user, test_farm):
+    """Verifies PATCH /iot/devices/{device_id} blocks reassigning a device to another user's farm."""
+    other_user = User(
+        id=99,
+        name="Other Farmer",
+        email="other.farmer@example.com",
+        password_hash="hash",
+        preferred_language="en",
+        role=UserRole.FARMER,
+        is_active=True,
+    )
+    db_session.add(other_user)
+    db_session.flush()
+    other_farm = Farm(
+        id=99,
+        user_id=other_user.id,
+        name="Other Farm",
+        area=2.0,
+        soil_type="Clay",
+        irrigation="Drip",
+    )
+    db_session.add(other_farm)
+    db_session.commit()
+
+    device, _ = iot_service.register_device(
+        db=db_session,
+        user=test_user,
+        data=IoTDeviceCreate(
+            device_id="PATCH-OWNERSHIP-NODE",
+            device_name="Owned Node",
+            farm_id=test_farm.id,
+        ),
+    )
+
+    res = client.patch(
+        f"/api/v1/iot/devices/{device.device_id}",
+        json={"farm_id": other_farm.id},
+    )
+    assert res.status_code == 403

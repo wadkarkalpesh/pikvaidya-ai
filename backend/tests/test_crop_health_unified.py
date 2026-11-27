@@ -33,10 +33,23 @@ def client():
 
 @pytest.fixture
 def dummy_leaf_image_bytes():
-    """Generates a synthetic green foliar test image in memory."""
-    img = Image.new("RGB", (256, 256), color=(34, 139, 34))
+    """Generates a textured synthetic green foliar test image passing quality & OOD gates."""
+    import numpy as np
+    x = np.linspace(0, 1, 256)
+    y = np.linspace(0, 1, 256)
+    xx, yy = np.meshgrid(x, y)
+    wave = 0.5 + 0.5 * np.sin(yy * 40.0) * np.cos(xx * 20.0)
+    arr = np.zeros((256, 256, 3), dtype=np.uint8)
+    arr[..., 0] = (30 + 25 * wave).astype(np.uint8)
+    arr[..., 1] = (120 + 55 * wave).astype(np.uint8)
+    arr[..., 2] = (25 + 20 * wave).astype(np.uint8)
+    arr[124:132, 10:246] = [145, 195, 85]
+    for offset in range(20, 240, 24):
+        arr[40:124, offset:offset + 2] = [140, 185, 80]
+        arr[132:216, offset:offset + 2] = [140, 185, 80]
+    img = Image.fromarray(arr)
     buf = io.BytesIO()
-    img.save(buf, format="JPEG")
+    img.save(buf, format="JPEG", quality=92)
     return buf.getvalue()
 
 
@@ -187,4 +200,103 @@ def test_versioned_crop_health_endpoint_alias(client, dummy_leaf_image_bytes):
     res = client.post("/api/v1/crop-health/predict", files=files, data=data)
     assert res.status_code == 200, res.text
     assert res.json()["crop_type"] == "tomato"
+
+
+def test_unified_api_rejects_blurry_and_dark_images_422(client, dummy_leaf_image_bytes):
+    """Verifies Step 2 quality gate rejects blurry and dark images with HTTP 422 + rejection_category."""
+    from PIL import ImageFilter
+
+    # 1. Blurry
+    sharp = Image.open(io.BytesIO(dummy_leaf_image_bytes))
+    blurry = sharp.filter(ImageFilter.GaussianBlur(radius=4))
+    b_buf = io.BytesIO()
+    blurry.save(b_buf, format="JPEG")
+    res_blur = client.post(
+        "/api/crop-health/predict",
+        files={"file": ("blur.jpg", b_buf.getvalue(), "image/jpeg")},
+        data={"crop_type": "sugarcane"},
+    )
+    assert res_blur.status_code == 422
+    assert res_blur.json()["detail"]["rejection_category"] == "blurry"
+
+    # 2. Dark
+    dark = Image.new("RGB", (256, 256), color=(5, 10, 5))
+    d_buf = io.BytesIO()
+    dark.save(d_buf, format="JPEG")
+    res_dark = client.post(
+        "/api/crop-health/predict",
+        files={"file": ("dark.jpg", d_buf.getvalue(), "image/jpeg")},
+        data={"crop_type": "sugarcane"},
+    )
+    assert res_dark.status_code == 422
+    assert res_dark.json()["detail"]["rejection_category"] == "dark"
+
+
+def test_unified_api_rejects_ood_auto_crop_and_unsupported_crop(client, dummy_leaf_image_bytes, monkeypatch):
+    """Verifies OOD auto-crop rejection (422) and explicit unsupported crop rejection (400)."""
+    # 1. Explicit unsupported crop
+    res_unsup = client.post(
+        "/api/crop-health/predict",
+        files={"file": ("cotton.jpg", dummy_leaf_image_bytes, "image/jpeg")},
+        data={"crop_type": "cotton"},
+    )
+    assert res_unsup.status_code == 400
+    assert "sugarcane" in res_unsup.json()["detail"].lower()
+
+    # 2. OOD auto-crop rejection (mock high entropy / OOD detector result)
+    monkeypatch.setattr(
+        crop_detector,
+        "identify_crop_with_ood",
+        lambda *args, **kwargs: {
+            "crop": "unknown",
+            "is_supported": False,
+            "is_ood": True,
+            "confidence": 0.38,
+            "normalized_entropy": 0.96,
+            "margin": 0.04,
+            "scores": {"sugarcane": 0.38, "tomato": 0.34, "onion": 0.28},
+            "reason": "confidence 38.00% < threshold 55%",
+        },
+    )
+    res_ood = client.post(
+        "/api/crop-health/predict",
+        files={"file": ("weed.jpg", dummy_leaf_image_bytes, "image/jpeg")},
+        data={"crop_type": "auto"},
+    )
+    assert res_ood.status_code == 422
+    assert res_ood.json()["detail"]["rejection_category"] == "ood_crop"
+
+
+def test_unified_api_uncertainty_gate_and_honest_severity(client, dummy_leaf_image_bytes, monkeypatch):
+    """Verifies < 0.50 uncertainty gate suppresses raw disease name & chemicals, and no unvalidated %."""
+    monkeypatch.setattr(
+        model_service,
+        "predict",
+        lambda *args, **kwargs: {
+            "crop": "sugarcane",
+            "predicted_class": "RedRot",
+            "confidence": 0.35,
+            "class_scores": {"RedRot": 0.35, "Rust": 0.25, "Mosaic": 0.20, "Yellow": 0.12, "Healthy": 0.08},
+            "model_version": "EfficientNet-B0-v1.0",
+            "explanation_status": "available",
+            "heatmap_path": None,
+            "normalized_entropy": 0.94,
+            "top1_top2_margin": 0.10,
+            "is_low_confidence": True,
+            "is_uncertain_margin": True,
+            "is_ood": True,
+        },
+    )
+    res = client.post(
+        "/api/crop-health/predict",
+        files={"file": ("ambig.jpg", dummy_leaf_image_bytes, "image/jpeg")},
+        data={"crop_type": "sugarcane", "generate_gradcam": "false"},
+    )
+    assert res.status_code == 200
+    payload = res.json()
+    assert payload["predicted_disease"] == "Uncertain Foliar Symptoms"
+    assert payload["advisory_recommendations"]["advisory_status"] == "UNCERTAIN_PREDICTION"
+    assert payload["advisory_recommendations"]["chemical_suppressed"] is True
+    assert payload["image_prediction"]["foliar_severity"] == "UNAVAILABLE"
+    assert payload["image_prediction"]["affected_area_percentage"] is None
 

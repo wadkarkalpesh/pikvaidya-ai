@@ -1,0 +1,103 @@
+import React from 'react';
+
+function renderInline(text, keyPrefix = 'il') {
+  if (!text) return null;
+  // Split by **bold**, *italic*, or `code`
+  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return tokens.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={`${keyPrefix}-${idx}`}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={`${keyPrefix}-${idx}`}>{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={`${keyPrefix}-${idx}`} className="md-inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={`${keyPrefix}-${idx}`}>{part}</React.Fragment>;
+  });
+}
+
+export function MarkdownLite({ text }) {
+  if (!text) return null;
+  const lines = String(text).replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let listItems = [];
+  let listType = null;
+
+  const flushList = (keyIdx) => {
+    if (listItems.length === 0) return;
+    if (listType === 'ol') {
+      blocks.push(
+        <ol key={`ol-${keyIdx}`} className="md-list md-ol">
+          {listItems.map((item, i) => (
+            <li key={i}>{renderInline(item, `ol-${keyIdx}-${i}`)}</li>
+          ))}
+        </ol>
+      );
+    } else {
+      blocks.push(
+        <ul key={`ul-${keyIdx}`} className="md-list md-ul">
+          {listItems.map((item, i) => (
+            <li key={i}>{renderInline(item, `ul-${keyIdx}-${i}`)}</li>
+          ))}
+        </ul>
+      );
+    }
+    listItems = [];
+    listType = null;
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(idx);
+      return;
+    }
+
+    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      flushList(idx);
+      const level = headingMatch[1].length;
+      const content = renderInline(headingMatch[2], `h-${idx}`);
+      if (level <= 2) {
+        blocks.push(<h4 key={`h-${idx}`} className="md-h">{content}</h4>);
+      } else {
+        blocks.push(<h5 key={`h-${idx}`} className="md-h-sub">{content}</h5>);
+      }
+      return;
+    }
+
+    const ulMatch = line.match(/^[-*•]\s+(.+)$/);
+    if (ulMatch) {
+      if (listType && listType !== 'ul') flushList(idx);
+      listType = 'ul';
+      listItems.push(ulMatch[1]);
+      return;
+    }
+
+    const olMatch = line.match(/^\d+[.)]\s+(.+)$/);
+    if (olMatch) {
+      if (listType && listType !== 'ol') flushList(idx);
+      listType = 'ol';
+      listItems.push(olMatch[1]);
+      return;
+    }
+
+    flushList(idx);
+    blocks.push(
+      <p key={`p-${idx}`} className="md-p">
+        {renderInline(line, `p-${idx}`)}
+      </p>
+    );
+  });
+
+  flushList(lines.length);
+
+  return <div className="md-lite-root">{blocks}</div>;
+}

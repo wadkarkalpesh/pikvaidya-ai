@@ -1,0 +1,382 @@
+import React, { useState } from 'react';
+import {
+  Eye,
+  EyeOff,
+  UserCheck,
+  ThumbsUp,
+  ThumbsDown,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  CheckCircle2,
+  FlaskConical,
+  TrendingUp,
+  IndianRupee
+} from 'lucide-react';
+import { normalizeAssetUrl, authHeaders, getAuthToken } from '../utils/chatStorage';
+
+export function InlineDiagnosisCard({
+  diag,
+  originalImagePreview,
+  sessionId,
+  lang,
+  t,
+  onAskKvk
+}) {
+  const [showSpots, setShowSpots] = useState(false);
+  const [feedbackState, setFeedbackState] = useState(null); // 'up' | 'down' | null
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+
+  if (!diag || diag.error) return null;
+
+  const cropKey = (diag.crop || 'sugarcane').toLowerCase();
+  const cropName = t[cropKey] || cropKey;
+  const diseaseName =
+    (lang === 'mr' && diag.disease_name_mr) ||
+    (lang === 'hi' && diag.disease_name_hi) ||
+    diag.disease_name_en ||
+    diag.predicted_class ||
+    '';
+
+  const confidence = typeof diag.confidence === 'number' ? diag.confidence : null;
+  const matchPct = confidence !== null ? `${Math.round(confidence * 100)}%` : null;
+  const isHealthy = Boolean(diag.is_healthy || diseaseName.toLowerCase().includes('healthy'));
+  const isLowConfidence = confidence !== null && confidence < 0.75 && !isHealthy;
+
+  const heatmapUrl = normalizeAssetUrl(diag.heatmap_url || diag.heatmap_path);
+  const origUrl = normalizeAssetUrl(originalImagePreview || diag.original_image_url);
+
+  const handleFeedback = async (isPositive) => {
+    if (submittingFeedback || feedbackState) return;
+    setSubmittingFeedback(true);
+    const chosen = isPositive ? 'up' : 'down';
+
+    try {
+      const token = getAuthToken();
+      if (token) {
+        await fetch('/api/v1/experts/feedback', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            diagnosis_id: diag.diagnosis_id || null,
+            session_id: sessionId || null,
+            crop_name: cropKey,
+            rating: isPositive ? 5 : 2,
+            treatment_outcome: isPositive ? 'IMPROVED' : 'NO_CHANGE',
+            feedback_text: isPositive ? 'Farmer marked helpful in chat' : 'Farmer requested better clarity'
+          })
+        });
+      }
+      setFeedbackState(chosen);
+    } catch (_e) {
+      setFeedbackState(chosen);
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
+
+  return (
+    <div className="inline-card inline-diagnosis-card">
+      <div className="inline-card-header">
+        <div className="inline-diag-title-group">
+          <span className={`inline-status-dot ${isHealthy ? 'healthy' : 'alert'}`}>
+            {isHealthy ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+          </span>
+          <div>
+            <div className="inline-card-eyebrow">
+              {t.diagnosisSummaryTitle} · {cropName}
+            </div>
+            <div className="inline-diag-name">
+              {isHealthy ? `${diseaseName} (${t.healthyLeaf})` : diseaseName}
+            </div>
+          </div>
+        </div>
+        {matchPct && (
+          <span className="inline-match-badge">
+            {t.matchLabel}: {matchPct}
+          </span>
+        )}
+      </div>
+
+      {/* Uncertainty Note for lower confidence */}
+      {isLowConfidence && (
+        <div className="inline-uncertainty-note">
+          <AlertTriangle size={14} />
+          <span>{t.lowConfidenceNote}</span>
+        </div>
+      )}
+
+      {/* Expandable Original vs. Highlighted Spots */}
+      {heatmapUrl && (
+        <div className="inline-xai-section">
+          <button
+            type="button"
+            className="inline-action-pill"
+            onClick={() => setShowSpots((prev) => !prev)}
+          >
+            {showSpots ? <EyeOff size={14} /> : <Eye size={14} />}
+            <span>{showSpots ? t.hideHighlightedSpots : t.viewHighlightedSpots}</span>
+          </button>
+
+          {showSpots && (
+            <div className="inline-xai-grid">
+              {origUrl && (
+                <div className="inline-xai-frame">
+                  <span>{t.originalPhoto}</span>
+                  <img src={origUrl} alt={t.originalPhoto} />
+                </div>
+              )}
+              <div className="inline-xai-frame">
+                <span>{t.highlightedSpots}</span>
+                <img src={heatmapUrl} alt={t.highlightedSpots} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Inline Actions: Ask KVK / Expert + Helpfulness Feedback */}
+      <div className="inline-diag-footer">
+        <button
+          type="button"
+          className="inline-kvk-btn"
+          onClick={() => onAskKvk(diag)}
+        >
+          <UserCheck size={14} />
+          <span>{t.askKvkExpert}</span>
+        </button>
+
+        <div className="inline-feedback-group">
+          {feedbackState ? (
+            <span className="inline-feedback-thanks">{t.feedbackThanks}</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="inline-feedback-btn"
+                onClick={() => handleFeedback(true)}
+                disabled={submittingFeedback}
+                title={t.helpful}
+                aria-label={t.helpful}
+              >
+                <ThumbsUp size={13} />
+                <span>{t.helpful}</span>
+              </button>
+              <button
+                type="button"
+                className="inline-feedback-btn"
+                onClick={() => handleFeedback(false)}
+                disabled={submittingFeedback}
+                title={t.notHelpful}
+                aria-label={t.notHelpful}
+              >
+                <ThumbsDown size={13} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function InlineCitations({ sources, t }) {
+  const [expandedIdx, setExpandedIdx] = useState(null);
+
+  if (!Array.isArray(sources) || sources.length === 0) return null;
+
+  const activeSource = expandedIdx !== null ? sources[expandedIdx] : null;
+
+  return (
+    <div className="inline-citations-wrap">
+      <div className="citations-row">
+        {sources.map((src, idx) => {
+          const label = src.organization || src.source_name || src.title || 'ICAR';
+          const isOpen = expandedIdx === idx;
+          return (
+            <button
+              key={idx}
+              type="button"
+              className={`citation-chip interactive ${isOpen ? 'active' : ''}`}
+              onClick={() => setExpandedIdx(isOpen ? null : idx)}
+              title={src.title || label}
+            >
+              <BookOpen size={12} />
+              <span>{label}</span>
+              {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeSource && (
+        <div className="citation-excerpt-card">
+          <div className="citation-excerpt-title">
+            {activeSource.title || activeSource.source_name || activeSource.organization || t.sourcesTitle}
+            {activeSource.section ? ` · ${activeSource.section}` : ''}
+          </div>
+          <p className="citation-excerpt-body">
+            {activeSource.excerpt || activeSource.snippet || activeSource.summary || t.sourceExcerptEmpty}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function InlineSoilCard({ soil, t }) {
+  if (!soil) return null;
+
+  const parameters = Array.isArray(soil.parameters)
+    ? soil.parameters
+    : Object.entries(soil.nutrients || soil.values || {}).map(([name, info]) => {
+        if (info && typeof info === 'object') {
+          return { name, value: info.value ?? null, unit: info.unit || '', status: info.status || '' };
+        }
+        return { name, value: info, unit: '', status: '' };
+      });
+
+  const measured = parameters.filter((p) => p.value !== null && p.value !== undefined && p.value !== '');
+  const unmeasured = Array.isArray(soil.unmeasured)
+    ? soil.unmeasured
+    : parameters.filter((p) => p.value === null || p.value === undefined || p.value === '').map((p) => p.name);
+
+  if (measured.length === 0 && unmeasured.length === 0 && !soil.summary) return null;
+
+  return (
+    <div className="inline-card inline-structured-card">
+      <div className="inline-structured-header">
+        <FlaskConical size={15} />
+        <span>{t.soilCardTitle}</span>
+      </div>
+
+      {measured.length > 0 && (
+        <div className="inline-table-wrap">
+          <table className="inline-compact-table">
+            <thead>
+              <tr>
+                <th>{t.parameterCol}</th>
+                <th>{t.valueCol}</th>
+                <th>{t.statusCol}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {measured.map((row, idx) => (
+                <tr key={idx}>
+                  <td>{row.name}</td>
+                  <td>
+                    {row.value}
+                    {row.unit ? ` ${row.unit}` : ''}
+                  </td>
+                  <td>{row.status || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {unmeasured.length > 0 && (
+        <div className="inline-unmeasured-note">
+          <strong>{t.unmeasuredNutrients}:</strong> {unmeasured.join(', ')} ({t.notMeasured})
+        </div>
+      )}
+
+      {soil.summary && <p className="inline-card-footnote">{soil.summary}</p>}
+    </div>
+  );
+}
+
+export function InlineYieldCard({ yieldData, t }) {
+  if (!yieldData) return null;
+
+  const rangeText =
+    yieldData.range_text ||
+    (yieldData.min_yield !== undefined && yieldData.max_yield !== undefined
+      ? `${yieldData.min_yield} – ${yieldData.max_yield} ${yieldData.unit || 't/acre'}`
+      : yieldData.expected_yield
+        ? `${yieldData.expected_yield} ${yieldData.unit || 't/acre'}`
+        : null);
+
+  const assumptions = Array.isArray(yieldData.assumptions) ? yieldData.assumptions : [];
+
+  if (!rangeText && assumptions.length === 0) return null;
+
+  return (
+    <div className="inline-card inline-structured-card">
+      <div className="inline-structured-header">
+        <TrendingUp size={15} />
+        <span>{t.yieldCardTitle}</span>
+      </div>
+
+      {rangeText && (
+        <div className="inline-highlight-metric">
+          <span>{t.expectedRange}:</span>
+          <strong>{rangeText}</strong>
+        </div>
+      )}
+
+      {assumptions.length > 0 && (
+        <div className="inline-assumptions">
+          <div className="inline-sublabel">{t.assumptionsTitle}</div>
+          <ul>
+            {assumptions.map((item, idx) => (
+              <li key={idx}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function InlineEconomicsCard({ economics, t }) {
+  if (!economics) return null;
+
+  const scenarios = Array.isArray(economics.scenarios) ? economics.scenarios : [];
+  const breakEven = economics.break_even_text || economics.break_even;
+
+  if (scenarios.length === 0 && !breakEven && !economics.total_cost) return null;
+
+  return (
+    <div className="inline-card inline-structured-card">
+      <div className="inline-structured-header">
+        <IndianRupee size={15} />
+        <span>{t.economicsCardTitle}</span>
+      </div>
+
+      {breakEven && (
+        <div className="inline-highlight-metric">
+          <span>{t.breakEvenLabel}:</span>
+          <strong>{breakEven}</strong>
+        </div>
+      )}
+
+      {scenarios.length > 0 && (
+        <div className="inline-table-wrap">
+          <table className="inline-compact-table">
+            <thead>
+              <tr>
+                <th>{t.scenarioCol}</th>
+                <th>{t.costCol}</th>
+                <th>{t.returnCol}</th>
+                <th>{t.profitCol}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scenarios.map((sc, idx) => (
+                <tr key={idx}>
+                  <td>{sc.label || sc.name || `Case ${idx + 1}`}</td>
+                  <td>{sc.cost ?? '—'}</td>
+                  <td>{sc.revenue ?? sc.return ?? '—'}</td>
+                  <td className="profit-cell">{sc.profit ?? sc.net_profit ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

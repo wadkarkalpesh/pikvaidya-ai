@@ -13,11 +13,17 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
 from app.db.session import get_db
-from app.dependencies import get_current_user
-from app.models.user import User
+from app.dependencies import get_current_active_user
+from app.models.user import User, UserRole
 from app.models.notification import Notification, NotificationType, NotificationSeverity
 
 router = APIRouter()
+
+PRIVILEGED_NOTIFICATION_TYPES = {
+    NotificationType.EXPERT_REVIEW.value,
+    NotificationType.WEATHER_ALERT.value,
+    "SYSTEM_ALERT",
+}
 
 
 class NotificationResponse(BaseModel):
@@ -47,7 +53,7 @@ def list_notifications(
     unread_only: bool = Query(False, description="Filter for unread notifications only"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Retrieves chronological notification feed for the authenticated farmer or expert."""
@@ -61,7 +67,7 @@ def list_notifications(
 
 @router.get("/unread-count", summary="Get unread notifications count")
 def get_unread_count(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Returns number of unread notifications for badge rendering."""
@@ -75,7 +81,7 @@ def get_unread_count(
 @router.post("/{notification_id}/read", response_model=NotificationResponse, summary="Mark notification as read")
 def mark_as_read(
     notification_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """Marks an unread notification as acknowledged."""
@@ -99,15 +105,21 @@ def mark_as_read(
 @router.post("/create", response_model=NotificationResponse, summary="Dispatch new alert (Admin/System)")
 def create_notification(
     payload: CreateNotificationRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Dispatches a notification to a specific user (restricted to system or admin roles)."""
-    if current_user.role.value not in ("ADMIN", "EXPERT") and current_user.id != payload.user_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Unauthorized to dispatch notifications to third-party accounts"
-        )
+    """Dispatches a notification to a specific user (restricted to system, expert, or admin roles for privileged alerts)."""
+    if current_user.role not in (UserRole.ADMIN, UserRole.EXPERT):
+        if current_user.id != payload.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Unauthorized to dispatch notifications to third-party accounts"
+            )
+        if payload.notification_type.value in PRIVILEGED_NOTIFICATION_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Farmers are not authorized to create '{payload.notification_type.value}' notifications."
+            )
 
     notification = Notification(
         user_id=payload.user_id,

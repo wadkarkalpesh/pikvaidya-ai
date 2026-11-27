@@ -99,6 +99,8 @@ class HistoricalWeatherProfile(BaseModel):
     resolved_at: str
     data_source: str = Field("open-meteo-historical", description="Provider identifier")
     data_completeness_pct: float = Field(100.0, description="Percentage of valid sensor readings in requested history")
+    is_stale_or_unavailable: bool = Field(False, description="True when live historical weather could not be fetched")
+    limitation_notice: Optional[Dict[str, str]] = Field(None, description="Trilingual notice when fallback/synthetic baseline is used")
     window_24h: HistoricalWindowMetrics
     window_3d: HistoricalWindowMetrics
     window_7d: HistoricalWindowMetrics

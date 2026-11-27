@@ -1,4 +1,5 @@
 import io
+import math
 import os
 import sys
 import uuid
@@ -47,7 +48,10 @@ class ModelServingService:
             "onnx": "models/sugarcane/efficientnet_b0/model.onnx",
             "onnx_int8": "models/sugarcane/efficientnet_b0/model_int8.onnx",
             "arch": "efficientnet_b0",
-            "temperature": 1.2580,
+            # Uncalibrated default T=1.0: pipeline_trained/best_model.pth has no
+            # calibration_metrics.json or checkpoint-embedded temperature parameter.
+            "temperature": 1.0,
+            "calibration_verified": False,
             "display_name": "Sugarcane Pathology (EfficientNet-B0)"
         },
         "tomato": {
@@ -55,7 +59,9 @@ class ModelServingService:
             "onnx": "models/tomato/mobilenet_v3/model.onnx",
             "onnx_int8": "models/tomato/mobilenet_v3/model_int8.onnx",
             "arch": "mobilenet_v3",
+            # Verified via models/tomato/mobilenet_v3/calibration_metrics.json (ECE=0.0530)
             "temperature": 0.8350,
+            "calibration_verified": True,
             "display_name": "Tomato Pathology (MobileNetV3-Large)"
         },
         "onion": {
@@ -63,7 +69,9 @@ class ModelServingService:
             "onnx": "models/onion/mobilenet_v3/model.onnx",
             "onnx_int8": "models/onion/mobilenet_v3/model_int8.onnx",
             "arch": "mobilenet_v3",
+            # Loaded from checkpoint["temperature"] = 1.3046599626541138
             "temperature": 1.3047,
+            "calibration_verified": True,
             "display_name": "Onion Pathology (MobileNetV3-Large)"
         }
     }
@@ -296,24 +304,30 @@ class ModelServingService:
             f_handle.remove()
             b_handle.remove()
 
-    def get_onnx_session(self, crop: str = "sugarcane"):
-        """Loads and caches high-performance ONNX Runtime session."""
-        import onnxruntime as ort
-        normalized_crop = crop.strip().lower()
-        if normalized_crop in self.onnx_sessions:
-            return self.onnx_sessions[normalized_crop]
-        
-        root = self._resolve_project_root()
-        onnx_rel = self.CROP_REGISTRY.get(normalized_crop, {}).get("onnx")
-        if not onnx_rel:
-            return None
-        onnx_path = root / onnx_rel
-        if not onnx_path.exists():
-            return None
-        
-        session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-        self.onnx_sessions[normalized_crop] = session
-        return session
+    def _compute_uncertainty_metrics(self, probs_array: np.ndarray) -> Dict[str, Any]:
+        """Computes entropy, margin, and OOD uncertainty flags from calibrated probabilities."""
+        num_classes = len(probs_array)
+        safe_probs = np.clip(probs_array, 1e-12, 1.0)
+        entropy = float(-np.sum(safe_probs * np.log(safe_probs)))
+        denom = math.log(num_classes) if num_classes > 1 else 1.0
+        normalized_entropy = round(float(entropy / denom), 4)
+
+        sorted_probs = np.sort(probs_array)[::-1]
+        top1 = float(sorted_probs[0]) if num_classes > 0 else 0.0
+        top2 = float(sorted_probs[1]) if num_classes > 1 else 0.0
+        top1_top2_margin = round(top1 - top2, 4)
+
+        is_low_confidence = bool(top1 < 0.50)
+        is_uncertain_margin = bool(top1_top2_margin < 0.15)
+        is_ood = bool(normalized_entropy > 0.85 and top1 < 0.50)
+
+        return {
+            "normalized_entropy": normalized_entropy,
+            "top1_top2_margin": top1_top2_margin,
+            "is_low_confidence": is_low_confidence,
+            "is_uncertain_margin": is_uncertain_margin,
+            "is_ood": is_ood,
+        }
 
     def predict(
         self,
@@ -324,7 +338,7 @@ class ModelServingService:
         use_onnx: bool = False,
     ) -> Dict[str, Any]:
         """Runs end-to-end inference on the input image using crop-specific registered model.
-        Supports automatic crop identification if crop is 'auto', 'unknown', or None.
+        Supports automatic crop identification with OOD gating if crop is 'auto', 'unknown', or None.
         """
         detection_method = "explicit_user_selection"
         detected_conf = None
@@ -333,8 +347,14 @@ class ModelServingService:
         raw_crop = str(crop or "auto").strip().lower()
         if raw_crop in ("auto", "unknown", "detect", "", "none"):
             from app.services.crop_detector import crop_detector
-            detected_crop, detected_conf, crop_scores = crop_detector.identify_crop(image)
-            normalized_crop = detected_crop
+            ood_res = crop_detector.identify_crop_with_ood(image)
+            if ood_res["is_ood"] or not ood_res["is_supported"]:
+                raise UnsupportedCropError(
+                    f"Auto crop identification rejected ambiguous/OOD input: {ood_res['reason']}"
+                )
+            normalized_crop = ood_res["crop"]
+            detected_conf = ood_res["confidence"]
+            crop_scores = ood_res["scores"]
             detection_method = "auto_detected_classifier"
             logger.info(f"Auto-detected crop '{normalized_crop}' with confidence {detected_conf:.4f}")
         else:
@@ -359,9 +379,15 @@ class ModelServingService:
 
         # Model forward pass with temperature scaling (ONNX or PyTorch)
         try:
-            ort_session = self.get_onnx_session(normalized_crop) if (use_onnx and not generate_gradcam) else None
+            ort_session = None
+            if use_onnx and not generate_gradcam:
+                try:
+                    ort_session = self.get_onnx_session(normalized_crop, use_int8=False)
+                except FileNotFoundError:
+                    ort_session = None
             if ort_session is not None:
-                ort_inputs = {"input": tensor.unsqueeze(0).numpy()}
+                input_name = ort_session.get_inputs()[0].name
+                ort_inputs = {input_name: tensor.unsqueeze(0).numpy()}
                 raw_logits = ort_session.run(None, ort_inputs)[0]
                 logits = torch.from_numpy(raw_logits)
             else:
@@ -377,6 +403,9 @@ class ModelServingService:
         pred_idx = int(torch.argmax(probs).item())
         predicted_class = crop_entry["idx_to_class"].get(str(pred_idx), f"Class_{pred_idx}")
         confidence = float(probs[pred_idx].item())
+
+        probs_np = probs.detach().cpu().numpy()
+        uncertainty = self._compute_uncertainty_metrics(probs_np)
 
         class_scores = {
             crop_entry["idx_to_class"].get(str(i), f"Class_{i}"): round(float(probs[i].item()), 4)
@@ -419,6 +448,7 @@ class ModelServingService:
             "model_version": crop_entry["model_version"],
             "explanation_status": explanation_status,
             "heatmap_path": heatmap_rel_path,
+            **uncertainty,
         }
 
     def get_onnx_session(self, crop: str = "sugarcane", use_int8: bool = False):
@@ -480,6 +510,7 @@ class ModelServingService:
         pred_idx = int(np.argmax(probs))
         predicted_class = crop_entry["idx_to_class"].get(str(pred_idx), f"Class_{pred_idx}")
         confidence = float(probs[pred_idx])
+        uncertainty = self._compute_uncertainty_metrics(probs)
 
         class_scores = {
             crop_entry["idx_to_class"].get(str(i), f"Class_{i}"): round(float(probs[i]), 4)
@@ -494,6 +525,7 @@ class ModelServingService:
             "class_scores": class_scores,
             "model_version": f"{crop_entry['model_version']}-ONNX-{mode}",
             "inference_engine": f"onnxruntime-{mode.lower()}",
+            **uncertainty,
         }
 
 

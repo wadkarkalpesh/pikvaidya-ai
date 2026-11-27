@@ -30,6 +30,9 @@ from app.db.seeds.onion_disease_data import ONION_DISEASE_SEEDS
 
 logger = logging.getLogger(__name__)
 
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+DEFAULT_KB_DIR = PROJECT_ROOT / "data" / "knowledge_base"
+
 
 @dataclass
 class DocumentChunk:
@@ -216,132 +219,6 @@ class AgriculturalRAGIndexer:
         self.idf_cache: Dict[str, float] = {}
         self.is_indexed: bool = False
 
-    def build_index_from_seeds(self):
-        """Builds comprehensive knowledge chunks from authoritative seed records."""
-        all_chunks: List[DocumentChunk] = []
-        all_seeds = SUGARCANE_DISEASE_SEEDS + TOMATO_DISEASE_SEEDS + ONION_DISEASE_SEEDS
-
-        for record in all_seeds:
-            disease_id = record["disease_id"]
-            crop = record["crop_name"]
-            disease_name = record["disease_name"]
-            scientific_name = record.get("scientific_name", "")
-            pathogen_type = record.get("pathogen_type", "")
-            refs = record.get("reference_sources", [])
-
-            # Check if record is single-language or multi-language dict
-            if isinstance(record.get("symptoms"), str):
-                target_langs = [record.get("language", "en")]
-            else:
-                target_langs = ["en", "mr", "hi"]
-
-            # Index across target languages
-            for lang in target_langs:
-                # 1. Symptoms chunk
-                if isinstance(record.get("symptoms"), dict):
-                    sym_text = record.get("symptoms", {}).get(lang, "")
-                else:
-                    sym_text = str(record.get("symptoms", ""))
-
-                if sym_text:
-                    all_chunks.append(
-                        DocumentChunk(
-                            chunk_id=f"{disease_id}_{lang}_symptoms",
-                            disease_id=disease_id,
-                            crop=crop,
-                            disease_name=disease_name,
-                            scientific_name=scientific_name,
-                            pathogen_type=pathogen_type,
-                            section="symptoms",
-                            language=lang,
-                            text=f"Crop: {crop.capitalize()} | Disease: {disease_name} ({scientific_name}) | Symptoms: {sym_text}",
-                            metadata={"type": "symptoms", "references": refs}
-                        )
-                    )
-
-                # 2. Causes & Favourable Conditions chunk
-                if isinstance(record.get("causes"), dict):
-                    causes_text = record.get("causes", {}).get(lang, "")
-                    fav_text = record.get("favourable_conditions", {}).get(lang, "")
-                else:
-                    causes_text = str(record.get("causes", ""))
-                    fav_text = str(record.get("favourable_conditions", ""))
-
-                if causes_text or fav_text:
-                    all_chunks.append(
-                        DocumentChunk(
-                            chunk_id=f"{disease_id}_{lang}_conditions",
-                            disease_id=disease_id,
-                            crop=crop,
-                            disease_name=disease_name,
-                            scientific_name=scientific_name,
-                            pathogen_type=pathogen_type,
-                            section="conditions",
-                            language=lang,
-                            text=f"Crop: {crop.capitalize()} | Disease: {disease_name} | Causes: {causes_text} | Environmental Triggers: {fav_text}",
-                            metadata={"type": "causes_and_conditions", "references": refs}
-                        )
-                    )
-
-                # 3. Cultural & Biological Prevention chunk
-                if isinstance(record.get("prevention_methods"), dict):
-                    prev_list = record.get("prevention_methods", {}).get(lang, [])
-                    cult_text = record.get("management_methods", {}).get("cultural", {}).get(lang, "")
-                    bio_text = record.get("management_methods", {}).get("biological", {}).get(lang, "")
-                    prev_combined = " ".join(prev_list) if isinstance(prev_list, list) else str(prev_list)
-                    mgt_text = f"Cultural Controls: {cult_text} | Biological Controls: {bio_text} | Prevention: {prev_combined}".strip()
-                else:
-                    prev_val = record.get("prevention_methods", "")
-                    mgt_val = record.get("management_methods", "")
-                    mgt_text = f"Prevention: {prev_val} | Management: {mgt_val}".strip()
-
-                if mgt_text:
-                    all_chunks.append(
-                        DocumentChunk(
-                            chunk_id=f"{disease_id}_{lang}_management",
-                            disease_id=disease_id,
-                            crop=crop,
-                            disease_name=disease_name,
-                            scientific_name=scientific_name,
-                            pathogen_type=pathogen_type,
-                            section="cultural_and_biological",
-                            language=lang,
-                            text=f"Crop: {crop.capitalize()} | Disease: {disease_name} | {mgt_text}",
-                            metadata={"type": "non_chemical_management", "references": refs}
-                        )
-                    )
-
-                # 4. Chemical Management chunk
-                if isinstance(record.get("management_methods"), dict):
-                    chem_list = record.get("management_methods", {}).get("chemical", [])
-                    if chem_list:
-                        chem_details = []
-                        for c in chem_list:
-                            c_name = c.get("chemical_name", "Chemical")
-                            c_trade = c.get("trade_names", "")
-                            c_dose = c.get("dosage", "")
-                            c_phi = c.get("waiting_period_phi_days", 30)
-                            c_target = c.get("target_pathogen", "")
-                            chem_details.append(f"{c_name} (Brands: {c_trade}) @ {c_dose}, PHI: {c_phi} days, Target: {c_target}")
-
-                        chem_str = " ; ".join(chem_details)
-                        all_chunks.append(
-                            DocumentChunk(
-                                chunk_id=f"{disease_id}_{lang}_chemical",
-                                disease_id=disease_id,
-                                crop=crop,
-                                disease_name=disease_name,
-                                scientific_name=scientific_name,
-                                pathogen_type=pathogen_type,
-                                section="chemical",
-                                language=lang,
-                                text=f"Crop: {crop.capitalize()} | Disease: {disease_name} | Approved Chemical Fungicides/Insecticides (CIBRC): {chem_str}",
-                                metadata={"type": "chemical_management", "references": refs, "phi_tracked": True}
-                            )
-                        )
-
-        self.index_chunks(all_chunks)
-
     def build_index(self, include_knowledge_base: bool = True):
         """Builds comprehensive knowledge chunks from authoritative seed records and pipeline documents."""
         all_chunks: List[DocumentChunk] = []
@@ -444,11 +321,13 @@ class AgriculturalRAGIndexer:
                         chem_details = []
                         for c in chem_list:
                             c_name = c.get("chemical_name", "Chemical")
-                            c_trade = c.get("trade_names", "")
-                            c_dose = c.get("dosage", "")
-                            c_phi = c.get("waiting_period_phi_days", 30)
-                            c_target = c.get("target_pathogen", "")
-                            chem_details.append(f"{c_name} (Brands: {c_trade}) @ {c_dose}, PHI: {c_phi} days, Target: {c_target}")
+                            c_form = c.get("formulation", "")
+                            full_name = f"{c_name} {c_form}".strip() if c_form and c_form not in c_name else c_name
+                            c_trade = c.get("trade_names", "CIBRC Registered Formulations")
+                            c_dose = c.get("dosage") or c.get("dosage_per_liter") or ""
+                            c_phi = c.get("phi_days") if c.get("phi_days") is not None else c.get("waiting_period_phi_days", "")
+                            c_target = c.get("target") or c.get("target_pathogen") or ""
+                            chem_details.append(f"{full_name} (Brands: {c_trade}) @ {c_dose}, PHI: {c_phi} days, Target: {c_target}")
 
                         chem_str = " ; ".join(chem_details)
                         all_chunks.append(
@@ -466,16 +345,17 @@ class AgriculturalRAGIndexer:
                             )
                         )
 
-        # Ingest external knowledge base documents if available
+        # Ingest external knowledge base documents if available (resolved via PROJECT_ROOT, not CWD)
         if include_knowledge_base:
-            kb_dir = Path("data/knowledge_base")
+            kb_dir = DEFAULT_KB_DIR
             if kb_dir.exists():
                 try:
                     from app.services.rag.document_pipeline import document_pipeline
+                    document_pipeline.ingested_chunks = []
                     document_pipeline.ingest_directory(str(kb_dir))
                     kb_chunks = document_pipeline.to_rag_document_chunks()
                     all_chunks.extend(kb_chunks)
-                    logger.info(f"Loaded {len(kb_chunks)} additional chunks from knowledge base directory")
+                    logger.info(f"Loaded {len(kb_chunks)} additional chunks from knowledge base directory ({kb_dir})")
                 except Exception as e:
                     logger.warning(f"Could not load knowledge base documents: {e}")
 
