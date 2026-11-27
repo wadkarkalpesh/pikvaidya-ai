@@ -169,9 +169,14 @@ class ConversationThreadDetailSchema(BaseModel):
 
 
 class FarmerMemoryUpdateRequest(BaseModel):
+    """Accepts both frontend field names and backend field names for maximum compatibility."""
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
     client_session_key: Optional[str] = None
     consent_granted: Optional[bool] = None
     clear_memory: bool = False
+
+    # Backend canonical fields
     farmer_location: Optional[str] = None
     district: Optional[str] = None
     farm_size_acres: Optional[float] = Field(None, ge=0.0)
@@ -187,6 +192,34 @@ class FarmerMemoryUpdateRequest(BaseModel):
     previous_disease_observations: Optional[Any] = None
     budget_constraints: Optional[str] = None
     farming_preferences: Optional[str] = None
+
+    # Frontend alias fields (accepted and mapped via model_validator)
+    farmer_name: Optional[str] = Field(None, exclude=True)  # maps to farmer_location
+    mobile: Optional[str] = Field(None, exclude=True)       # stored in farming_preferences
+    primary_crop: Optional[str] = Field(None, exclude=True) # maps to active_crop
+    memory_consent: Optional[bool] = Field(None, exclude=True)  # maps to consent_granted
+    location_consent: Optional[bool] = Field(None, exclude=True)  # informational only
+    irrigation: Optional[str] = Field(None, exclude=True)   # maps to irrigation_system
+
+    @model_validator(mode="after")
+    def map_frontend_aliases(self) -> "FarmerMemoryUpdateRequest":
+        # Map frontend field names to backend canonical names
+        if self.farmer_name is not None and self.farmer_location is None:
+            self.farmer_location = self.farmer_name
+        if self.primary_crop is not None and self.active_crop is None:
+            self.active_crop = self.primary_crop
+        if self.memory_consent is not None and self.consent_granted is None:
+            self.consent_granted = self.memory_consent
+        if self.irrigation is not None and self.irrigation_system is None:
+            self.irrigation_system = self.irrigation
+        # Append mobile to farming_preferences if provided
+        if self.mobile and self.mobile.strip():
+            existing = self.farming_preferences or ""
+            if f"mobile:{self.mobile}" not in existing:
+                self.farming_preferences = (
+                    f"mobile:{self.mobile.strip()}" + (f"; {existing}" if existing else "")
+                )
+        return self
 
 
 class FarmerMemoryResponse(BaseModel):
@@ -211,4 +244,23 @@ class FarmerMemoryResponse(BaseModel):
     farming_preferences: Optional[str] = None
     updated_at: Optional[datetime] = None
 
+    # Frontend-compatible alias fields (populated from canonical fields)
+    farmer_name: Optional[str] = None
+    primary_crop: Optional[str] = None
+    memory_consent: Optional[bool] = None
+    irrigation: Optional[str] = None
+
     model_config = ConfigDict(from_attributes=True)
+
+    @model_validator(mode="after")
+    def populate_frontend_aliases(self) -> "FarmerMemoryResponse":
+        """Mirror backend fields into frontend-expected aliases for seamless UI compatibility."""
+        if self.farmer_name is None and self.farmer_location:
+            self.farmer_name = self.farmer_location
+        if self.primary_crop is None and self.active_crop:
+            self.primary_crop = self.active_crop
+        if self.memory_consent is None:
+            self.memory_consent = self.consent_granted
+        if self.irrigation is None and self.irrigation_system:
+            self.irrigation = self.irrigation_system
+        return self

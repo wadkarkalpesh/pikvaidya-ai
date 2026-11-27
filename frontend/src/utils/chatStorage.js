@@ -278,13 +278,16 @@ export async function saveFarmMemory(memoryData) {
 
   if (typeof navigator !== 'undefined' && navigator.onLine) {
     try {
-      await fetch('/api/v1/assistant/memory', {
+      const clientKey = getClientKey();
+      // Pass client_key as query param for anonymous sessions (no JWT needed)
+      const url = `/api/v1/assistant/memory?client_key=${encodeURIComponent(clientKey)}`;
+      await fetch(url, {
         method: 'PUT',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, client_session_key: clientKey })
       });
     } catch (_e) {
-      // Graceful fallback
+      // Graceful fallback: data is already saved locally above
     }
   }
   return payload;

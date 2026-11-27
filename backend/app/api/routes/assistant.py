@@ -486,14 +486,25 @@ def update_farmer_memory(
     if payload.consent_granted is not None:
         mem.consent_granted = payload.consent_granted
 
-    if "farm_size_acres" in payload.model_fields_set:
-        mem.farm_size_acres = payload.farm_size_acres
+    # Build a dict of all canonical fields that have values (including alias-mapped ones)
+    _alias_exclude = {"clear_memory", "client_session_key", "farmer_name", "mobile",
+                      "primary_crop", "memory_consent", "location_consent", "irrigation"}
+    canonical_updates = {
+        k: v for k, v in payload.model_dump(exclude_none=True).items()
+        if k not in _alias_exclude and k != "consent_granted"
+    }
+
+    if "farm_size_acres" in canonical_updates:
+        mem.farm_size_acres = canonical_updates.pop("farm_size_acres")
+    else:
+        canonical_updates.pop("farm_size_acres", None)
+
     for f_key in MEMORY_TEXT_FIELDS:
-        if f_key in payload.model_fields_set:
-            setattr(mem, f_key, getattr(payload, f_key))
+        if f_key in canonical_updates:
+            setattr(mem, f_key, canonical_updates[f_key])
     for l_key in MEMORY_LIST_FIELDS:
-        if l_key in payload.model_fields_set:
-            setattr(mem, l_key, getattr(payload, l_key))
+        if l_key in canonical_updates:
+            setattr(mem, l_key, canonical_updates[l_key])
 
     db.add(mem)
     db.commit()
