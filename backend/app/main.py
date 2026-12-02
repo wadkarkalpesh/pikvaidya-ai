@@ -9,7 +9,7 @@ _backend_dir = Path(__file__).resolve().parent.parent
 if str(_backend_dir) not in sys.path:
     sys.path.insert(0, str(_backend_dir))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -118,6 +118,8 @@ def health_check():
 @app.get("/{filename:path}", tags=["System"], include_in_schema=False)
 def serve_spa(filename: str):
     """SPA catch-all: serve known PWA/static files from dist root, fall back to index.html."""
+    if filename.startswith(("api/", "uploads/", "models/")):
+        raise HTTPException(status_code=404, detail="Not found")
     if frontend_dist.exists():
         dist_root = frontend_dist.resolve()
         candidate = (dist_root / filename).resolve()
