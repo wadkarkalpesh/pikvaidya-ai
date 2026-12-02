@@ -4,6 +4,11 @@ export const translations = {
     appSubtitle: "Agricultural AI Assistant",
     newChat: "New Chat",
     recentChats: "Recent Chats",
+    savedChats: "Saved Conversations",
+    searchChats: "Search conversations...",
+    noSearchResults: "No matching conversations found.",
+    pinChat: "Save conversation",
+    unpinChat: "Remove from saved",
     noChatsYet: "No saved conversations yet. Start asking below!",
     deleteChat: "Delete chat",
     deleteChatConfirm: "Delete this conversation?",
@@ -61,36 +66,50 @@ export const translations = {
 
     // Hero Greeting & Suggestions
     heroGreetingNamed: "Good day, {name}.",
-    heroGreetingGuest: "How can I help your farm today?",
-    heroSubtitle: "Ask any farming question, upload up to 3 crop leaf photos, or attach a Soil Health Card PDF — all in one conversation.",
+    heroGreetingGuest: "Your Farm. Your Questions. Your AI Companion.",
+    heroSubtitle: "Ask anything about your crops, crop diseases, weather, soil health, farming decisions, and agricultural planning.",
     suggestions: [
+      {
+        icon: "🔬",
+        crop: "auto",
+        title: "Diagnose my crop disease.",
+        desc: "Identify leaf symptoms & ICAR treatment",
+        prompt: "Diagnose my crop disease and suggest ICAR-recommended treatment and dosage."
+      },
       {
         icon: "🌱",
         crop: "sugarcane",
-        title: "Sugarcane Red Rot & Rust",
-        desc: "ICAR-recommended treatment and dosage",
-        prompt: "What fungicide treats sugarcane red rot and rust, and what is the recommended dose per liter?"
+        title: "Check my crop health.",
+        desc: "Inspect crop stage, risks & care",
+        prompt: "Check my crop health and tell me what preventive care is needed right now."
       },
       {
-        icon: "🍅",
-        crop: "tomato",
-        title: "Tomato Blight & Spray Timing",
-        desc: "Early blight control and safe spray conditions",
-        prompt: "How do I control tomato early blight, and is today's weather safe for spraying?"
-      },
-      {
-        icon: "🧅",
-        crop: "onion",
-        title: "Onion Purple Blotch Care",
-        desc: "Rainy-season management and waiting period",
-        prompt: "How to identify and control onion purple blotch during humid weather?"
+        icon: "🧪",
+        crop: "auto",
+        title: "Analyse my soil report.",
+        desc: "NPK, pH, organic carbon & fertilizer plan",
+        prompt: "Analyse my soil report and suggest balanced fertilizer management."
       },
       {
         icon: "🌦️",
         crop: "auto",
-        title: "Weather & Spray Safety Check",
-        desc: "Check wind, rain risk, and best spray window",
-        prompt: "Check today's local weather and tell me if it is safe to spray my crop."
+        title: "What should I do about today's weather?",
+        desc: "Spray safety, rain risk & irrigation advice",
+        prompt: "What should I do about today's weather for spraying and irrigation?"
+      },
+      {
+        icon: "🌾",
+        crop: "auto",
+        title: "Help me improve my crop yield.",
+        desc: "Stage-wise nutrition & yield optimization",
+        prompt: "Help me improve my crop yield with practical stage-wise management."
+      },
+      {
+        icon: "💰",
+        crop: "auto",
+        title: "Estimate my farming costs and profit.",
+        desc: "Cultivation budget, break-even & returns",
+        prompt: "Estimate my farming costs and profit for this season."
       }
     ],
 
@@ -186,6 +205,11 @@ export const translations = {
     appSubtitle: "तुमचा कृषी AI मित्र",
     newChat: "नवीन संभाषण",
     recentChats: "मागील संभाषणे",
+    savedChats: "जतन केलेले संवाद",
+    searchChats: "संवाद शोधा...",
+    noSearchResults: "जुळणारे संवाद सापडले नाहीत.",
+    pinChat: "संवाद जतन करा",
+    unpinChat: "जतन यादीतून काढा",
     noChatsYet: "अद्याप कोणतेही संभाषण जतन केलेले नाही. खाली प्रश्न विचारा!",
     deleteChat: "संभाषण हटवा",
     deleteChatConfirm: "हे संभाषण हटवायचे आहे का?",
@@ -243,36 +267,50 @@ export const translations = {
 
     // Hero Greeting & Suggestions
     heroGreetingNamed: "नमस्कार, {name}.",
-    heroGreetingGuest: "आज तुमच्या शेतीसाठी काय मदत करू?",
-    heroSubtitle: "शेतीचा कोणताही प्रश्न विचारा, ३ पर्यंत पानांचे फोटो जोडा किंवा माती परीक्षण अहवाल (PDF) पाठवा — सर्व काही एकाच चॅटमध्ये.",
+    heroGreetingGuest: "तुमचे शेत. तुमचे प्रश्न. तुमचा AI सोबती.",
+    heroSubtitle: "पिके, पिकांवरील रोग, हवामान, माती आरोग्य, शेतीचे निर्णय आणि नियोजनाबद्दल काहीही विचारा.",
     suggestions: [
+      {
+        icon: "🔬",
+        crop: "auto",
+        title: "माझ्या पिकावरील रोगाचे निदान करा.",
+        desc: "पानांची लक्षणे ओळखा व ICAR उपाय मिळवा",
+        prompt: "माझ्या पिकावरील रोगाचे निदान करा आणि ICAR शिफारस केलेला उपाय व प्रमाण सांगा."
+      },
       {
         icon: "🌱",
         crop: "sugarcane",
-        title: "ऊस: लाल कुजव्या व तांबेरा",
-        desc: "ICAR शिफारस केलेले बुरशीनाशक आणि प्रमाण",
-        prompt: "उसावरील लाल कुजव्या व तांबेरा रोगावर कोणते बुरशीनाशक वापरावे आणि प्रति लिटर प्रमाण किती?"
+        title: "माझ्या पिकाची तब्येत तपासा.",
+        desc: "पीक अवस्था, धोके आणि काळजी",
+        prompt: "माझ्या पिकाची सध्याची स्थिती तपासा आणि कोणती प्रतिबंधात्मक काळजी घ्यावी ते सांगा."
       },
       {
-        icon: "🍅",
-        crop: "tomato",
-        title: "टोमॅटो: करपा व फवारणी वेळ",
-        desc: "लवकर येणारा करपा आणि आजची फवारणी सुरक्षितता",
-        prompt: "टोमॅटोवरील करपा रोगावर नियंत्रण कसे करावे आणि आजचे हवामान फवारणीसाठी सुरक्षित आहे का?"
-      },
-      {
-        icon: "🧅",
-        crop: "onion",
-        title: "कांदा: जांभळा करपा नियंत्रण",
-        desc: "पावसाळी व्यवस्थापन आणि काढणीपूर्वीचा कालावधी",
-        prompt: "दमट हवामानात कांद्यावरील जांभळा करपा कसा ओळखावा आणि नियंत्रित करावा?"
+        icon: "🧪",
+        crop: "auto",
+        title: "माझ्या माती परीक्षण अहवालाचे विश्लेषण करा.",
+        desc: "NPK, सामू (pH), सेंद्रिय कर्ब व खत नियोजन",
+        prompt: "माझ्या माती परीक्षण अहवालाचे विश्लेषण करा आणि संतुलित खत व्यवस्थापन सुचवा."
       },
       {
         icon: "🌦️",
         crop: "auto",
-        title: "हवामान व फवारणी सुरक्षितता",
-        desc: "वारा, पाऊस शक्यता आणि फवारणीची योग्य वेळ",
-        prompt: "आजचे स्थानिक हवामान तपासा आणि पिकावर फवारणी करणे सुरक्षित आहे का ते सांगा."
+        title: "आजच्या हवामानानुसार मी काय करावे?",
+        desc: "फवारणी सुरक्षितता, पाऊस व पाणी नियोजन",
+        prompt: "आजच्या हवामानानुसार फवारणी आणि सिंचनासाठी मी काय काळजी घ्यावी?"
+      },
+      {
+        icon: "🌾",
+        crop: "auto",
+        title: "माझे पीक उत्पादन वाढवण्यासाठी मदत करा.",
+        desc: "अवस्थांनुसार पोषण व उत्पादन वाढ",
+        prompt: "माझे पीक उत्पादन वाढवण्यासाठी अवस्थांनुसार सोपे व्यवस्थापन सांगा."
+      },
+      {
+        icon: "💰",
+        crop: "auto",
+        title: "माझा शेती खर्च आणि नफा मोजा.",
+        desc: "लागवड खर्च, उत्पन्न व नफ्याचा अंदाज",
+        prompt: "या हंगामासाठी माझा शेती खर्च आणि संभाव्य नफ्याचा अंदाज काढा."
       }
     ],
 
@@ -368,6 +406,11 @@ export const translations = {
     appSubtitle: "आपका कृषि AI सहायक",
     newChat: "नई बातचीत",
     recentChats: "पिछली बातचीत",
+    savedChats: "सहेजी गई बातचीत",
+    searchChats: "बातचीत खोजें...",
+    noSearchResults: "कोई मिलती-जुलती बातचीत नहीं मिली।",
+    pinChat: "बातचीत सहेजें",
+    unpinChat: "सहेजे गए से हटाएं",
     noChatsYet: "अभी कोई सहेजी गई बातचीत नहीं है। नीचे अपना सवाल पूछें!",
     deleteChat: "बातचीत हटाएं",
     deleteChatConfirm: "क्या आप यह बातचीत हटाना चाहते हैं?",
@@ -425,36 +468,50 @@ export const translations = {
 
     // Hero Greeting & Suggestions
     heroGreetingNamed: "नमस्ते, {name}.",
-    heroGreetingGuest: "आज मैं आपकी खेती में क्या मदद करूँ?",
-    heroSubtitle: "खेती का कोई भी सवाल पूछें, अधिकतम 3 पत्ती के फोटो जोड़ें, या मृदा स्वास्थ्य कार्ड PDF भेजें — सब कुछ एक ही चैट में।",
+    heroGreetingGuest: "आपका खेत। आपके सवाल। आपका AI साथी।",
+    heroSubtitle: "अपनी फसलों, फसल रोगों, मौसम, मिट्टी के स्वास्थ्य, खेती के फैसलों और कृषि योजना के बारे में कुछ भी पूछें।",
     suggestions: [
+      {
+        icon: "🔬",
+        crop: "auto",
+        title: "मेरी फसल के रोग की पहचान करें।",
+        desc: "पत्ती के लक्षण और ICAR उपचार जानें",
+        prompt: "मेरी फसल के रोग की पहचान करें और ICAR द्वारा अनुशंसित उपचार और मात्रा बताएं।"
+      },
       {
         icon: "🌱",
         crop: "sugarcane",
-        title: "गन्ना: लाल सड़न और रतुआ",
-        desc: "ICAR द्वारा अनुशंसित दवा और मात्रा",
-        prompt: "गन्ने के लाल सड़न और रतुआ रोग के लिए कौन सा कवकनाशी और प्रति लीटर कितनी मात्रा उपयोग करें?"
+        title: "मेरी फसल का स्वास्थ्य जांचें।",
+        desc: "फसल की अवस्था, जोखिम और देखभाल",
+        prompt: "मेरी फसल के स्वास्थ्य की जांच करें और बताएं कि अभी क्या सावधानी जरूरी है।"
       },
       {
-        icon: "🍅",
-        crop: "tomato",
-        title: "टमाटर: झुलसा और छिड़काव समय",
-        desc: "अगेती झुलसा की रोकथाम और मौसम सुरक्षा",
-        prompt: "टमाटर के अगेती झुलसा (Early Blight) की रोकथाम कैसे करें और क्या आज छिड़काव करना सुरक्षित है?"
-      },
-      {
-        icon: "🧅",
-        crop: "onion",
-        title: "प्याज: बैंगनी धब्बा देखभाल",
-        desc: "नमी के मौसम में उपचार और प्रतीक्षा अवधि",
-        prompt: "नमी वाले मौसम में प्याज के बैंगनी धब्बा रोग की पहचान और नियंत्रण कैसे करें?"
+        icon: "🧪",
+        crop: "auto",
+        title: "मेरी मिट्टी रिपोर्ट का विश्लेषण करें।",
+        desc: "NPK, pH, जैविक कार्बन और खाद योजना",
+        prompt: "मेरी मिट्टी जांच रिपोर्ट का विश्लेषण करें और संतुलित खाद प्रबंधन बताएं।"
       },
       {
         icon: "🌦️",
         crop: "auto",
-        title: "मौसम और छिड़काव सुरक्षा",
-        desc: "हवा, बारिश की संभावना और सही छिड़काव समय",
-        prompt: "आज का स्थानीय मौसम जांचें और बताएं कि क्या फसल पर छिड़काव करना सुरक्षित है।"
+        title: "आज के मौसम में मुझे क्या करना चाहिए?",
+        desc: "छिड़काव सुरक्षा, बारिश और सिंचाई सलाह",
+        prompt: "आज के मौसम के अनुसार छिड़काव और सिंचाई के लिए मुझे क्या करना चाहिए?"
+      },
+      {
+        icon: "🌾",
+        crop: "auto",
+        title: "मेरी फसल की पैदावार बढ़ाने में मदद करें।",
+        desc: "अवस्था-वार पोषण और उपज सुधार",
+        prompt: "मेरी फसल की पैदावार बढ़ाने के लिए व्यावहारिक कृषि सलाह दें।"
+      },
+      {
+        icon: "💰",
+        crop: "auto",
+        title: "मेरी खेती की लागत और मुनाफा आंकें।",
+        desc: "खेती का बजट, लागत और अनुमानित लाभ",
+        prompt: "इस मौसम के लिए मेरी खेती की लागत और मुनाफे का अनुमान लगाएं।"
       }
     ],
 

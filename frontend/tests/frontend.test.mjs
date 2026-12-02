@@ -275,5 +275,13 @@ describe('4. Frontend architecture compliance', () => {
       assert.equal(src.includes('Edge WASM INT8'), false);
       assert.equal(src.includes('ArtifactPanel'), false);
     }
+
+    // Redesign requirements: ErrorBoundary, sidebar search & saved chats, 6 suggested prompts
+    assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'ErrorBoundary.jsx')));
+    assert.ok(sidebarSrc.includes('searchQuery'));
+    assert.ok(sidebarSrc.includes('savedThreads'));
+    assert.equal(translations.en.suggestions.length, 6);
+    assert.equal(translations.mr.suggestions.length, 6);
+    assert.equal(translations.hi.suggestions.length, 6);
   });
 });

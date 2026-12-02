@@ -72,6 +72,15 @@ export default function App() {
 
   // Chat & Streaming State
   const [threads, setThreads] = useState([]);
+  const [pinnedIds, setPinnedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem('pikvaidya_pinned_threads_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+      return [];
+    }
+  });
   const [sessionId, setSessionId] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -796,7 +805,7 @@ export default function App() {
         />
       )}
 
-      {/* Clean ChatGPT-style Sidebar */}
+      {/* PikVaidya AI Conversational Sidebar */}
       <Sidebar
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -806,6 +815,16 @@ export default function App() {
         isOnline={isOnline}
         threads={threads}
         activeSessionId={sessionId}
+        pinnedIds={pinnedIds}
+        onTogglePinThread={(sid) => {
+          setPinnedIds((prev) => {
+            const next = prev.includes(sid) ? prev.filter((id) => id !== sid) : [sid, ...prev];
+            try {
+              localStorage.setItem('pikvaidya_pinned_threads_v1', JSON.stringify(next));
+            } catch (_e) {}
+            return next;
+          });
+        }}
         onSelectThread={handleSelectThread}
         onDeleteThread={handleDeleteThread}
         onNewChat={handleNewChat}

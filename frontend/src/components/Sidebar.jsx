@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Plus,
   PanelLeftClose,
@@ -7,7 +7,10 @@ import {
   Trash2,
   Wifi,
   WifiOff,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Search,
+  Bookmark,
+  X
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -19,6 +22,8 @@ export default function Sidebar({
   isOnline,
   threads,
   activeSessionId,
+  pinnedIds = [],
+  onTogglePinThread,
   onSelectThread,
   onDeleteThread,
   onNewChat,
@@ -26,6 +31,8 @@ export default function Sidebar({
   onOpenMemoryModal,
   onCloseMobile
 }) {
+  const [searchQuery, setSearchQuery] = useState('');
+
   const handleAfterClick = (fn) => {
     if (fn) fn();
     if (onCloseMobile) onCloseMobile();
@@ -35,6 +42,66 @@ export default function Sidebar({
     memory?.primary_crop && memory.primary_crop !== 'auto'
       ? t[memory.primary_crop] || memory.primary_crop
       : t.autoDetect;
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredThreads = q
+    ? threads.filter(
+        (th) =>
+          (th.title || '').toLowerCase().includes(q) ||
+          (th.crop || '').toLowerCase().includes(q)
+      )
+    : threads;
+
+  const pinnedSet = new Set(pinnedIds || []);
+  const savedThreads = filteredThreads.filter((th) => pinnedSet.has(th.session_id));
+  const recentThreads = filteredThreads.filter((th) => !pinnedSet.has(th.session_id));
+
+  const renderThreadRow = (thread, isPinned) => {
+    const isActive = thread.session_id === activeSessionId;
+    return (
+      <div
+        key={thread.session_id}
+        className={`thread-row ${isActive ? 'active' : ''}`}
+      >
+        <button
+          type="button"
+          className={`history-item-btn ${isActive ? 'active' : ''}`}
+          onClick={() => handleAfterClick(() => onSelectThread(thread.session_id))}
+        >
+          <div className="history-left">
+            <MessageSquare size={14} className="thread-icon" />
+            <span className="thread-title-text">{thread.title}</span>
+          </div>
+        </button>
+        {onTogglePinThread && (
+          <button
+            type="button"
+            className={`thread-pin-btn ${isPinned ? 'pinned' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePinThread(thread.session_id);
+            }}
+            title={isPinned ? t.unpinChat : t.pinChat}
+            aria-label={isPinned ? t.unpinChat : t.pinChat}
+          >
+            <Bookmark size={12} fill={isPinned ? 'currentColor' : 'none'} />
+          </button>
+        )}
+        <button
+          type="button"
+          className="thread-delete-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeleteThread(thread.session_id);
+          }}
+          title={t.deleteChat}
+          aria-label={t.deleteChat}
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+    );
+  };
 
   return (
     <aside className={`claude-sidebar ${isOpen ? '' : 'collapsed'}`}>
@@ -79,47 +146,50 @@ export default function Sidebar({
         </div>
       </button>
 
+      {/* Search Conversations */}
+      <div className="sidebar-search-wrap">
+        <Search size={14} className="sidebar-search-icon" />
+        <input
+          type="text"
+          className="sidebar-search-input"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={t.searchChats}
+          aria-label={t.searchChats}
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="sidebar-search-clear"
+            onClick={() => setSearchQuery('')}
+            aria-label="Clear search"
+          >
+            <X size={13} />
+          </button>
+        )}
+      </div>
+
       {/* Conversation History List */}
       <div className="sidebar-body">
+        {savedThreads.length > 0 && (
+          <div className="sidebar-threads-section" style={{ marginBottom: '0.75rem' }}>
+            <div className="sidebar-section-title">{t.savedChats}</div>
+            <div className="history-group">
+              {savedThreads.map((thread) => renderThreadRow(thread, true))}
+            </div>
+          </div>
+        )}
+
         <div className="sidebar-threads-section">
           <div className="sidebar-section-title">{t.recentChats}</div>
 
           <div className="history-group">
-            {threads.map((thread) => {
-              const isActive = thread.session_id === activeSessionId;
-              return (
-                <div
-                  key={thread.session_id}
-                  className={`thread-row ${isActive ? 'active' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className={`history-item-btn ${isActive ? 'active' : ''}`}
-                    onClick={() => handleAfterClick(() => onSelectThread(thread.session_id))}
-                  >
-                    <div className="history-left">
-                      <MessageSquare size={14} className="thread-icon" />
-                      <span className="thread-title-text">{thread.title}</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    className="thread-delete-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteThread(thread.session_id);
-                    }}
-                    title={t.deleteChat}
-                    aria-label={t.deleteChat}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              );
-            })}
+            {recentThreads.map((thread) => renderThreadRow(thread, false))}
 
-            {threads.length === 0 && (
-              <div className="sidebar-empty-note">{t.noChatsYet}</div>
+            {filteredThreads.length === 0 && (
+              <div className="sidebar-empty-note">
+                {q ? t.noSearchResults : t.noChatsYet}
+              </div>
             )}
           </div>
         </div>

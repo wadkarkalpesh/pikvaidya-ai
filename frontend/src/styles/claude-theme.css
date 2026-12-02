@@ -81,7 +81,7 @@ body {
 }
 
 /* ==========================================================================
-   Sidebar (ChatGPT-Style Thread History + Memory + Language)
+   Sidebar (PikVaidya Thread History, Search, Saved Chats, Memory & Language)
    ========================================================================== */
 
 .claude-sidebar {
@@ -1921,4 +1921,143 @@ body {
     border-radius: 18px 18px 0 0;
     max-height: 90vh;
   }
+}
+
+/* ==========================================================================
+   PikVaidya Redesign Additions: Sidebar Search, Pinning, 6-Prompt Grid, ErrorBoundary
+   ========================================================================== */
+.sidebar-search-wrap {
+  position: relative;
+  margin: 0 0.85rem 0.65rem 0.85rem;
+  display: flex;
+  align-items: center;
+}
+
+.sidebar-search-icon {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.sidebar-search-input {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.42rem 1.85rem 0.42rem 1.95rem;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.sidebar-search-input:focus {
+  border-color: var(--accent-green);
+}
+
+.sidebar-search-clear {
+  position: absolute;
+  right: 0.45rem;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  padding: 0.15rem;
+}
+
+.thread-pin-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-light);
+  padding: 0.25rem;
+  border-radius: 5px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.thread-row:hover .thread-pin-btn,
+.thread-pin-btn.pinned {
+  opacity: 1;
+}
+
+.thread-pin-btn.pinned {
+  color: var(--accent-green);
+}
+
+.hero-suggestions-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  max-width: 780px !important;
+}
+
+@media (max-width: 900px) {
+  .hero-suggestions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero-suggestions-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.pv-error-boundary {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-primary);
+  padding: 1.5rem;
+}
+
+.pv-error-card {
+  max-width: 440px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 2rem;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+.pv-error-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--accent-green-light);
+  color: var(--accent-green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1rem auto;
+}
+
+.pv-error-card h2 {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+
+.pv-error-card p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 1.25rem;
+}
+
+.pv-error-reload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--accent-green);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 0.65rem 1.25rem;
+  font-weight: 600;
+  cursor: pointer;
 }
