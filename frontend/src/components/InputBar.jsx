@@ -29,6 +29,7 @@ export default function InputBar({
   onDistrictChange,
   districtsList,
   gpsLocation,
+  gpsStatus = 'idle',
   onUseGps,
   onClearGps,
   lang,
@@ -224,20 +225,39 @@ export default function InputBar({
                 </select>
               </div>
 
-              {/* District / GPS Context Pill */}
+              {/* District / Live GPS Context Pill */}
               <div className="pill-select-btn">
                 <MapPin size={13} />
                 {gpsLocation ? (
                   <span className="gps-pill-wrap">
-                    <span onClick={onUseGps} style={{ cursor: 'pointer', fontWeight: 600 }}>
+                    <span className="gps-live-dot" aria-hidden="true" />
+                    <span
+                      onClick={onUseGps}
+                      style={{ cursor: 'pointer', fontWeight: 600 }}
+                      title={`${gpsLocation.lat}, ${gpsLocation.lon}${gpsLocation.accuracy ? ` (±${gpsLocation.accuracy}m)` : ''}`}
+                    >
                       {t.gpsActive}
+                      {gpsLocation.accuracy ? ` · ±${gpsLocation.accuracy}m` : ''}
                     </span>
                     <button
                       type="button"
                       className="gps-clear-btn"
                       onClick={onClearGps}
-                      title="Clear GPS"
-                      aria-label="Clear GPS"
+                      title="Stop Live GPS"
+                      aria-label="Stop Live GPS"
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                ) : gpsStatus === 'acquiring' ? (
+                  <span className="gps-pill-wrap">
+                    <span style={{ fontWeight: 500 }}>{t.gpsAcquiring}</span>
+                    <button
+                      type="button"
+                      className="gps-clear-btn"
+                      onClick={onClearGps}
+                      title="Cancel GPS"
+                      aria-label="Cancel GPS"
                     >
                       <X size={11} />
                     </button>

@@ -53,7 +53,9 @@ export const translations = {
     tomato: "Tomato",
     onion: "Onion",
     useGps: "Use GPS",
-    gpsActive: "GPS Active",
+    gpsActive: "Live GPS",
+    gpsAcquiring: "Locating...",
+    gpsPermissionDenied: "Location permission denied. Please allow GPS access or select your district.",
     gpsError: "Could not read GPS location. Please select your district.",
 
     // Status
@@ -254,7 +256,9 @@ export const translations = {
     tomato: "टोमॅटो",
     onion: "कांदा",
     useGps: "GPS वापरा",
-    gpsActive: "GPS चालू",
+    gpsActive: "लाइव्ह GPS",
+    gpsAcquiring: "लोकेशन शोधत आहे...",
+    gpsPermissionDenied: "GPS परवानगी नाकारली आहे. कृपया परवानगी द्या किंवा जिल्हा निवडा.",
     gpsError: "GPS स्थान मिळू शकले नाही. कृपया जिल्हा निवडा.",
 
     // Status
@@ -455,7 +459,9 @@ export const translations = {
     tomato: "टमाटर",
     onion: "प्याज",
     useGps: "GPS उपयोग करें",
-    gpsActive: "GPS चालू",
+    gpsActive: "लाइव GPS",
+    gpsAcquiring: "लोकेशन खोज रहे हैं...",
+    gpsPermissionDenied: "GPS अनुमति अस्वीकार की गई। कृपया अनुमति दें या ज़िला चुनें।",
     gpsError: "GPS स्थान नहीं मिल सका। कृपया अपना ज़िला चुनें।",
 
     // Status

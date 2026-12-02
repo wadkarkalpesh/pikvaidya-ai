@@ -54,6 +54,7 @@ const {
   saveFarmMemory,
   clearFarmerMemory
 } = await import('../src/utils/chatStorage.js');
+const { findNearestDistrict } = await import('../src/utils/gpsTracker.js');
 
 function collectLeafEntries(obj, prefix = '') {
   const entries = [];
@@ -276,12 +277,22 @@ describe('4. Frontend architecture compliance', () => {
       assert.equal(src.includes('ArtifactPanel'), false);
     }
 
-    // Redesign requirements: ErrorBoundary, sidebar search & saved chats, 6 suggested prompts
+    // Redesign requirements: ErrorBoundary, sidebar search & saved chats, 6 suggested prompts, live GPS
     assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'ErrorBoundary.jsx')));
     assert.ok(sidebarSrc.includes('searchQuery'));
     assert.ok(sidebarSrc.includes('savedThreads'));
     assert.equal(translations.en.suggestions.length, 6);
     assert.equal(translations.mr.suggestions.length, 6);
     assert.equal(translations.hi.suggestions.length, 6);
+    assert.ok(appSrc.includes('startLiveGpsWatch'));
+    assert.ok(appSrc.includes('findNearestDistrict'));
+
+    const sampleDistricts = [
+      { id: 'pune', name: 'Pune', latitude: 18.5204, longitude: 73.8567 },
+      { id: 'kolhapur', name: 'Kolhapur', latitude: 16.7050, longitude: 74.2433 },
+      { id: 'nashik', name: 'Nashik', latitude: 19.9975, longitude: 73.7898 }
+    ];
+    assert.equal(findNearestDistrict(16.71, 74.25, sampleDistricts).id, 'kolhapur');
+    assert.equal(findNearestDistrict(19.98, 73.80, sampleDistricts).id, 'nashik');
   });
 });

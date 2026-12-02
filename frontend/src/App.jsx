@@ -28,6 +28,11 @@ import {
   fetchFarmMemory,
   saveFarmMemory
 } from './utils/chatStorage';
+import {
+  findNearestDistrict,
+  startLiveGpsWatch,
+  stopLiveGpsWatch
+} from './utils/gpsTracker';
 import { syncManager } from './offline/syncManager';
 import {
   saveDiagnosis,
@@ -63,6 +68,9 @@ export default function App() {
   const [district, setDistrict] = useState('pune');
   const [districtsList, setDistrictsList] = useState([]);
   const [gpsLocation, setGpsLocation] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState('idle'); // 'idle' | 'acquiring' | 'live' | 'error'
+  const gpsWatchIdRef = useRef(null);
+  const districtsListRef = useRef([]);
 
   // Composer State (Text + up to 3 Images + 1 PDF)
   const [inputText, setInputText] = useState('');
@@ -133,15 +141,43 @@ export default function App() {
         const res = await fetch('/api/v1/weather/locations');
         if (res.ok) {
           const data = await res.json();
-          if (mounted) setDistrictsList(data.districts || data.locations || []);
+          const list = data.districts || data.locations || [];
+          if (mounted) {
+            districtsListRef.current = list;
+            setDistrictsList(list);
+          }
         }
       } catch (_e) {
         // Offline or unreachable; InputBar falls back to default district options
+      }
+
+      // Auto-connect live GPS if location consent is enabled and browser permission is already granted
+      if (mounted && mem.location_consent && navigator.permissions?.query) {
+        try {
+          const perm = await navigator.permissions.query({ name: 'geolocation' });
+          if (perm.state === 'granted' && mounted) {
+            setGpsStatus('acquiring');
+            gpsWatchIdRef.current = startLiveGpsWatch({
+              onPosition: (coords) => {
+                if (!mounted) return;
+                setGpsLocation(coords);
+                setGpsStatus('live');
+                const nearest = findNearestDistrict(coords.lat, coords.lon, districtsListRef.current);
+                if (nearest?.id) setDistrict(nearest.id);
+              },
+              onError: () => {
+                if (mounted) setGpsStatus('error');
+              }
+            });
+          }
+        } catch (_e) {}
       }
     }
     initAppData();
     return () => {
       mounted = false;
+      stopLiveGpsWatch(gpsWatchIdRef.current);
+      gpsWatchIdRef.current = null;
     };
   }, []);
 
@@ -248,23 +284,43 @@ export default function App() {
     });
   };
 
-  // GPS Handler
+  // Live GPS Connectivity Handler (continuous watchPosition + nearest district sync)
+  const handleClearGps = () => {
+    stopLiveGpsWatch(gpsWatchIdRef.current);
+    gpsWatchIdRef.current = null;
+    setGpsLocation(null);
+    setGpsStatus('idle');
+  };
+
   const handleUseGps = () => {
     if (!('geolocation' in navigator)) {
+      setGpsStatus('error');
       setComposerNotice(t.gpsError);
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsLocation({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude
-        });
+
+    stopLiveGpsWatch(gpsWatchIdRef.current);
+    setGpsStatus('acquiring');
+    setComposerNotice('');
+
+    gpsWatchIdRef.current = startLiveGpsWatch({
+      onPosition: (coords) => {
+        setGpsLocation(coords);
+        setGpsStatus('live');
+        const nearest = findNearestDistrict(coords.lat, coords.lon, districtsListRef.current);
+        if (nearest?.id) {
+          setDistrict(nearest.id);
+        }
       },
-      () => {
-        setComposerNotice(t.gpsError);
+      onError: (err) => {
+        setGpsStatus('error');
+        if (err && err.code === 1) {
+          setComposerNotice(t.gpsPermissionDenied);
+        } else {
+          setComposerNotice(t.gpsError);
+        }
       }
-    );
+    });
   };
 
   // Image Attachment Handler (up to 3 images)
@@ -1109,8 +1165,9 @@ export default function App() {
             onDistrictChange={setDistrict}
             districtsList={districtsList}
             gpsLocation={gpsLocation}
+            gpsStatus={gpsStatus}
             onUseGps={handleUseGps}
-            onClearGps={() => setGpsLocation(null)}
+            onClearGps={handleClearGps}
             lang={lang}
             t={t}
             isListening={isListening}

@@ -2061,3 +2061,20 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+.gps-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #16a34a;
+  margin-right: 0.35rem;
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.6);
+  animation: pv-gps-pulse 1.8s infinite;
+}
+
+@keyframes pv-gps-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
