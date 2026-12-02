@@ -268,12 +268,24 @@ async def assess_standalone_weather_risk(
     context.longitude = lon
     context.district = loc_name
 
-    hist_profile = await weather_feature_engineer.get_historical_profile(
-        latitude=lat,
-        longitude=lon,
-        crop_name=crop_clean,
-        location_name=loc_name,
-    )
+    try:
+        hist_profile = await weather_feature_engineer.get_historical_profile(
+            latitude=lat,
+            longitude=lon,
+            crop_name=crop_clean,
+            location_name=loc_name,
+        )
+    except Exception as wf_err:
+        logger.warning(f"Standalone weather profile retrieval failed, using fallback baseline: {wf_err}")
+        hist_profile = weather_feature_engineer.engineer_features_from_raw(
+            hourly_data={},
+            latitude=lat,
+            longitude=lon,
+            crop_name=crop_clean,
+            location_name=loc_name,
+            is_stale=True,
+            limitation_notice="Live historical weather telemetry unavailable; using baseline climatology.",
+        )
 
     weather_risk = weather_crop_health_risk_engine.evaluate_weather_risk(
         crop_name=crop_clean,

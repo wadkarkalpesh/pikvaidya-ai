@@ -31,14 +31,14 @@ MODELS_TO_EXPORT = [
         "crop": "sugarcane",
         "arch": "efficientnet_b0",
         "num_classes": 5,
-        "checkpoint": PROJECT_ROOT / "models" / "sugarcane" / "efficientnet_b0" / "pipeline_trained" / "best_model.pth",
+        "checkpoint": PROJECT_ROOT / "models" / "sugarcane" / "efficientnet_b0" / "best_model.pth",
         "output_onnx": PROJECT_ROOT / "models" / "sugarcane" / "efficientnet_b0" / "model.onnx",
     },
     {
         "crop": "sugarcane",
         "arch": "mobilenet_v3",
         "num_classes": 5,
-        "checkpoint": PROJECT_ROOT / "models" / "sugarcane" / "mobilenet_v3" / "pipeline_trained" / "best_model.pth",
+        "checkpoint": PROJECT_ROOT / "models" / "sugarcane" / "mobilenet_v3" / "best_model.pth",
         "output_onnx": PROJECT_ROOT / "models" / "sugarcane" / "mobilenet_v3" / "model.onnx",
     },
     {

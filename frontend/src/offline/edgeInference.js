@@ -22,15 +22,17 @@ if (typeof window !== 'undefined') {
   ort.env.wasm.numThreads = Math.min(4, typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 2) : 2);
 }
 
-// Model registry & class mappings
+// Model registry & class mappings (aligned with frontend/public/models/ flat INT8 files & verified T* calibration)
 const MODEL_CONFIG = {
   sugarcane: {
-    modelUrl: '/models/sugarcane/mobilenet_v3/model_int8.onnx',
+    modelUrl: '/models/sugarcane_mobilenetv3_int8.onnx',
+    temperature: 1.0,
     classes: ['Healthy', 'Mosaic', 'RedRot', 'Rust', 'Yellow'],
     name: 'MobileNetV3 INT8 Sugarcane'
   },
   tomato: {
-    modelUrl: '/models/tomato/mobilenet_v3/model_int8.onnx',
+    modelUrl: '/models/tomato_mobilenetv3_int8.onnx',
+    temperature: 0.8350,
     classes: [
       'Bacterial_spot',
       'Early_blight',
@@ -46,7 +48,8 @@ const MODEL_CONFIG = {
     name: 'MobileNetV3 INT8 Tomato'
   },
   onion: {
-    modelUrl: '/models/onion/mobilenet_v3/model_int8.onnx',
+    modelUrl: '/models/onion_mobilenetv3_large_int8.onnx',
+    temperature: 1.3047,
     classes: [
       'Onion___healthy',
       'Onion___iris_yellow_virus',
@@ -279,9 +282,11 @@ export async function runLocalEdgeInference(crop, imageSource) {
   const results = await session.run(feeds);
   const outputTensor = results[session.outputNames[0]];
 
-  // 4. Calibrate probabilities
-  const logits = outputTensor.data;
-  const probabilities = softmax(logits);
+  // 4. Calibrate probabilities using Temperature Scaling (z / T*)
+  const rawLogits = outputTensor.data;
+  const temp = config.temperature || 1.0;
+  const scaledLogits = Array.from(rawLogits, (z) => z / Math.max(temp, 1e-4));
+  const probabilities = softmax(scaledLogits);
 
   // 5. Map to class labels
   const ranked = config.classes.map((className, idx) => ({
@@ -291,6 +296,8 @@ export async function runLocalEdgeInference(crop, imageSource) {
   })).sort((a, b) => b.probability - a.probability);
 
   const topPrediction = ranked[0];
+  const isUncertain = topPrediction.probability < 0.50;
+  const reportedDisease = isUncertain ? 'Uncertain Foliar Symptoms' : topPrediction.disease;
   const endTime = performance.now();
   const durationMs = Math.round(endTime - startTime);
 
@@ -320,17 +327,22 @@ export async function runLocalEdgeInference(crop, imageSource) {
 
   return {
     crop: cropKey,
-    predicted_disease: topPrediction.disease,
+    predicted_disease: reportedDisease,
+    raw_predicted_disease: topPrediction.disease,
+    is_uncertain: isUncertain,
     confidence: topPrediction.probability,
     confidence_percentage: topPrediction.confidence_percentage,
+    temperature_applied: temp,
     top_predictions: ranked,
     inference_time_ms: durationMs,
     is_local_inference: true,
     gradcam_available: false,
     gradcam_url: null,
     gradcam_notice: 'Grad-CAM visual explainability requires cloud connectivity. Queued for background sync.',
-    recommendations: localAdvisory,
-    risk_level: topPrediction.disease.toLowerCase().includes('healthy') ? 'LOW' : 'HIGH',
+    recommendations: isUncertain
+      ? ['Prediction confidence is low. Please retake a clear close-up photo in natural daylight or sync online for expert verification.']
+      : localAdvisory,
+    risk_level: isUncertain ? 'MEDIUM' : (topPrediction.disease.toLowerCase().includes('healthy') ? 'LOW' : 'HIGH'),
     timestamp: new Date().toISOString()
   };
 }

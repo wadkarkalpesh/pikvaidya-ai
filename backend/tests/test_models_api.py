@@ -25,9 +25,9 @@ def test_get_model_details_sugarcane(client: TestClient):
     assert data["architecture"] == "EfficientNet-B0"
     assert data["num_classes"] == 5
     assert "RedRot" in data["classes"]
-    assert data["test_accuracy"] == 0.7635
-    assert data["macro_f1"] == 0.7649
-    assert data["checkpoint_path"] == "models/sugarcane/efficientnet_b0/pipeline_trained/best_model.pth"
+    assert data["test_accuracy"] == 0.9316
+    assert data["macro_f1"] == 0.9286
+    assert data["checkpoint_path"] == "models/sugarcane/efficientnet_b0/best_model.pth"
 
 
 def test_get_model_details_tomato(client: TestClient):

@@ -498,7 +498,12 @@ class SoilIntelligenceService:
         advice, and optionally persists a SoilReport row.
         """
         crop_clean = (request.crop_name or "sugarcane").strip().lower()
+        unsupported_crop_notice = None
         if crop_clean not in CROP_STAGE_PACKAGES:
+            unsupported_crop_notice = (
+                f"Crop '{crop_clean}' does not have a dedicated ICAR/MPKV stage package; "
+                "using general Maharashtra baseline nutrient thresholds."
+            )
             crop_clean = "sugarcane"
 
         stage_clean = self._normalize_stage(crop_clean, request.growth_stage)
@@ -573,6 +578,8 @@ class SoilIntelligenceService:
         stage_rec = self._build_stage_recommendations(crop_clean, stage_clean, evaluations)
         summary = self._build_overall_summary(crop_clean, measured_params, unmeasured_params, evaluations)
         honesty_notice = self._build_data_honesty_notice(measured_params, unmeasured_params, source_type)
+        if unsupported_crop_notice:
+            honesty_notice = f"{unsupported_crop_notice} {honesty_notice}"
 
         report_id: Optional[int] = None
         created_at: Optional[datetime] = datetime.now(timezone.utc)

@@ -115,9 +115,11 @@ export async function listThreads() {
   }
 
   try {
-    const res = await fetch('/api/v1/assistant/threads', {
-      headers: authHeaders()
-    });
+    const clientKey = getClientKey();
+    const res = await fetch(
+      `/api/v1/assistant/threads?client_key=${encodeURIComponent(clientKey)}`,
+      { headers: authHeaders() }
+    );
     if (res.ok) {
       const data = await res.json();
       const serverThreads = Array.isArray(data) ? data : (data.threads || data.items || []);
@@ -252,9 +254,11 @@ export async function fetchFarmMemory() {
   }
 
   try {
-    const res = await fetch('/api/v1/assistant/memory', {
-      headers: authHeaders()
-    });
+    const clientKey = getClientKey();
+    const res = await fetch(
+      `/api/v1/assistant/memory?client_key=${encodeURIComponent(clientKey)}`,
+      { headers: authHeaders() }
+    );
     if (res.ok) {
       const data = await res.json();
       const merged = { ...local, ...data };

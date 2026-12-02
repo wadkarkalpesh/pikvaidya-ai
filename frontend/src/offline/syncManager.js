@@ -229,23 +229,28 @@ class BackgroundSyncManager {
     }
 
     const serverResult = await response.json();
+    const resolvedCrop = serverResult.crop_type || serverResult.crop || payload.crop || 'unknown';
+    const resolvedGradcam = serverResult.gradcam_image_url || serverResult.gradcam_url || serverResult.gradcam_image || null;
+    const resolvedRecs = serverResult.advisory_recommendations || serverResult.recommendations || [];
+    const resolvedWeather = serverResult.weather_risk || serverResult.weather_risk_assessment || null;
+    const resolvedRiskLevel = serverResult.risk_level || resolvedWeather?.risk_level || 'LOW';
 
     // Update diagnosis_history with the authoritative server result (including Grad-CAM)
     await saveDiagnosis({
       diagnosis_id: item.queue_id,
-      crop_type: serverResult.crop || payload.crop || 'unknown',
+      crop_type: resolvedCrop,
       predicted_disease: serverResult.predicted_disease || 'Diagnosed Condition',
       confidence: serverResult.confidence || 0.0,
       image_reference: imageData,
-      gradcam_reference: serverResult.gradcam_url || serverResult.gradcam_image || null,
+      gradcam_reference: resolvedGradcam,
       latitude: payload.latitude || null,
       longitude: payload.longitude || null,
       diagnosis_timestamp: item.created_at || new Date().toISOString(),
       sync_status: 'synced',
       is_local_inference: false,
-      recommendations: serverResult.recommendations || [],
-      weather_risk_assessment: serverResult.weather_risk_assessment || null,
-      risk_level: serverResult.risk_level || 'LOW'
+      recommendations: resolvedRecs,
+      weather_risk_assessment: resolvedWeather,
+      risk_level: resolvedRiskLevel
     });
   }
 

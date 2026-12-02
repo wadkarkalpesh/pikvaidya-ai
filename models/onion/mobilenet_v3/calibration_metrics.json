@@ -1,0 +1,89 @@
+{
+  "uncalibrated": {
+    "temperature": 1.0,
+    "ece": 0.0046,
+    "is_well_calibrated": true,
+    "bin_details": [
+      {
+        "bin_range": "0.5-0.6",
+        "sample_count": 6,
+        "avg_confidence": 0.5798,
+        "accuracy": 0.5,
+        "calibration_gap": 0.0798
+      },
+      {
+        "bin_range": "0.6-0.7",
+        "sample_count": 9,
+        "avg_confidence": 0.6366,
+        "accuracy": 0.6667,
+        "calibration_gap": 0.0301
+      },
+      {
+        "bin_range": "0.7-0.8",
+        "sample_count": 8,
+        "avg_confidence": 0.7599,
+        "accuracy": 0.875,
+        "calibration_gap": 0.1151
+      },
+      {
+        "bin_range": "0.8-0.9",
+        "sample_count": 19,
+        "avg_confidence": 0.8598,
+        "accuracy": 0.8947,
+        "calibration_gap": 0.0349
+      },
+      {
+        "bin_range": "0.9-1.0",
+        "sample_count": 755,
+        "avg_confidence": 0.9956,
+        "accuracy": 0.9974,
+        "calibration_gap": 0.0017
+      }
+    ]
+  },
+  "calibrated": {
+    "temperature": 1.3047,
+    "ece": 0.0138,
+    "is_well_calibrated": true,
+    "ece_reduction_pct": -200.0,
+    "bin_details": [
+      {
+        "bin_range": "0.5-0.6",
+        "sample_count": 10,
+        "avg_confidence": 0.5696,
+        "accuracy": 0.5,
+        "calibration_gap": 0.0696
+      },
+      {
+        "bin_range": "0.6-0.7",
+        "sample_count": 10,
+        "avg_confidence": 0.6432,
+        "accuracy": 0.8,
+        "calibration_gap": 0.1568
+      },
+      {
+        "bin_range": "0.7-0.8",
+        "sample_count": 14,
+        "avg_confidence": 0.7638,
+        "accuracy": 1.0,
+        "calibration_gap": 0.2362
+      },
+      {
+        "bin_range": "0.8-0.9",
+        "sample_count": 28,
+        "avg_confidence": 0.8544,
+        "accuracy": 0.8929,
+        "calibration_gap": 0.0385
+      },
+      {
+        "bin_range": "0.9-1.0",
+        "sample_count": 735,
+        "avg_confidence": 0.9927,
+        "accuracy": 0.9986,
+        "calibration_gap": 0.0059
+      }
+    ]
+  },
+  "optimal_temperature": 1.3047,
+  "test_samples": 797
+}

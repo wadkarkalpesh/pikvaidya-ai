@@ -112,3 +112,26 @@ def health_check():
         "service": settings.PROJECT_NAME,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
+
+# ── PWA & SPA static file routes (MUST be registered LAST so API & /health take priority) ──
+@app.get("/{filename:path}", tags=["System"], include_in_schema=False)
+def serve_spa(filename: str):
+    """SPA catch-all: serve known PWA/static files from dist root, fall back to index.html."""
+    if frontend_dist.exists():
+        dist_root = frontend_dist.resolve()
+        candidate = (dist_root / filename).resolve()
+        if candidate.is_relative_to(dist_root) and candidate.exists() and candidate.is_file():
+            return FileResponse(str(candidate))
+
+        index = dist_root / "index.html"
+        if index.exists():
+            return FileResponse(str(index))
+
+    return {
+        "project": settings.PROJECT_NAME,
+        "version": settings.VERSION,
+        "docs_url": "/docs",
+        "api_v1_prefix": settings.API_V1_STR,
+        "status": "online",
+    }

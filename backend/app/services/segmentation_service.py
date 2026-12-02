@@ -251,7 +251,7 @@ class FoliarSegmentationService:
         metrics["foliage_coverage"] = round(foliar_metrics["foliage_coverage"], 3)
         metrics["exg_ratio"] = round(foliar_metrics["exg_ratio"], 3)
 
-        is_foliar, coverage, foliar_msg = self.validate_foliar_quality(image)
+        is_foliar, coverage, foliar_msg = self.validate_foliar_quality(image, foliar_metrics=foliar_metrics)
         metrics["foliage_coverage"] = round(coverage, 3)
         if not is_foliar:
             metrics["rejection_category"] = "non_leaf"
@@ -259,7 +259,11 @@ class FoliarSegmentationService:
 
         return True, "Image passes all agricultural quality and foliar presence criteria.", metrics
 
-    def validate_foliar_quality(self, image: Image.Image) -> Tuple[bool, float, str]:
+    def validate_foliar_quality(
+        self,
+        image: Image.Image,
+        foliar_metrics: Optional[Dict[str, float]] = None,
+    ) -> Tuple[bool, float, str]:
         """Validates that the uploaded image contains legitimate foliar vegetation.
 
         Uses both HSV color-space bounds and Excess Green Index (ExG = 2G - R - B)
@@ -268,7 +272,7 @@ class FoliarSegmentationService:
         Returns:
             Tuple of (is_valid, foliage_coverage_ratio, message)
         """
-        foliar = self._compute_foliar_metrics(image)
+        foliar = foliar_metrics if foliar_metrics is not None else self._compute_foliar_metrics(image)
         coverage_ratio = foliar["foliage_coverage"]
         exg_ratio = foliar["exg_ratio"]
         center_coverage = foliar["center_coverage"]

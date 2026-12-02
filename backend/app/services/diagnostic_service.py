@@ -818,6 +818,9 @@ class DiagnosticService:
             confidence=pred["confidence"],
             severity=honest_severity.value,
             affected_area_percentage=honest_area,
+            latitude=latitude,
+            longitude=longitude,
+            district=district,
         )
         try:
             adv_res = await recommendation_engine.generate_advisory(advisory_req)

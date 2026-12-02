@@ -69,3 +69,24 @@ def test_unsupported_crop_onnx():
     with pytest.raises(UnsupportedCropError):
         model_service.predict_onnx(img, crop="dragonfruit", use_int8=True)
 
+
+@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion"])
+def test_pytorch_vs_onnx_fp32_and_int8_parity(crop: str):
+    """Verifies PyTorch vs ONNX FP32 vs ONNX INT8 prediction parity on textured leaf image."""
+    arr = np.zeros((224, 224, 3), dtype=np.uint8)
+    arr[:, :, 1] = 140
+    arr[40:180:10, :, 0] = 90
+    img = Image.fromarray(arr)
+
+    res_pt = model_service.predict(img, crop=crop, generate_gradcam=False, use_onnx=False)
+    res_fp32 = model_service.predict_onnx(img, crop=crop, use_int8=False)
+    res_int8 = model_service.predict_onnx(img, crop=crop, use_int8=True)
+
+    assert res_pt["predicted_class"] == res_fp32["predicted_class"], (
+        f"PyTorch vs ONNX FP32 mismatch for {crop}: {res_pt['predicted_class']} vs {res_fp32['predicted_class']}"
+    )
+    assert abs(res_pt["confidence"] - res_fp32["confidence"]) < 0.02, (
+        f"PyTorch vs ONNX FP32 confidence drift for {crop}: {res_pt['confidence']} vs {res_fp32['confidence']}"
+    )
+    assert res_fp32["predicted_class"] == res_int8["predicted_class"]
+

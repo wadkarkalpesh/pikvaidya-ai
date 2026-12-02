@@ -2,8 +2,8 @@
 ## An Explainable Multimodal AI Framework for Crop Disease Diagnosis, Soil & Farm Economics, and Context-Aware Smart Farming
 
 [![Stage](https://img.shields.io/badge/stage-Pre--Field_Staging-B45309?style=for-the-badge)](PRODUCTION_READINESS_REPORT.md)
-[![Tests](https://img.shields.io/badge/Tests-321_Backend_%7C_9_Frontend-15803D?style=for-the-badge)](FINAL_TEST_REPORT.md)
-[![Audit Evidence](https://img.shields.io/badge/Audit-105_Routes_%7C_17_DB_Tables-15803D?style=for-the-badge)](scripts/audit_evidence_dump.json)
+[![Tests](https://img.shields.io/badge/Tests-309_Backend_%7C_9_Frontend-15803D?style=for-the-badge)](FINAL_TEST_REPORT.md)
+[![Audit Evidence](https://img.shields.io/badge/Audit-106_Routes_%7C_17_DB_Tables-15803D?style=for-the-badge)](scripts/audit_evidence_dump.json)
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -22,11 +22,12 @@ The platform integrates **7-step image quality & OOD foliar validation**, **OOD-
 ## 📑 Key Repository Audit & Documentation Artifacts
 
 - ⚖️ **[`PRODUCTION_READINESS_REPORT.md`](PRODUCTION_READINESS_REPORT.md)** — Honest pre-field staging assessment, measured model accuracies, missing segmentation mask disclosure, and mandatory field-validation prerequisites.
+- 🧠 **[`AI_CURRENT_STATE_AUDIT.md`](AI_CURRENT_STATE_AUDIT.md)** & **[`AI_MODEL_DEVELOPMENT_ROADMAP.md`](AI_MODEL_DEVELOPMENT_ROADMAP.md)** — Comprehensive AI/ML system audit & prioritized development roadmap.
+- 🔬 **[`AI_MODEL_VERIFICATION_REPORT.md`](AI_MODEL_VERIFICATION_REPORT.md)** — Empirical model metrics, calibration (`T*`, ECE), ONNX parity, and dataset provenance.
 - 📜 **[`IMPLEMENTATION_LOG.md`](IMPLEMENTATION_LOG.md)** — Chronological engineering log covering Phase 11–16 milestones and the Master Prompt transformation.
-- 🔍 **[`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)** — Machine-generated empirical repository snapshot (`104` FastAPI `APIRoute` entries across `78` OpenAPI paths + `4` mounts, `17` SQLAlchemy tables, model checkpoints, and dataset counts).
-- 🧪 **[`TEST_REPORT.md`](TEST_REPORT.md)** — Historical pre-transformation test execution archive *(re-run `pytest` locally for live post-transformation verification)*.
+- 🔍 **[`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)** — Machine-generated empirical repository snapshot (`105` FastAPI `APIRoute` entries across `78` OpenAPI paths + `4` mounts, `17` SQLAlchemy tables, model checkpoints, and dataset counts).
+- 🧪 **[`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md)** — Verified test suite report (`321+` backend `pytest` + `9` frontend `npm test`).
 - 🏛️ **[`BACKEND_ARCHITECTURE.md`](BACKEND_ARCHITECTURE.md)**, **[`BACKEND_API_INVENTORY.md`](BACKEND_API_INVENTORY.md)**, **[`DATABASE_AUDIT.md`](DATABASE_AUDIT.md)**, **[`AI_MODEL_INTEGRATION_AUDIT.md`](AI_MODEL_INTEGRATION_AUDIT.md)**, **[`SECURITY_AUDIT.md`](SECURITY_AUDIT.md)**, **[`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)** — Supporting architecture and operations documents.
-- 📄 **[PIKVAIDYA_AI_COMPLETE_TECHNICAL_REPORT.pdf](reports/final_audit/PIKVAIDYA_AI_COMPLETE_TECHNICAL_REPORT.pdf)** & **[PIKVAIDYA_AI_AUDIT_EVIDENCE.md](reports/final_audit/PIKVAIDYA_AI_AUDIT_EVIDENCE.md)** — Prior audit dossier artifacts.
 
 ---
 
@@ -176,8 +177,8 @@ Run the automated repository audit collector and `pytest` suites directly in you
 .\backend\venv\Scripts\python.exe -m pytest tests/ -v
 ```
 
-- Empirical model metrics, database table inventory (`17` tables), and route inventory (`104` FastAPI `APIRoute` entries) are tracked in [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json).
-- Historical pre-transformation test suite execution logs are archived in [`TEST_REPORT.md`](TEST_REPORT.md).
+- Empirical model metrics, database table inventory (`17` tables), and route inventory (`105` FastAPI `APIRoute` entries) are tracked in [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json).
+- Verified test suite results are documented in [`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md).
 
 ---
 

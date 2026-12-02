@@ -1,9 +1,9 @@
 # PikVaidya AI — Final Test Report
 
-**Report Date:** November 27, 2026  
-**Test Framework:** pytest 8.x (backend), Node built-in test runner (frontend)  
+**Report Date:** December 2, 2026  
+**Test Framework:** pytest 9.1.1 (backend), Node built-in test runner (frontend)  
 **Backend Python:** 3.13 (venv)  
-**Total Tests:** 330 (321 backend + 9 frontend)  
+**Total Tests:** 318 (309 backend + 9 frontend)  
 **Pass Rate:** 100% (0 failures, 0 skipped)  
 **Test Database:** SQLite in-memory (`sqlite:///:memory:` with `StaticPool`)
 
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-All 330 automated tests pass with zero failures across the backend (pytest) and frontend (Node test runner). Tests cover authentication, RBAC, image validation, disease classification, multimodal orchestration, soil intelligence, yield economics, conversational AI, security hardening, IoT telemetry, offline sync, and 25 master acceptance scenarios.
+All 318 automated tests pass with zero failures across the backend (pytest, `309 passed in 160.91s`) and frontend (Node test runner, `9 passed`). Tests cover authentication, RBAC, image validation, disease classification, PyTorch-vs-ONNX FP32/INT8 parity, multimodal orchestration, soil intelligence, yield economics, conversational AI, security hardening, IoT telemetry, offline sync, and 25 master acceptance scenarios.
 
 ---
 

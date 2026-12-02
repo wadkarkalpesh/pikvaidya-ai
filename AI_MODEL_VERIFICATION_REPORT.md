@@ -23,10 +23,10 @@ This report documents the verified AI/ML model artifacts, their measured accurac
 |:---|:---|
 | **Architecture** | MobileNetV3-Small |
 | **Checkpoint** | `models/crop_detector/crop_detector.pth` (3.84 MB) |
+| **ONNX Export** | `models/crop_detector/crop_detector.onnx` (3.55 MB, max logit diff `5.96e-07` vs PyTorch) |
 | **Parameters** | 928,739 params + 12,146 buffers = 940,885 total |
 | **Classes** | 3 (sugarcane, tomato, onion) |
 | **Test Accuracy** | **99.67%** on 300 samples |
-| **ONNX Export** | Not exported (`onnx_exists: false`) |
 
 **Per-Class Metrics:**
 
@@ -39,19 +39,20 @@ This report documents the verified AI/ML model artifacts, their measured accurac
 > [!WARNING]
 > **Leaked Split Caveat:** Evaluated on a small 300-sample split with potential data leakage. No explicit OOD negative class. Needs re-evaluation on a strictly deduplicated, non-leaked split plus an OOD negative dataset (non-target crops, abiotic stresses, clutter).
 
-### 2.2 Sugarcane Pathology Model (Primary)
+### 2.2 Sugarcane Pathology Model (Primary — Active in `ModelServingService`)
 
 | Property | Value |
 |:---|:---|
 | **Architecture** | EfficientNet-B0 |
-| **Checkpoint** | `models/sugarcane/efficientnet_b0/pipeline_trained/best_model.pth` (19.7 MB) |
+| **Active Checkpoint** | `models/sugarcane/efficientnet_b0/best_model.pth` |
 | **Parameters** | 4,426,113 params + 44,626 buffers = 4,470,739 total |
 | **Classes** | 5 (Healthy, Mosaic, RedRot, Rust, Yellow) |
-| **Test Accuracy** | **76.35%** on 351 deduplicated samples |
-| **Macro F1** | 0.7649 |
-| **Misclassifications** | 83 of 351 |
-| **Calibration** | T = 1.0 (uncalibrated) |
-| **ONNX** | FP32 ✅ + INT8 ✅ |
+| **Test Accuracy** | **93.16%** on 351 deduplicated samples (`datasets/reports/test_metrics_efficientnet_b0.json`) |
+| **Macro Precision / Recall / F1** | `0.9354` / `0.9274` / **`0.9286`** |
+| **Calibration** | **T* = 0.8006** (`models/sugarcane/efficientnet_b0/calibration_metrics.json`: ECE `0.0972 -> 0.0512`, `47.33%` reduction) |
+| **ONNX** | FP32 (`15.30 MB`, `max_diff=0.000002`, `4.01x` speedup) ✅ + INT8 (`15.31 MB`, Pearson `0.999994`) ✅ |
+
+*(Note: An experimental `pipeline_trained/best_model.pth` checkpoint also exists with `76.35%` accuracy / `0.7649` Macro-F1 due to frozen backbone layers; `ModelServingService` and `export_onnx.py` use the stronger `93.16%` `best_model.pth`.)*
 
 **Per-Class Metrics:**
 
@@ -115,9 +116,12 @@ This report documents the verified AI/ML model artifacts, their measured accurac
 | **Classes** | 4 (healthy, iris_yellow_virus, purple_blotch, stemphylium_blight) |
 | **Test Accuracy** | **98.62%** on 797 parent-grouped unseen samples |
 | **Macro F1** | 0.9885 |
-| **Calibration** | T* = 1.3047 |
-| **Average Latency** | 22.41 ms (PyTorch) |
-| **ONNX** | FP32 ✅ + INT8 ✅ |
+| **Calibration** | **T* = 1.3047** (`models/onion/mobilenet_v3/calibration_metrics.json`: uncalibrated ECE `0.0046`, calibrated ECE `0.0138`, well-calibrated `< 0.10`) |
+| **Average Latency** | `22.41 ms` (PyTorch), `8.33 ms` (ONNX FP32, `5.72x` speedup) |
+| **ONNX** | FP32 (`12.27 MB`, `max_diff=0.000012`) ✅ + INT8 (`11.58 MB`, Pearson `0.999999`) ✅ |
+
+**Dataset Provenance (Consolidated from `ONION_DATASET_AUDIT.md` & `ONION_MODEL_EVALUATION.md`):**
+- **COLD Onion Leaf Disease Dataset** (Aishwarya & Reddy, 2024, *Data in Brief* 53, 110204, **CC-BY-4.0**): **5,317 images** (`815` raw parent field photos `RAW_0000`–`RAW_0814` + `4,502` augmented variants) with strict parent-grouped splitting (`3,720` train / `800` val / `797` test, zero leakage). Replaced the legacy synthetic `datasets/processed/onion/` dataset (which scored only `31.49%` on real field photos).
 
 **Per-Class Metrics:**
 
@@ -217,6 +221,12 @@ Non-foliar images (humans, animals, objects) are rejected before model inference
 
 | Model | Temperature (T*) | ECE Before | ECE After | Method |
 |:---|:---:|:---:|:---:|:---|
-| Sugarcane | 1.0 | — | — | Uncalibrated |
-| Tomato | 0.835 | 0.1059 | 0.0530 | Platt Temperature Scaling |
-| Onion | 1.3047 | — | — | Platt Temperature Scaling |
+| Sugarcane (`efficientnet_b0/best_model.pth`) | **0.8006** | 0.0972 | **0.0512** | L-BFGS Temperature Scaling |
+| Tomato (`mobilenet_v3/best_model.pth`) | **0.8350** | 0.1059 | **0.0530** | L-BFGS Temperature Scaling |
+| Onion (`mobilenet_v3/best_model.pth`) | **1.3047** | 0.0046 | **0.0138** | L-BFGS Temperature Scaling |
+
+---
+
+## 10. Multimodal Spatial-Holdout Benchmark Note
+*(Consolidated from `MODEL_MULTIMODAL_EVALUATION.md`)*
+- `scripts/train_multimodal_fusion.py` evaluates weather-only (`72.73%` acc) and Bayesian fusion on 24 Maharashtra field survey rows (`datasets/processed/multimodal_weather_crop_health_dataset.csv`, split across Pune/Kolhapur/Ahmednagar vs Nashik/Solapur/Satara/Sangli). Note that Baseline 1 (Image-Only CNN) in that script uses a simulated Bernoulli draw (`np.random.rand() < 0.88`) and is not an independent image-dataset benchmark.

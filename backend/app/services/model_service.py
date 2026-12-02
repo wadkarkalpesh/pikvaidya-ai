@@ -44,14 +44,13 @@ class ModelServingService:
 
     CROP_REGISTRY: Dict[str, Dict[str, Any]] = {
         "sugarcane": {
-            "checkpoint": "models/sugarcane/efficientnet_b0/pipeline_trained/best_model.pth",
+            "checkpoint": "models/sugarcane/efficientnet_b0/best_model.pth",
             "onnx": "models/sugarcane/efficientnet_b0/model.onnx",
             "onnx_int8": "models/sugarcane/efficientnet_b0/model_int8.onnx",
             "arch": "efficientnet_b0",
-            # Uncalibrated default T=1.0: pipeline_trained/best_model.pth has no
-            # calibration_metrics.json or checkpoint-embedded temperature parameter.
-            "temperature": 1.0,
-            "calibration_verified": False,
+            # Verified via models/sugarcane/efficientnet_b0/calibration_metrics.json (ECE=0.0512)
+            "temperature": 0.8006,
+            "calibration_verified": True,
             "display_name": "Sugarcane Pathology (EfficientNet-B0)"
         },
         "tomato": {
@@ -80,6 +79,7 @@ class ModelServingService:
         # Multi-crop cache: maps crop_name -> model metadata dict
         self.crop_models: Dict[str, Dict[str, Any]] = {}
         self.onnx_sessions: Dict[str, Any] = {}
+        self.onnx_session_modes: Dict[str, bool] = {}
         self.device: torch.device = torch.device("cpu")
 
         # Backwards-compatibility aliases pointing to primary (sugarcane) model
@@ -468,18 +468,48 @@ class ModelServingService:
         target_key = "onnx_int8" if use_int8 else "onnx"
         rel_path = reg.get(target_key)
         full_path = root / rel_path if rel_path else None
+        actual_is_int8 = use_int8
 
         if not full_path or not full_path.exists():
-            # Fallback to standard ONNX if INT8 not yet generated
+            # Fallback to standard FP32 ONNX if INT8 not yet generated
             rel_path = reg.get("onnx")
             full_path = root / rel_path if rel_path else None
+            actual_is_int8 = False
 
         if not full_path or not full_path.exists():
             raise FileNotFoundError(f"ONNX model file not found at: {full_path}")
 
         session = ort.InferenceSession(str(full_path), providers=["CPUExecutionProvider"])
         self.onnx_sessions[cache_key] = session
+        self.onnx_session_modes[cache_key] = actual_is_int8
         return session
+
+    def _get_onnx_metadata(self, normalized_crop: str) -> Dict[str, Any]:
+        """Loads lightweight class_mapping + calibration metadata without loading PyTorch weights."""
+        if normalized_crop in self.crop_models:
+            return self.crop_models[normalized_crop]
+
+        import json
+        root = self._resolve_project_root()
+        reg = self.CROP_REGISTRY[normalized_crop]
+        ckpt_dir = (root / reg["checkpoint"]).parent
+        mapping_path = ckpt_dir / "class_mapping.json"
+        if not mapping_path.exists():
+            mapping_path = ckpt_dir.parent / "class_mapping.json"
+
+        if mapping_path.exists():
+            mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+            idx_to_class = {str(k): str(v) for k, v in mapping.get("idx_to_class", {}).items()}
+            if idx_to_class:
+                return {
+                    "idx_to_class": idx_to_class,
+                    "temperature": float(reg.get("temperature", 1.0)),
+                    "model_version": reg.get("display_name", normalized_crop),
+                }
+
+        # Fallback only if class_mapping.json is missing on disk
+        self.load_model(crop=normalized_crop)
+        return self.crop_models[normalized_crop]
 
     def predict_onnx(
         self,
@@ -489,14 +519,16 @@ class ModelServingService:
     ) -> Dict[str, Any]:
         """Executes high-throughput forward pass using ONNX Runtime (FP32 or quantized INT8)."""
         normalized_crop = crop.strip().lower()
-        if normalized_crop not in self.crop_models:
-            self.load_model(crop=normalized_crop)
+        if normalized_crop not in self.CROP_REGISTRY:
+            raise UnsupportedCropError(f"Unsupported crop for ONNX inference: '{crop}'.")
 
-        crop_entry = self.crop_models[normalized_crop]
+        crop_entry = self._get_onnx_metadata(normalized_crop)
         tensor, _ = self.preprocess_image(image)
         inp_array = tensor.unsqueeze(0).numpy()
 
+        cache_key = f"{normalized_crop}_{'int8' if use_int8 else 'fp32'}"
         session = self.get_onnx_session(crop=normalized_crop, use_int8=use_int8)
+        actual_is_int8 = self.onnx_session_modes.get(cache_key, False)
         input_name = session.get_inputs()[0].name
         raw_logits = session.run(None, {input_name: inp_array})[0]
 
@@ -517,7 +549,7 @@ class ModelServingService:
             for i in range(len(probs))
         }
 
-        mode = "INT8" if use_int8 else "FP32"
+        mode = "INT8" if actual_is_int8 else "FP32"
         return {
             "crop": normalized_crop,
             "predicted_class": predicted_class,

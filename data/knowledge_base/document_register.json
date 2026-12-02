@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated_at": "2026-11-27T16:33:01.702712",
+  "updated_at": "2026-12-02T16:34:18.760487",
   "documents": {
     "maharashtra_soils_irrigation_weather_risk_guide": {
       "document_id": "maharashtra_soils_irrigation_weather_risk_guide",
@@ -16,7 +16,7 @@
       "file_sha256": "fb39a53a96ac48c710adad8db07b9c3dc6c78e582a583924988cccc7058df3a4",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.536913",
+      "ingestion_timestamp": "2026-12-02T16:34:18.641590",
       "chunk_count": 2
     },
     "onion_icar_dogr_mpkv_plant_protection_guide": {
@@ -33,7 +33,7 @@
       "file_sha256": "5b9821b9b00c469d8ef357ac4ab4b4a470fceaf901d668ccff87edaf1b7c3046",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.549933",
+      "ingestion_timestamp": "2026-12-02T16:34:18.655047",
       "chunk_count": 3
     },
     "onion_integrated_pest_disease_management": {
@@ -50,7 +50,7 @@
       "file_sha256": "a40583162b4e6aa6140754f1000b1d462333b843a75c466cdb063ae2af767022",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.558400",
+      "ingestion_timestamp": "2026-12-02T16:34:18.667550",
       "chunk_count": 7
     },
     "sugarcane_icar_bulletin": {
@@ -67,7 +67,7 @@
       "file_sha256": "b5c9fa97bbcc31659887a3f68d663d2e4f84c2663c990f31e51b860b260d8ac7",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.568474",
+      "ingestion_timestamp": "2026-12-02T16:34:18.682008",
       "chunk_count": 1
     },
     "sugarcane_integrated_pest_disease_management": {
@@ -84,7 +84,7 @@
       "file_sha256": "419f0134e1b421b2743f4f3ce3fe8cd0e3625662ed1422b9aef79d207587b748",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.678966",
+      "ingestion_timestamp": "2026-12-02T16:34:18.725283",
       "chunk_count": 6
     },
     "sugarcane_mpkv_package_of_practices": {
@@ -101,7 +101,7 @@
       "file_sha256": "9ea89a0152184162e4f6cd761d612167b60e9b4ca066aa1c6249cb2b4865f320",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.685253",
+      "ingestion_timestamp": "2026-12-02T16:34:18.733768",
       "chunk_count": 3
     },
     "tomato_integrated_pest_disease_management": {
@@ -118,7 +118,7 @@
       "file_sha256": "7497792412355a18858c78374de91d2e7b40a975f3b2d624dc10b5fd25e1fc34",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.693456",
+      "ingestion_timestamp": "2026-12-02T16:34:18.743513",
       "chunk_count": 6
     },
     "tomato_maharashtra_cultivation_and_plant_protection": {
@@ -135,7 +135,7 @@
       "file_sha256": "4cc2c34ba66d420064728d0a52b440bbf86fca2ce054f94f001692e072f23b8c",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-11-27T16:33:01.698057",
+      "ingestion_timestamp": "2026-12-02T16:34:18.752593",
       "chunk_count": 4
     }
   }
