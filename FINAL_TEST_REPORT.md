@@ -1,9 +1,9 @@
 # PikVaidya AI — Final Test Report
 
-**Report Date:** December 2, 2026  
+**Report Date:** December 4, 2026  
 **Test Framework:** pytest 9.1.1 (backend), Node built-in test runner (frontend)  
 **Backend Python:** 3.13 (venv)  
-**Total Tests:** 318 (309 backend + 9 frontend)  
+**Total Tests:** 326 (317 backend + 9 frontend)  
 **Pass Rate:** 100% (0 failures, 0 skipped)  
 **Test Database:** SQLite in-memory (`sqlite:///:memory:` with `StaticPool`)
 
@@ -11,14 +11,14 @@
 
 ## 1. Executive Summary
 
-All 318 automated tests pass with zero failures across the backend (pytest, `309 passed in 160.91s`) and frontend (Node test runner, `9 passed`). Tests cover authentication, RBAC, image validation, disease classification, PyTorch-vs-ONNX FP32/INT8 parity, multimodal orchestration, soil intelligence, yield economics, conversational AI, security hardening, IoT telemetry, offline sync, and 25 master acceptance scenarios.
+All 326 automated tests pass with zero failures across the backend (pytest, `317 passed in 156.51s`) and frontend (Node test runner, `9 passed`), plus a clean Vite production build (`npm run build` exit code 0). Tests cover 3-portal RBAC (`/`, `/admin`, `/technical`), refresh-token rotation, lockout, PII log redaction, image validation, 4-crop disease classification (Sugarcane, Tomato, Onion, Soybean), PyTorch-vs-ONNX FP32/INT8 parity, multimodal orchestration, soil intelligence, yield economics, conversational AI, IoT telemetry, offline sync, and 25 master acceptance scenarios.
 
 ---
 
 ## 2. Backend Test Summary
 
-**Command:** `.\backend\venv\Scripts\python.exe -m pytest backend/tests -v`  
-**Result:** 321 passed, 0 failed, 0 skipped in ~106 seconds
+**Command:** `.\backend\venv\Scripts\python.exe -m pytest backend/tests -q`  
+**Result:** 317 passed, 0 failed, 0 skipped in 156.51s
 
 ### Test File Inventory
 

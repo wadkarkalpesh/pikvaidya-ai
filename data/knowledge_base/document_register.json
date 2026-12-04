@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated_at": "2026-12-02T16:52:22.254942",
+  "updated_at": "2026-12-04T15:06:45.101497",
   "documents": {
     "maharashtra_soils_irrigation_weather_risk_guide": {
       "document_id": "maharashtra_soils_irrigation_weather_risk_guide",
@@ -16,7 +16,7 @@
       "file_sha256": "fb39a53a96ac48c710adad8db07b9c3dc6c78e582a583924988cccc7058df3a4",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.181108",
+      "ingestion_timestamp": "2026-12-04T15:06:45.054517",
       "chunk_count": 2
     },
     "onion_icar_dogr_mpkv_plant_protection_guide": {
@@ -33,7 +33,7 @@
       "file_sha256": "5b9821b9b00c469d8ef357ac4ab4b4a470fceaf901d668ccff87edaf1b7c3046",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.185355",
+      "ingestion_timestamp": "2026-12-04T15:06:45.061922",
       "chunk_count": 3
     },
     "onion_integrated_pest_disease_management": {
@@ -50,7 +50,7 @@
       "file_sha256": "a40583162b4e6aa6140754f1000b1d462333b843a75c466cdb063ae2af767022",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.189859",
+      "ingestion_timestamp": "2026-12-04T15:06:45.067509",
       "chunk_count": 7
     },
     "sugarcane_icar_bulletin": {
@@ -67,7 +67,7 @@
       "file_sha256": "b5c9fa97bbcc31659887a3f68d663d2e4f84c2663c990f31e51b860b260d8ac7",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.193044",
+      "ingestion_timestamp": "2026-12-04T15:06:45.077380",
       "chunk_count": 1
     },
     "sugarcane_integrated_pest_disease_management": {
@@ -84,7 +84,7 @@
       "file_sha256": "419f0134e1b421b2743f4f3ce3fe8cd0e3625662ed1422b9aef79d207587b748",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.240061",
+      "ingestion_timestamp": "2026-12-04T15:06:45.087529",
       "chunk_count": 6
     },
     "sugarcane_mpkv_package_of_practices": {
@@ -101,7 +101,7 @@
       "file_sha256": "9ea89a0152184162e4f6cd761d612167b60e9b4ca066aa1c6249cb2b4865f320",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.243383",
+      "ingestion_timestamp": "2026-12-04T15:06:45.090946",
       "chunk_count": 3
     },
     "tomato_integrated_pest_disease_management": {
@@ -118,7 +118,7 @@
       "file_sha256": "7497792412355a18858c78374de91d2e7b40a975f3b2d624dc10b5fd25e1fc34",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.248511",
+      "ingestion_timestamp": "2026-12-04T15:06:45.095792",
       "chunk_count": 6
     },
     "tomato_maharashtra_cultivation_and_plant_protection": {
@@ -135,8 +135,25 @@
       "file_sha256": "4cc2c34ba66d420064728d0a52b440bbf86fca2ce054f94f001692e072f23b8c",
       "document_version": "2024.1",
       "license": "Government Public Domain / University Extension",
-      "ingestion_timestamp": "2026-12-02T16:52:22.252032",
+      "ingestion_timestamp": "2026-12-04T15:06:45.098901",
       "chunk_count": 4
+    },
+    "soybean_mpkv_icar_pest_disease_guide": {
+      "document_id": "soybean_mpkv_icar_pest_disease_guide",
+      "title": "Soybean Mpkv Icar Pest Disease Guide",
+      "author_or_institution": "Maharashtra Agricultural Universities & ICAR",
+      "publication_year": 2024,
+      "crop": "general",
+      "primary_disease": null,
+      "language": "en",
+      "geographic_relevance": "Maharashtra, India",
+      "source_file_path": "E:\\PikVaidya AI\\data\\knowledge_base\\soybean\\soybean_mpkv_icar_pest_disease_guide.md",
+      "file_format": "md",
+      "file_sha256": "f0e347bd1ca1423eccd8a94bdd4af4c812e56e9fefeaefb712cad8be387cb957",
+      "document_version": "2024.1",
+      "license": "Government Public Domain / University Extension",
+      "ingestion_timestamp": "2026-12-04T15:06:45.071604",
+      "chunk_count": 1
     }
   }
 }

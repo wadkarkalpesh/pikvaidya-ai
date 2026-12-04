@@ -157,6 +157,7 @@ export default function FarmMemoryModal({
                     <option value="sugarcane">{t.sugarcane}</option>
                     <option value="tomato">{t.tomato}</option>
                     <option value="onion">{t.onion}</option>
+                    <option value="soybean">{t.soybean}</option>
                   </select>
                 </div>
               </div>

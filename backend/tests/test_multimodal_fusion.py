@@ -467,8 +467,8 @@ def test_api_multimodal_predict_safeguards(client: TestClient, sample_jpeg_bytes
     # 1. Unsupported crop
     res_unsup = client.post(
         "/api/v1/multimodal/predict",
-        files={"file": ("soybean.jpg", sample_jpeg_bytes, "image/jpeg")},
-        data={"crop": "soybean"},
+        files={"file": ("dragonfruit.jpg", sample_jpeg_bytes, "image/jpeg")},
+        data={"crop": "dragonfruit"},
     )
     assert res_unsup.status_code == 400
     assert "sugarcane" in res_unsup.json()["detail"].lower()

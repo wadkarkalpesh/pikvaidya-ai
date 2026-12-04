@@ -126,11 +126,27 @@ MODEL_CATALOG: Dict[str, Dict[str, Any]] = {
         "notes": "Dataset curation and multi-center field validation scheduled for Phase 2."
     },
     "soybean": {
-        "model_id": "soybean_model_phase2",
-        "name": "Soybean Pathology Model (Planned)",
+        "model_id": "soybean_mobilenet_v3_v1",
+        "name": "Soybean Pest & Leaf Pathology Model",
         "crop": "soybean",
-        "status": "PLANNED_PHASE_2",
-        "notes": "Dataset curation and multi-center field validation scheduled for Phase 2."
+        "architecture": "MobileNetV3-Large",
+        "num_classes": 3,
+        "classes": [
+            "Caterpillar",
+            "Diabrotica_speciosa",
+            "Healthy"
+        ],
+        "checkpoint_path": "models/soybean/mobilenet_v3/best_model.pth",
+        "onnx_path": "models/soybean/mobilenet_v3/model.onnx",
+        "onnx_int8_path": "models/soybean/mobilenet_v3/model_int8.onnx",
+        "test_accuracy": 0.9016,
+        "macro_f1": 0.8819,
+        "test_samples": 955,
+        "status": "PRODUCTION_ACTIVE",
+        "gradcam_target_layer": "features[-1]",
+        "calibration": "Temperature Scaling (T*=0.8178; post-ECE=0.0630, down 40.62% from 0.1061)",
+        "dataset": "Project-AgML/soybean_leaf_disease_classification_brazil (CC-BY-4.0, 6340 deduplicated images)",
+        "role": "Targeted soybean pest-damage and healthy leaf classifier; Indian fungal foliar diseases and field trials planned for Phase 2."
     }
 }
 
@@ -141,8 +157,8 @@ def list_models():
     active_crops = [k for k, v in MODEL_CATALOG.items() if v.get("status") == "PRODUCTION_ACTIVE"]
     return {
         "active_models_count": len(active_crops),
-        "supported_crops": ["sugarcane", "tomato", "onion"],
-        "planned_crops": ["cotton", "soybean"],
+        "supported_crops": ["sugarcane", "tomato", "onion", "soybean"],
+        "planned_crops": ["cotton"],
         "models": MODEL_CATALOG
     }
 

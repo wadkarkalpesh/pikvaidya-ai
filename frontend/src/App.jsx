@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar';
 import InputBar from './components/InputBar';
 import FarmMemoryModal from './components/FarmMemoryModal';
 import KvkModal from './components/KvkModal';
+import PortalAuthModal from './components/PortalAuthModal';
 import {
   InlineDiagnosisCard,
   InlineCitations,
@@ -103,6 +104,15 @@ export default function App() {
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
   const [showMemoryModal, setShowMemoryModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem('pikvaidya_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch (_e) {
+      return null;
+    }
+  });
   const [kvkModalDiag, setKvkModalDiag] = useState(null);
 
   // Network State
@@ -886,6 +896,22 @@ export default function App() {
         onNewChat={handleNewChat}
         memory={memory}
         onOpenMemoryModal={() => setShowMemoryModal(true)}
+        authUser={authUser}
+        onOpenAuthModal={() => setShowAuthModal(true)}
+        onLogout={async () => {
+          try {
+            const refresh = localStorage.getItem('pikvaidya_refresh_token');
+            await fetch('/api/v1/auth/logout', {
+              method: 'POST',
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify(refresh ? { refresh_token: refresh } : {})
+            });
+          } catch (_e) {}
+          localStorage.removeItem('pikvaidya_token');
+          localStorage.removeItem('pikvaidya_refresh_token');
+          localStorage.removeItem('pikvaidya_user');
+          setAuthUser(null);
+        }}
         onCloseMobile={closeSidebarOnMobile}
       />
 
@@ -1200,6 +1226,16 @@ export default function App() {
         memory={memory}
         lang={lang}
         t={t}
+      />
+
+      <PortalAuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        lang={lang}
+        onAuthSuccess={(u) => {
+          setAuthUser(u);
+          if (u?.preferred_language) setLang(u.preferred_language);
+        }}
       />
     </div>
   );

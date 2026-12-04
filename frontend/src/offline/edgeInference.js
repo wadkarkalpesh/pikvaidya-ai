@@ -57,6 +57,16 @@ const MODEL_CONFIG = {
       'Onion___stemphylium_blight'
     ],
     name: 'MobileNetV3 INT8 Onion'
+  },
+  soybean: {
+    modelUrl: '/models/soybean_mobilenetv3_int8.onnx',
+    temperature: 0.8178,
+    classes: [
+      'Caterpillar',
+      'Diabrotica_speciosa',
+      'Healthy'
+    ],
+    name: 'MobileNetV3 INT8 Soybean'
   }
 };
 

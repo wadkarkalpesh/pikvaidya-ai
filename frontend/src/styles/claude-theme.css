@@ -2078,3 +2078,187 @@ body {
   70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
   100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
 }
+
+/* ==========================================================================
+   Separate Admin (/admin) & Technical (/technical) Portals
+   ========================================================================== */
+.pv-portal-auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-primary);
+  padding: 1.5rem;
+}
+
+.pv-portal-auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: var(--shadow-md);
+}
+
+.pv-portal-auth-card h1 {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  text-align: center;
+  margin-bottom: 0.35rem;
+}
+
+.pv-portal-auth-card p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.pv-portal-shell {
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+}
+
+.pv-portal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.5rem;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pv-portal-tabs {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.65rem 1.5rem;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+}
+
+.pv-portal-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pv-portal-tabs button.active {
+  background: var(--accent-green);
+  color: #fff;
+  border-color: var(--accent-green);
+}
+
+.pv-portal-body {
+  padding: 1.5rem;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.pv-portal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.pv-stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.pv-stat-card span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.pv-stat-card strong {
+  font-size: 1.5rem;
+  color: var(--text-primary);
+}
+
+.pv-panel-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+}
+
+.pv-panel-box h3 {
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pv-panel-box pre {
+  font-size: 0.78rem;
+  background: var(--bg-secondary);
+  padding: 0.85rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  max-height: 420px;
+}
+
+.pv-table-wrap {
+  overflow-x: auto;
+}
+
+.pv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.pv-table th,
+.pv-table td {
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.pv-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.pv-badge-ok {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--status-optimal-bg);
+  color: var(--status-optimal-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.pv-badge-err {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+}

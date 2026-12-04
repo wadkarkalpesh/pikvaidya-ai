@@ -15,6 +15,7 @@ def test_list_models_catalog(client: TestClient):
     assert "sugarcane" in data["supported_crops"]
     assert "tomato" in data["supported_crops"]
     assert "onion" in data["supported_crops"]
+    assert "soybean" in data["supported_crops"]
     assert "crop_gate" in data["models"]
 
 
@@ -50,6 +51,17 @@ def test_get_model_details_onion(client: TestClient):
     assert "Onion___purple_blotch" in data["classes"]
     assert data["test_accuracy"] == 0.9862
     assert data["macro_f1"] == 0.9885
+
+
+def test_get_model_details_soybean(client: TestClient):
+    response = client.get("/api/v1/models/soybean")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["architecture"] == "MobileNetV3-Large"
+    assert data["num_classes"] == 3
+    assert "Caterpillar" in data["classes"]
+    assert data["test_accuracy"] == 0.9016
+    assert data["macro_f1"] == 0.8819
 
 
 def test_get_model_unknown_crop_404(client: TestClient):

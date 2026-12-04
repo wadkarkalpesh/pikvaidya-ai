@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
-from typing import TYPE_CHECKING, List
-from sqlalchemy import String, Boolean, DateTime, Enum, func
+from typing import TYPE_CHECKING, List, Optional
+from sqlalchemy import String, Boolean, DateTime, Enum, Integer, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -14,6 +14,22 @@ class UserRole(str, enum.Enum):
     FARMER = "FARMER"
     EXPERT = "EXPERT"
     ADMIN = "ADMIN"
+    SUPER_ADMIN = "SUPER_ADMIN"
+    AI_ENGINEER = "AI_ENGINEER"
+    DEVELOPER = "DEVELOPER"
+    DEVOPS_ENGINEER = "DEVOPS_ENGINEER"
+    DATABASE_ENGINEER = "DATABASE_ENGINEER"
+    SUPPORT_OPERATOR = "SUPPORT_OPERATOR"
+
+
+ADMIN_PORTAL_ROLES = {UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.SUPPORT_OPERATOR}
+TECHNICAL_PORTAL_ROLES = {
+    UserRole.AI_ENGINEER,
+    UserRole.DEVELOPER,
+    UserRole.DEVOPS_ENGINEER,
+    UserRole.DATABASE_ENGINEER,
+    UserRole.SUPER_ADMIN,
+}
 
 
 class User(Base):
@@ -22,6 +38,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    mobile_number: Mapped[Optional[str]] = mapped_column(String(20), unique=True, index=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     preferred_language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
     role: Mapped[UserRole] = mapped_column(
@@ -30,6 +47,10 @@ class User(Base):
         nullable=False
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

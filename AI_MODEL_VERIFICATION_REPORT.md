@@ -193,16 +193,17 @@ Non-foliar images (humans, animals, objects) are rejected before model inference
 | Sugarcane | Field collection | ~1,400 | 351 | Perceptual hash deduplication | Field photos |
 | Tomato | PlantVillage | ~4,000 | 400 | Standard split | Studio images (NOT field) |
 | Onion | Field + web | ~3,200 | 797 | Parent-grouped unseen split | Mixed quality |
+| Soybean | Project-AgML (`cc-by-4.0`) | 4,436 (949 val) | 955 | MD5 deduplication (70 dupes removed, 0 corrupted) | Field photos (Brazil; 3 classes: `Caterpillar`, `Diabrotica_speciosa`, `Healthy`) |
 | Crop Detector | Mixed | ~900 | 300 | Small leaked split | Mixed sources |
 
 ---
 
-## 7. Unsupported Crops
+## 7. Unsupported & Partially Covered Crops
 
 | Crop | Local Images | Status |
 |:---|:---:|:---|
-| Cotton | 0 | Explicitly rejected via `UnsupportedCropError` / OOD check |
-| Soybean | 0 (healthy-only in archive) | Explicitly rejected; training would yield 100% false-healthy bias |
+| Cotton | 0 | Explicitly rejected via `UnsupportedCropError` / OOD check (Phase 2) |
+| Soybean *(Fungal Foliar Diseases)* | 6,340 (`Caterpillar`, `Diabrotica_speciosa`, `Healthy`) | **Active** for pest damage & healthy (`90.16%` acc, `0.8819` macro-F1); Indian fungal foliar diseases & multi-KVK field trials planned for Phase 2 |
 
 ---
 
@@ -214,6 +215,7 @@ Non-foliar images (humans, animals, objects) are rejected before model inference
 | Sugarcane EfficientNet-B0 | ✅ | ✅ | `models/sugarcane_mobilenetv3_int8.onnx` |
 | Tomato MobileNetV3-Large | ✅ | ✅ | `models/tomato_mobilenetv3_int8.onnx` |
 | Onion MobileNetV3-Large | ✅ | ✅ | `models/onion_mobilenetv3_large_int8.onnx` |
+| Soybean MobileNetV3-Large | ✅ | ✅ | `models/soybean_mobilenetv3_int8.onnx` |
 
 ---
 
@@ -224,6 +226,7 @@ Non-foliar images (humans, animals, objects) are rejected before model inference
 | Sugarcane (`efficientnet_b0/best_model.pth`) | **0.8006** | 0.0972 | **0.0512** | L-BFGS Temperature Scaling |
 | Tomato (`mobilenet_v3/best_model.pth`) | **0.8350** | 0.1059 | **0.0530** | L-BFGS Temperature Scaling |
 | Onion (`mobilenet_v3/best_model.pth`) | **1.3047** | 0.0046 | **0.0138** | L-BFGS Temperature Scaling |
+| Soybean (`mobilenet_v3/best_model.pth`) | **0.8178** | 0.1061 | **0.0630** | L-BFGS Temperature Scaling (40.62% ECE reduction) |
 
 ---
 

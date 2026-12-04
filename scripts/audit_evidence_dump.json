@@ -262,6 +262,202 @@
         "checkpoint_temperature": 1.3046599626541138
       }
     },
+    "soybean": {
+      "mobilenet_v3": {
+        "crop": "soybean",
+        "architecture": "mobilenet_v3",
+        "path": "models\\soybean\\mobilenet_v3",
+        "pth_exists": true,
+        "pth_size_bytes": 13697807,
+        "onnx_exists": true,
+        "onnx_size_bytes": 12864972,
+        "onnx_data_size_bytes": 0,
+        "onnx_int8_exists": true,
+        "onnx_int8_size_bytes": 12142501,
+        "confusion_matrix_exists": true,
+        "test_metrics": {
+          "accuracy": 0.9016,
+          "macro_precision": 0.8636,
+          "macro_recall": 0.9131,
+          "macro_f1": 0.8819,
+          "per_class": {
+            "Caterpillar": {
+              "precision": 0.9442,
+              "recall": 0.8853,
+              "f1_score": 0.9138,
+              "support": 497
+            },
+            "Diabrotica_speciosa": {
+              "precision": 0.9467,
+              "recall": 0.9096,
+              "f1_score": 0.9278,
+              "support": 332
+            },
+            "Healthy": {
+              "precision": 0.7,
+              "recall": 0.9444,
+              "f1_score": 0.8041,
+              "support": 126
+            }
+          },
+          "confusion_matrix": [
+            [
+              440,
+              17,
+              40
+            ],
+            [
+              19,
+              302,
+              11
+            ],
+            [
+              7,
+              0,
+              119
+            ]
+          ],
+          "model_architecture": "MobileNetV3-Large",
+          "test_samples": 955
+        },
+        "calibration_metrics": {
+          "uncalibrated": {
+            "temperature": 1.0,
+            "ece": 0.1061,
+            "is_well_calibrated": false,
+            "bin_details": [
+              {
+                "bin_range": "0.3-0.4",
+                "sample_count": 5,
+                "avg_confidence": 0.3788,
+                "accuracy": 0.6,
+                "calibration_gap": 0.2212
+              },
+              {
+                "bin_range": "0.4-0.5",
+                "sample_count": 45,
+                "avg_confidence": 0.4703,
+                "accuracy": 0.5111,
+                "calibration_gap": 0.0409
+              },
+              {
+                "bin_range": "0.5-0.6",
+                "sample_count": 99,
+                "avg_confidence": 0.5544,
+                "accuracy": 0.7374,
+                "calibration_gap": 0.1829
+              },
+              {
+                "bin_range": "0.6-0.7",
+                "sample_count": 106,
+                "avg_confidence": 0.6508,
+                "accuracy": 0.8113,
+                "calibration_gap": 0.1605
+              },
+              {
+                "bin_range": "0.7-0.8",
+                "sample_count": 122,
+                "avg_confidence": 0.751,
+                "accuracy": 0.9098,
+                "calibration_gap": 0.1588
+              },
+              {
+                "bin_range": "0.8-0.9",
+                "sample_count": 271,
+                "avg_confidence": 0.8577,
+                "accuracy": 0.9742,
+                "calibration_gap": 0.1164
+              },
+              {
+                "bin_range": "0.9-1.0",
+                "sample_count": 307,
+                "avg_confidence": 0.9403,
+                "accuracy": 0.9805,
+                "calibration_gap": 0.0402
+              }
+            ]
+          },
+          "calibrated": {
+            "temperature": 0.8178,
+            "ece": 0.063,
+            "is_well_calibrated": true,
+            "ece_reduction_pct": 40.62,
+            "bin_details": [
+              {
+                "bin_range": "0.3-0.4",
+                "sample_count": 3,
+                "avg_confidence": 0.3779,
+                "accuracy": 0.3333,
+                "calibration_gap": 0.0445
+              },
+              {
+                "bin_range": "0.4-0.5",
+                "sample_count": 27,
+                "avg_confidence": 0.4696,
+                "accuracy": 0.4815,
+                "calibration_gap": 0.0119
+              },
+              {
+                "bin_range": "0.5-0.6",
+                "sample_count": 72,
+                "avg_confidence": 0.5507,
+                "accuracy": 0.6389,
+                "calibration_gap": 0.0882
+              },
+              {
+                "bin_range": "0.6-0.7",
+                "sample_count": 92,
+                "avg_confidence": 0.6468,
+                "accuracy": 0.8152,
+                "calibration_gap": 0.1684
+              },
+              {
+                "bin_range": "0.7-0.8",
+                "sample_count": 100,
+                "avg_confidence": 0.7489,
+                "accuracy": 0.86,
+                "calibration_gap": 0.1111
+              },
+              {
+                "bin_range": "0.8-0.9",
+                "sample_count": 172,
+                "avg_confidence": 0.8564,
+                "accuracy": 0.9419,
+                "calibration_gap": 0.0855
+              },
+              {
+                "bin_range": "0.9-1.0",
+                "sample_count": 489,
+                "avg_confidence": 0.9529,
+                "accuracy": 0.9775,
+                "calibration_gap": 0.0246
+              }
+            ]
+          },
+          "optimal_temperature": 0.8178
+        },
+        "training_config": null,
+        "training_history": null,
+        "config": null,
+        "classes": {
+          "class_to_idx": {
+            "Caterpillar": 0,
+            "Diabrotica_speciosa": 1,
+            "Healthy": 2
+          },
+          "idx_to_class": {
+            "0": "Caterpillar",
+            "1": "Diabrotica_speciosa",
+            "2": "Healthy"
+          }
+        },
+        "num_classes": 3,
+        "param_count": 3374259,
+        "buffer_count": 26367,
+        "total_state_dict_elements": 3400626,
+        "checkpoint_temperature": 0.8178
+      }
+    },
     "sugarcane": {
       "efficientnet_b0": {
         "crop": "sugarcane",
@@ -1196,6 +1392,11 @@
         "size_bytes": 12433316
       },
       {
+        "filename": "soybean_mobilenetv3_int8.onnx",
+        "path": "models\\soybean_mobilenetv3_int8.onnx",
+        "size_bytes": 12142501
+      },
+      {
         "filename": "sugarcane_mobilenetv3_int8.onnx",
         "path": "models\\sugarcane_mobilenetv3_int8.onnx",
         "size_bytes": 12143031
@@ -1233,10 +1434,70 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/auth/refresh",
+      "name": "refresh_access_token",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/logout",
+      "name": "logout",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/forgot-password",
+      "name": "forgot_password",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/reset-password",
+      "name": "reset_password",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/auth/me",
       "name": "read_user_me",
       "methods": [
         "GET"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/me",
+      "name": "update_user_me",
+      "methods": [
+        "PUT"
       ],
       "tags": [
         "Authentication"
@@ -2157,6 +2418,18 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/admin/analytics",
+      "name": "get_platform_analytics",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Crop-wise diagnosis and usage analytics",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/admin/audit-logs",
       "name": "get_audit_logs",
       "methods": [
@@ -2177,7 +2450,151 @@
       "tags": [
         "System Administration & Telemetry"
       ],
-      "summary": "List all platform users",
+      "summary": "List and search platform users",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/users/{user_id}/status",
+      "name": "update_user_status",
+      "methods": [
+        "PATCH"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Activate or deactivate user account",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/users/{user_id}/role",
+      "name": "update_user_role",
+      "methods": [
+        "PATCH"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Update user role with strict RBAC",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/knowledge",
+      "name": "list_knowledge_sources",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "List agricultural knowledge documents and approval status",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/feedback",
+      "name": "list_farmer_feedback",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Review farmer treatment feedback",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/overview",
+      "name": "get_technical_overview",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Technical infrastructure, API, RAG, and DB overview",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/models",
+      "name": "get_technical_models",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Full ML model registry, checkpoints, calibration, and ONNX status",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/models/{crop}/metrics",
+      "name": "get_crop_metrics",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Read verified test & calibration JSON metrics for a crop",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/datasets",
+      "name": "get_technical_datasets",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Inspect verified dataset manifests and provenance",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/database/status",
+      "name": "get_database_status",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Inspect relational schema tables and Alembic migration revision",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/logs",
+      "name": "get_redacted_logs",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Redacted technical and security audit events",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/jobs",
+      "name": "list_background_jobs",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "List controlled engineering background jobs",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/jobs/validate-assets",
+      "name": "trigger_asset_validation_job",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Run lightweight controlled model & ONNX integrity check",
       "include_in_schema": true
     },
     {
@@ -2508,8 +2925,11 @@
     "users",
     "weather_observations",
     "audit_logs",
+    "background_jobs",
     "farmer_memories",
     "farms",
+    "password_reset_tokens",
+    "refresh_tokens",
     "conversation_threads",
     "crop_cycles",
     "iot_devices",
@@ -2533,6 +2953,17 @@
         "datasets\\processed\\onion\\class_mapping.json"
       ],
       "image_file_count": 920
+    },
+    "soybean": {
+      "manifests": [
+        "datasets\\processed\\soybean\\test_manifest.csv",
+        "datasets\\processed\\soybean\\train_manifest.csv",
+        "datasets\\processed\\soybean\\val_manifest.csv"
+      ],
+      "json_files": [
+        "datasets\\processed\\soybean\\class_mapping.json"
+      ],
+      "image_file_count": 0
     },
     "sugarcane": {
       "manifests": [
@@ -2626,8 +3057,15 @@
       }
     },
     "raw_data": {
-      "image_file_count": 20667,
+      "image_file_count": 27007,
       "subdirectories": {
+        "soybean": {
+          "manifests": [],
+          "json_files": [
+            "data\\raw\\soybean\\dataset_provenance.json"
+          ],
+          "image_file_count": 6340
+        },
         "sugarcane": {
           "manifests": [],
           "json_files": [],

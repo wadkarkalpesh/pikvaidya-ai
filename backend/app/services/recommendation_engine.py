@@ -25,6 +25,7 @@ from app.models.disease import DiseaseInformation
 from app.db.seeds.disease_data import SUGARCANE_DISEASE_SEEDS
 from app.db.seeds.tomato_disease_data import TOMATO_DISEASE_SEEDS
 from app.db.seeds.onion_disease_data import ONION_DISEASE_SEEDS
+from app.db.seeds.soybean_disease_data import SOYBEAN_DISEASE_SEEDS
 from app.services.weather_service import weather_service, WeatherData, SprayWindowAssessment
 from app.schemas.advisory import (
     WeatherTelemetrySchema,
@@ -382,7 +383,7 @@ class ContextAwareRecommendationEngine:
                 logger.warning(f"Database disease query failed ({e}); falling back to in-memory seeds.")
 
         # 2. In-memory seed lookup strictly within requested crop
-        all_seeds = SUGARCANE_DISEASE_SEEDS + TOMATO_DISEASE_SEEDS + ONION_DISEASE_SEEDS
+        all_seeds = SUGARCANE_DISEASE_SEEDS + TOMATO_DISEASE_SEEDS + ONION_DISEASE_SEEDS + SOYBEAN_DISEASE_SEEDS
         crop_seeds = [s for s in all_seeds if s["crop_name"].lower() == crop.lower()]
 
         matched_seeds: List[Dict[str, Any]] = []

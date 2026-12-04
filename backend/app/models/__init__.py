@@ -14,6 +14,7 @@ from app.models.soil_report import SoilReport
 from app.models.farm_economics import FarmExpense, ExpenseCategory
 from app.models.farmer_feedback import FarmerFeedback, TreatmentOutcome
 from app.models.conversation import ConversationThread, ConversationMessage, FarmerMemory
+from app.models.auth_tokens import RefreshToken, PasswordResetToken, BackgroundJob
 
 __all__ = [
     "Base",
@@ -42,4 +43,7 @@ __all__ = [
     "ConversationThread",
     "ConversationMessage",
     "FarmerMemory",
+    "RefreshToken",
+    "PasswordResetToken",
+    "BackgroundJob",
 ]

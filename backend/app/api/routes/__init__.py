@@ -16,6 +16,7 @@ from app.api.routes import (
     notifications,
     experts,
     admin,
+    technical,
     risk,
     sync,
     iot,
@@ -47,6 +48,7 @@ api_router.include_router(models.router, prefix="/models", tags=["AI Models & Ar
 api_router.include_router(notifications.router, prefix="/notifications", tags=["Notifications & Alerts"])
 api_router.include_router(experts.router, prefix="/experts", tags=["Expert Review & Verification"])
 api_router.include_router(admin.router, prefix="/admin", tags=["System Administration & Telemetry"])
+api_router.include_router(technical.router, prefix="/technical", tags=["Technical & Engineering Portal"])
 api_router.include_router(risk.router, prefix="/risk", tags=["Environmental Disease Risk"])
 api_router.include_router(sync.router, tags=["Offline Edge Synchronization"])
 api_router.include_router(iot.router, tags=["IoT & In-Situ Farm Telemetry"])

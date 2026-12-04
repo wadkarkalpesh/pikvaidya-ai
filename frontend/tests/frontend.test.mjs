@@ -277,8 +277,14 @@ describe('4. Frontend architecture compliance', () => {
       assert.equal(src.includes('ArtifactPanel'), false);
     }
 
-    // Redesign requirements: ErrorBoundary, sidebar search & saved chats, 6 suggested prompts, live GPS
+    // Redesign requirements: ErrorBoundary, sidebar search & saved chats, 6 suggested prompts, live GPS, 3 portals
     assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'ErrorBoundary.jsx')));
+    assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'AdminPortal.jsx')));
+    assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'TechnicalPortal.jsx')));
+    assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'PortalAuthModal.jsx')));
+    const mainSrc = fs.readFileSync(path.join(SRC_ROOT, 'main.jsx'), 'utf8');
+    assert.ok(mainSrc.includes('/admin'));
+    assert.ok(mainSrc.includes('/technical'));
     assert.ok(sidebarSrc.includes('searchQuery'));
     assert.ok(sidebarSrc.includes('savedThreads'));
     assert.equal(translations.en.suggestions.length, 6);

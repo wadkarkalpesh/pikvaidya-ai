@@ -72,6 +72,15 @@ class ModelServingService:
             "temperature": 1.3047,
             "calibration_verified": True,
             "display_name": "Onion Pathology (MobileNetV3-Large)"
+        },
+        "soybean": {
+            "checkpoint": "models/soybean/mobilenet_v3/best_model.pth",
+            "onnx": "models/soybean/mobilenet_v3/model.onnx",
+            "onnx_int8": "models/soybean/mobilenet_v3/model_int8.onnx",
+            "arch": "mobilenet_v3",
+            "temperature": 0.8178,
+            "calibration_verified": True,
+            "display_name": "Soybean Pest & Leaf Pathology (MobileNetV3-Large)"
         }
     }
 
@@ -177,18 +186,37 @@ class ModelServingService:
         checkpoint = torch.load(resolved_ckpt, map_location=self.device)
 
         # Extract class mapping
+        class_map_file = resolved_ckpt.parent / "class_mapping.json"
         if "idx_to_class" in checkpoint:
             idx_to_class = {str(k): str(v) for k, v in checkpoint["idx_to_class"].items()}
             class_to_idx = {str(k): int(v) for k, v in checkpoint["class_to_idx"].items()}
+        elif "classes" in checkpoint and isinstance(checkpoint["classes"], (list, tuple)):
+            idx_to_class = {str(i): str(name) for i, name in enumerate(checkpoint["classes"])}
+            class_to_idx = {str(name): i for i, name in enumerate(checkpoint["classes"])}
+        elif class_map_file.exists():
+            import json
+            raw_map = json.loads(class_map_file.read_text(encoding="utf-8"))
+            if "idx_to_class" in raw_map:
+                idx_to_class = {str(k): str(v) for k, v in raw_map["idx_to_class"].items()}
+                class_to_idx = {str(v): int(k) for k, v in idx_to_class.items()}
+            else:
+                idx_to_class = {str(k): str(v) for k, v in raw_map.items()}
+                class_to_idx = {str(v): int(k) for k, v in raw_map.items()}
         else:
             idx_to_class = {"0": "Healthy", "1": "Mosaic", "2": "RedRot", "3": "Rust", "4": "Yellow"}
             class_to_idx = {v: int(k) for k, v in idx_to_class.items()}
 
         num_classes = len(idx_to_class)
-        model_name = checkpoint.get("model_name", "EfficientNet-B0")
+        registry_arch = self.CROP_REGISTRY.get(normalized_crop, {}).get("arch", "efficientnet_b0")
+        default_name = "MobileNetV3-Large" if registry_arch == "mobilenet_v3" else "EfficientNet-B0"
+        model_name = checkpoint.get("model_name") or checkpoint.get("architecture") or default_name
 
         # Determine architecture type from checkpoint or registry
-        arch_type = "mobilenet_v3" if "mobilenet" in model_name.lower() else "efficientnet_b0"
+        arch_type = (
+            "mobilenet_v3"
+            if ("mobilenet" in model_name.lower() or registry_arch == "mobilenet_v3")
+            else "efficientnet_b0"
+        )
         model = self._build_architecture(arch_type=arch_type, num_classes=num_classes)
         model.load_state_dict(checkpoint["state_dict"])
         model.to(self.device)

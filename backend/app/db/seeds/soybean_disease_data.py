@@ -1,0 +1,158 @@
+"""
+PikVaidya AI — Verified Soybean Foliar Seed Knowledge Data
+========================================================
+Authoritative guidance for the 3 audited Soybean categories:
+  1. Healthy (Glycine max)
+  2. Caterpillar (Defoliator Damage - Spodoptera / Semilooper)
+  3. Diabrotica_speciosa (Leaf Beetle Damage)
+
+Sources: ICAR - Indian Institute of Soybean Research (IISR), MPKV Rahuri, CIBRC.
+"""
+
+from typing import List, Dict, Any
+
+SOYBEAN_DISEASE_SEEDS: List[Dict[str, Any]] = [
+    # 1. Healthy
+    {
+        "disease_id": "soybean_healthy_en",
+        "crop_name": "soybean",
+        "disease_name": "Healthy",
+        "scientific_name": "Glycine max",
+        "pathogen_type": "None (Healthy)",
+        "language": "en",
+        "symptoms": "Uniformly green trifoliate leaves without ragged defoliation, shot-holes, or necrotic spots.",
+        "causes": "Balanced kharif nutrition, good drainage, and proactive pest scouting.",
+        "favourable_conditions": "25–30°C with well-distributed rainfall and aerated soil (pH 6.0–7.5).",
+        "prevention_methods": "1. Maintain 45 x 5 cm spacing.\n2. Install 10 bird perches/acre.\n3. Scout weekly.",
+        "management_methods": "Biological & Cultural Measures:\n- Continue weekly scouting.\n\nChemical Treatments:\n- No chemical spray required for healthy foliage.",
+        "recommended_chemicals": [],
+    },
+    {
+        "disease_id": "soybean_healthy_mr",
+        "crop_name": "soybean",
+        "disease_name": "निरोगी सोयाबीन (Healthy)",
+        "scientific_name": "Glycine max",
+        "pathogen_type": "None (Healthy)",
+        "language": "mr",
+        "symptoms": "पाने हिरवीगार व निरोगी आहेत; अळीने खाल्लेली किंवा भुंग्यांची छिद्रे नाहीत.",
+        "causes": "संतुलित खत व्यवस्थापन आणि वेळेवर पाहणी.",
+        "favourable_conditions": "२५–३०°C तापमान आणि निचऱ्याची जमीन.",
+        "prevention_methods": "१. एकरी १० पक्षी थांबे लावा.\n२. दर आठवड्याला पिकाची पाहणी करा.",
+        "management_methods": "कोणत्याही रासायनिक फवारणीची गरज नाही.",
+        "recommended_chemicals": [],
+    },
+    {
+        "disease_id": "soybean_healthy_hi",
+        "crop_name": "soybean",
+        "disease_name": "स्वस्थ सोयाबीन (Healthy)",
+        "scientific_name": "Glycine max",
+        "pathogen_type": "None (Healthy)",
+        "language": "hi",
+        "symptoms": "पत्तियां हरी और स्वस्थ हैं, कीट क्षति या छेद नहीं हैं।",
+        "causes": "संतुलित पोषण और नियमित खेत निगरानी।",
+        "favourable_conditions": "25–30°C तापमान और अच्छी जल निकासी वाली मिट्टी।",
+        "prevention_methods": "1. प्रति एकड़ 10 बर्ड पर्च लगाएं।\n2. साप्ताहिक निगरानी करें।",
+        "management_methods": "किसी रासायनिक छिड़काव की आवश्यकता नहीं है।",
+        "recommended_chemicals": [],
+    },
+    # 2. Caterpillar
+    {
+        "disease_id": "soybean_caterpillar_en",
+        "crop_name": "soybean",
+        "disease_name": "Caterpillar",
+        "scientific_name": "Spodoptera litura / Chrysodeixis",
+        "pathogen_type": "Insect Pest (Defoliator)",
+        "language": "en",
+        "symptoms": "Irregular ragged holes and skeletonized leaf tissue caused by leaf-eating caterpillars.",
+        "causes": "Warm humid kharif conditions favoring moth egg-laying and larval feeding.",
+        "favourable_conditions": "26–32°C, high relative humidity (>70%), dense canopy.",
+        "prevention_methods": "1. Install 5 pheromone traps/acre and 10 bird perches/acre.\n2. Collect and destroy egg masses.",
+        "management_methods": "Biological & Cultural Measures:\n- Spray NSKE 5% or Bacillus thuringiensis (Bt) for early instars.\n\nChemical Treatments:\n- Apply CIBRC-registered Chlorantraniliprole 18.5% SC only if defoliation exceeds 20% ETL.",
+        "recommended_chemicals": [
+            {
+                "product_name": "Chlorantraniliprole 18.5% SC",
+                "active_ingredient": "Chlorantraniliprole",
+                "approved_dosage": "0.3 ml per liter water (150 ml/ha)",
+                "application_method": "Foliar spray in calm morning/evening hours",
+                "crop_registration": "CIBRC Approved for Soybean",
+                "target_disease_or_pest": "Soybean Caterpillar / Defoliators",
+                "product_label_verified": True,
+                "max_applications": 2,
+                "re_entry_interval_rei": "12 hours",
+                "pre_harvest_interval_phi": "20 days",
+                "environmental_precautions": "Avoid spraying during flowering bee activity or before rain.",
+            }
+        ],
+    },
+    {
+        "disease_id": "soybean_caterpillar_mr",
+        "crop_name": "soybean",
+        "disease_name": "पाने खाणारी अळी (Caterpillar)",
+        "scientific_name": "Spodoptera litura",
+        "pathogen_type": "Insect Pest",
+        "language": "mr",
+        "symptoms": "पानांवर अनियमित छिद्रे आणि जाळीदार झालेली पाने.",
+        "causes": "दमट हवामानात अळीचा प्रादुर्भाव वाढतो.",
+        "favourable_conditions": "२६–३२°C आणि जास्त आर्द्रता.",
+        "prevention_methods": "१. एकरी ५ कामगंध सापळे व १० पक्षी थांबे लावा.\n२. अंडीपुंज नष्ट करा.",
+        "management_methods": "निंबोळी अर्क ५% किंवा Bt फवारणी करा. २०% पेक्षा जास्त नुकसान असल्यास लेबल प्रमाणित क्लोरँट्रानिलिप्रोल वापरा.",
+        "recommended_chemicals": [],
+    },
+    {
+        "disease_id": "soybean_caterpillar_hi",
+        "crop_name": "soybean",
+        "disease_name": "पत्ती खाने वाली इल्ली (Caterpillar)",
+        "scientific_name": "Spodoptera litura",
+        "pathogen_type": "Insect Pest",
+        "language": "hi",
+        "symptoms": "पत्तियों पर अनियमित छेद और कटाव।",
+        "causes": "गर्म और आर्द्र मौसम में इल्लियों का प्रकोप।",
+        "favourable_conditions": "26–32°C और उच्च आर्द्रता।",
+        "prevention_methods": "1. प्रति एकड़ 5 फेरोमोन ट्रैप लगाएं।\n2. अंडों के गुच्छे नष्ट करें।",
+        "management_methods": "5% नीम अर्क या Bt का छिड़काव करें। अधिक प्रकोप पर लेबल-सत्यापित दवा का उपयोग करें।",
+        "recommended_chemicals": [],
+    },
+    # 3. Diabrotica_speciosa
+    {
+        "disease_id": "soybean_diabrotica_speciosa_en",
+        "crop_name": "soybean",
+        "disease_name": "Diabrotica_speciosa",
+        "scientific_name": "Diabrotica speciosa (Leaf Beetle)",
+        "pathogen_type": "Insect Pest (Beetle)",
+        "language": "en",
+        "symptoms": "Small circular or oval shot-holes scattered across soybean leaves.",
+        "causes": "Leaf-feeding chrysomelid beetles migrating from adjacent weeds or crops.",
+        "favourable_conditions": "Warm dry-to-humid transitions and weedy field bunds.",
+        "prevention_methods": "1. Keep bunds weed-free.\n2. Use yellow sticky traps and preserve natural predators.",
+        "management_methods": "Biological & Cultural Measures:\n- Spray Azadirachtin 1500 ppm (3 ml/L) if feeding is mild.\n- Consult KVK if canopy loss exceeds 20%.",
+        "recommended_chemicals": [],
+    },
+    {
+        "disease_id": "soybean_diabrotica_speciosa_mr",
+        "crop_name": "soybean",
+        "disease_name": "पाने कुरतडणारे भुंगेरे (Diabrotica speciosa)",
+        "scientific_name": "Diabrotica speciosa",
+        "pathogen_type": "Insect Pest",
+        "language": "mr",
+        "symptoms": "पानांवर लहान गोल छिद्रे दिसतात.",
+        "causes": "बांधावरील तण आणि जवळच्या पिकांवरून भुंगेरे येतात.",
+        "favourable_conditions": "उबदार हवामान व बांधावरील तण.",
+        "prevention_methods": "१. बांध स्वच्छ ठेवा.\n२. पिवळे चिकट सापळे लावा.",
+        "management_methods": "निंबोळी तेल (Azadirachtin 1500 ppm, ३ मिली/लिटर) फवारणी करा; नुकसान जास्त असल्यास KVK चा सल्ला घ्या.",
+        "recommended_chemicals": [],
+    },
+    {
+        "disease_id": "soybean_diabrotica_speciosa_hi",
+        "crop_name": "soybean",
+        "disease_name": "पत्ती भृंग क्षति (Diabrotica speciosa)",
+        "scientific_name": "Diabrotica speciosa",
+        "pathogen_type": "Insect Pest",
+        "language": "hi",
+        "symptoms": "पत्तियों पर छोटे गोल छेद दिखाई देते हैं।",
+        "causes": "खेत की मेड़ों के खरपतवार से भृंगों का आना।",
+        "favourable_conditions": "गर्म मौसम और मेड़ों पर खरपतवार।",
+        "prevention_methods": "1. मेड़ों को साफ रखें।\n2. पीले चिपचिपे ट्रैप लगाएं।",
+        "management_methods": "एजाडिरेक्टिन 1500 ppm (3 मिली/लीटर) का छिड़काव करें; अधिक नुकसान पर KVK से सलाह लें।",
+        "recommended_chemicals": [],
+    },
+]

@@ -1,0 +1,12 @@
+{
+  "class_to_idx": {
+    "Caterpillar": 0,
+    "Diabrotica_speciosa": 1,
+    "Healthy": 2
+  },
+  "idx_to_class": {
+    "0": "Caterpillar",
+    "1": "Diabrotica_speciosa",
+    "2": "Healthy"
+  }
+}

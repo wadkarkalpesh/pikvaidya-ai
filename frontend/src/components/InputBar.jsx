@@ -68,7 +68,8 @@ export default function InputBar({
     { value: 'auto', label: t.autoDetect },
     { value: 'sugarcane', label: t.sugarcane },
     { value: 'tomato', label: t.tomato },
-    { value: 'onion', label: t.onion }
+    { value: 'onion', label: t.onion },
+    { value: 'soybean', label: t.soybean }
   ];
 
   const getDistrictDisplay = (d) => {

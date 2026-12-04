@@ -23,6 +23,7 @@ def test_quantized_int8_models_exist():
         "models/sugarcane/mobilenet_v3/model_int8.onnx",
         "models/tomato/mobilenet_v3/model_int8.onnx",
         "models/onion/mobilenet_v3/model_int8.onnx",
+        "models/soybean/mobilenet_v3/model_int8.onnx",
     ]
     for rel_path in expected_models:
         full_path = root / rel_path
@@ -30,7 +31,7 @@ def test_quantized_int8_models_exist():
         assert full_path.stat().st_size > 100000, f"INT8 model at {full_path} is suspiciously small"
 
 
-@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion"])
+@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion", "soybean"])
 def test_int8_session_initialization(crop: str):
     """Verifies that ModelServingService can initialize INT8 ONNX Runtime session."""
     session_int8 = model_service.get_onnx_session(crop=crop, use_int8=True)
@@ -43,7 +44,7 @@ def test_int8_session_initialization(crop: str):
     assert outputs[0].name == "output"
 
 
-@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion"])
+@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion", "soybean"])
 def test_int8_predict_numerical_consistency(crop: str):
     """Verifies high Pearson output correlation and identical class predictions between FP32 and INT8."""
     # Synthetic realistic leaf image
@@ -70,7 +71,7 @@ def test_unsupported_crop_onnx():
         model_service.predict_onnx(img, crop="dragonfruit", use_int8=True)
 
 
-@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion"])
+@pytest.mark.parametrize("crop", ["sugarcane", "tomato", "onion", "soybean"])
 def test_pytorch_vs_onnx_fp32_and_int8_parity(crop: str):
     """Verifies PyTorch vs ONNX FP32 vs ONNX INT8 prediction parity on textured leaf image."""
     arr = np.zeros((224, 224, 3), dtype=np.uint8)

@@ -2,8 +2,8 @@
 ## An Explainable Multimodal AI Framework for Crop Disease Diagnosis, Soil & Farm Economics, and Context-Aware Smart Farming
 
 [![Stage](https://img.shields.io/badge/stage-Pre--Field_Staging-B45309?style=for-the-badge)](PRODUCTION_READINESS_REPORT.md)
-[![Tests](https://img.shields.io/badge/Tests-309_Backend_%7C_9_Frontend-15803D?style=for-the-badge)](FINAL_TEST_REPORT.md)
-[![Audit Evidence](https://img.shields.io/badge/Audit-106_Routes_%7C_17_DB_Tables-15803D?style=for-the-badge)](scripts/audit_evidence_dump.json)
+[![Tests](https://img.shields.io/badge/Tests-317_Backend_%7C_9_Frontend-15803D?style=for-the-badge)](FINAL_TEST_REPORT.md)
+[![Audit Evidence](https://img.shields.io/badge/Audit-124_Routes_%7C_20_DB_Tables-15803D?style=for-the-badge)](scripts/audit_evidence_dump.json)
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -15,7 +15,7 @@
 > [!IMPORTANT]
 > **Pre-Field Staging Status:** PikVaidya AI is an active research & pre-field staging platform and is **NOT approved for unsupervised field production** without multi-KVK field validation, Tomato (`68.75%`) and Sugarcane (`76.35%`) field-image retraining, external OOD benchmarking, and ground-truth lesion segmentation annotation. See [`PRODUCTION_READINESS_REPORT.md`](PRODUCTION_READINESS_REPORT.md) and [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json).
 
-The platform integrates **7-step image quality & OOD foliar validation**, **OOD-gated crop identification**, **multi-crop PyTorch/ONNX pathology inference**, **Grad-CAM visual explainability**, **14-day Open-Meteo & in-situ IoT microclimate spray gating**, **Soil Health Card PDF/text analysis**, **yield range & 12-category farm economics modeling**, **structured A–K CIBRC-verified prescriptions**, **DB-backed conversation threads & consent-gated farmer memory**, and a **unified conversational React interface**.
+The platform integrates **three role-isolated portals** (`/` Farmer Portal, `/admin` Admin Portal, `/technical` Technical & MLOps Portal), **7-step image quality & OOD foliar validation**, **OOD-gated crop identification**, **4-crop PyTorch/ONNX pathology inference (Sugarcane, Tomato, Onion, Soybean)**, **Grad-CAM visual explainability**, **14-day Open-Meteo & in-situ IoT microclimate spray gating**, **Soil Health Card PDF/text analysis**, **yield range & 12-category farm economics modeling**, **structured A–K CIBRC-verified prescriptions**, and **DB-backed conversation threads & consent-gated farmer memory**.
 
 ---
 
@@ -25,8 +25,8 @@ The platform integrates **7-step image quality & OOD foliar validation**, **OOD-
 - 🧠 **[`AI_CURRENT_STATE_AUDIT.md`](AI_CURRENT_STATE_AUDIT.md)** & **[`AI_MODEL_DEVELOPMENT_ROADMAP.md`](AI_MODEL_DEVELOPMENT_ROADMAP.md)** — Comprehensive AI/ML system audit & prioritized development roadmap.
 - 🔬 **[`AI_MODEL_VERIFICATION_REPORT.md`](AI_MODEL_VERIFICATION_REPORT.md)** — Empirical model metrics, calibration (`T*`, ECE), ONNX parity, and dataset provenance.
 - 📜 **[`IMPLEMENTATION_LOG.md`](IMPLEMENTATION_LOG.md)** — Chronological engineering log covering Phase 11–16 milestones and the Master Prompt transformation.
-- 🔍 **[`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)** — Machine-generated empirical repository snapshot (`105` FastAPI `APIRoute` entries across `78` OpenAPI paths + `4` mounts, `17` SQLAlchemy tables, model checkpoints, and dataset counts).
-- 🧪 **[`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md)** — Verified test suite report (`321+` backend `pytest` + `9` frontend `npm test`).
+- 🔍 **[`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)** — Machine-generated empirical repository snapshot (`124` FastAPI `APIRoute` entries across `95` OpenAPI paths + `4` mounts, `20` SQLAlchemy tables, model checkpoints, and dataset counts).
+- 🧪 **[`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md)** — Verified test suite report (`317` backend `pytest` + `9` frontend `npm test`, `0` failures) & concurrent load benchmark (`scripts/load_benchmark.py`).
 - 🏛️ **[`BACKEND_ARCHITECTURE.md`](BACKEND_ARCHITECTURE.md)**, **[`BACKEND_API_INVENTORY.md`](BACKEND_API_INVENTORY.md)**, **[`DATABASE_AUDIT.md`](DATABASE_AUDIT.md)**, **[`AI_MODEL_INTEGRATION_AUDIT.md`](AI_MODEL_INTEGRATION_AUDIT.md)**, **[`SECURITY_AUDIT.md`](SECURITY_AUDIT.md)**, **[`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)** — Supporting architecture and operations documents.
 
 ---
@@ -75,8 +75,9 @@ All model metrics, parameter counts, and artifact statuses below are sourced dir
 | **Sugarcane** *(Alt. Backbone)* | MobileNetV3-Large (`models/sugarcane/mobilenet_v3/pipeline_trained/best_model.pth`) | 5 | `3,401,140` (`3,374,773` + `26,367`) | *Not recorded (`null`)* | *`null`* | `—` | Validation history only (`val_acc: 88.70%`, `val_macro_f1: 0.8831`, 1 epoch) | `ONNX: True` / `INT8: True` |
 | **Tomato** *(Solanum)* | MobileNetV3-Large (`models/tomato/mobilenet_v3/best_model.pth`) | 10 | `3,402,425` (`3,376,058` + `26,367`) | **68.75%** | `0.6694` | `400` | Calibrated $T^* = 0.835$ (ECE `0.1059 -> 0.0530`); needs field-image retraining | `ONNX: True` / `INT8: True` |
 | **Onion** *(Allium cepa)* | MobileNetV3-Large (`models/onion/mobilenet_v3/best_model.pth`) | 4 | `3,400,883` (`3,374,516` + `26,367`) | **98.62%** | `0.9885` | `797` | Parent-grouped unseen test split; $T^* = 1.3047$; PyTorch avg latency `22.41 ms` | `ONNX: True` / `INT8: True` |
+| **Soybean** *(Glycine max)* | MobileNetV3-Large (`models/soybean/mobilenet_v3/best_model.pth`) | 3 | `3,400,626` (`3,374,259` + `26,367`) | **90.16%** | `0.8819` | `955` | MD5-deduplicated split (`Caterpillar`, `Diabrotica_speciosa`, `Healthy`); $T^* = 0.8178$ (ECE `0.1061 -> 0.0630`) | `ONNX: True` / `INT8: True` |
 
-Additional root-level INT8 ONNX exports present in `models/`: `onion_mobilenetv3_large_int8.onnx`, `sugarcane_mobilenetv3_int8.onnx`, and `tomato_mobilenetv3_int8.onnx`.
+Additional root-level INT8 ONNX exports present in `models/`: `onion_mobilenetv3_large_int8.onnx`, `sugarcane_mobilenetv3_int8.onnx`, `tomato_mobilenetv3_int8.onnx`, and `soybean_mobilenetv3_int8.onnx`.
 
 ### Pathological Taxonomy Coverage (19 Disease & Healthy Classes)
 - **Sugarcane (5 classes):** `Healthy`, `Mosaic`, `RedRot`, `Rust`, `Yellow`.

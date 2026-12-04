@@ -10,7 +10,9 @@ import {
   SlidersHorizontal,
   Search,
   Bookmark,
-  X
+  X,
+  LogIn,
+  LogOut
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -29,6 +31,9 @@ export default function Sidebar({
   onNewChat,
   memory,
   onOpenMemoryModal,
+  authUser,
+  onOpenAuthModal,
+  onLogout,
   onCloseMobile
 }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -216,6 +221,25 @@ export default function Sidebar({
           </div>
           <SlidersHorizontal size={15} className="memory-gear" />
         </button>
+
+        {/* Farmer Account Sign-In / Logout */}
+        {authUser ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>👤 {authUser.name || authUser.email}</span>
+            <button type="button" className="topbar-btn" onClick={onLogout} title="Logout" aria-label="Logout">
+              <LogOut size={13} />
+            </button>
+          </div>
+        ) : (
+          onOpenAuthModal && (
+            <button type="button" className="new-chat-btn" style={{ marginBottom: '0.4rem' }} onClick={() => handleAfterClick(onOpenAuthModal)}>
+              <div className="new-chat-left">
+                <LogIn size={15} />
+                <span>Sign In / Register</span>
+              </div>
+            </button>
+          )
+        )}
 
         {/* Language Switcher (मराठी / हिन्दी / English) */}
         <div className="lang-selector-full" role="group" aria-label="Language Switcher">

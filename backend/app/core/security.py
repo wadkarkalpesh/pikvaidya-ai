@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional, Union
+import hashlib
+import secrets
+from typing import Any, Optional, Tuple, Union
 import bcrypt
 import jwt
 from app.core.config import settings
@@ -10,9 +12,21 @@ def create_access_token(subject: Union[str, Any], expires_delta: Optional[timede
         expire = datetime.now(timezone.utc) + expires_delta
     else:
         expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode = {"exp": expire, "sub": str(subject)}
+    to_encode = {"exp": expire, "sub": str(subject), "type": "access"}
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
+
+
+def create_refresh_token_raw() -> Tuple[str, str]:
+    """Generates a cryptographically random refresh token and its SHA-256 hex digest."""
+    raw = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return raw, digest
+
+
+def hash_token(raw_token: str) -> str:
+    """Computes SHA-256 hex digest for refresh or password-reset tokens."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:

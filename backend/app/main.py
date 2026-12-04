@@ -17,7 +17,10 @@ from app.api.routes import api_router
 from app.api.routes.diseases import router as diseases_router
 from app.api.routes.crop_health import router as crop_health_router
 from app.core.config import settings
+from app.core.logging import configure_secure_logging
 from app.services.model_service import model_service
+
+configure_secure_logging()
 from app.db.base import Base
 from app.db.session import engine
 import app.models
