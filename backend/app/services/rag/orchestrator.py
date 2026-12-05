@@ -70,7 +70,7 @@ from app.schemas.yield_economics import (
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_CROPS = ("sugarcane", "tomato", "onion")
+SUPPORTED_CROPS = ("sugarcane", "tomato", "onion", "soybean")
 
 CROP_ALIASES: Dict[str, str] = {
     "sugarcane": "sugarcane",
@@ -91,6 +91,9 @@ CROP_ALIASES: Dict[str, str] = {
     "कांदे": "onion",
     "कांद्या": "onion",
     "प्याज": "onion",
+    "soybean": "soybean",
+    "soya": "soybean",
+    "सोयाबीन": "soybean",
 }
 
 UNSUPPORTED_CROP_ALIASES: Dict[str, str] = {
@@ -100,9 +103,6 @@ UNSUPPORTED_CROP_ALIASES: Dict[str, str] = {
     "wheat": "wheat",
     "गहू": "wheat",
     "गेहूं": "wheat",
-    "soybean": "soybean",
-    "soya": "soybean",
-    "सोयाबीन": "soybean",
     "rice": "rice",
     "paddy": "paddy",
     "भात": "rice",
@@ -1352,9 +1352,9 @@ class LLMToolOrchestrator:
             measured_cnt = len((soil_result or {}).get("measured_parameters") or [])
             if not resolved_crop:
                 return {
-                    "en": "Which crop (Sugarcane, Tomato, or Onion) and growth stage is this fertilizer advice for, and do you have Soil Health Card values (pH, N, P, K)?",
-                    "mr": "ही खताची माहिती कोणत्या पिकासाठी (ऊस, टोमॅटो किंवा कांदा) व कोणत्या वाढीच्या अवस्थेसाठी हवी आहे, आणि तुमच्याकडे माती परीक्षण (pH, N, P, K) आकडे आहेत का?",
-                    "hi": "यह खाद सलाह किस फसल (गन्ना, टमाटर या प्याज) और अवस्था के लिए चाहिए, और क्या आपके पास मृदा स्वास्थ्य कार्ड (pH, N, P, K) के मान हैं?",
+                    "en": "Which crop (Sugarcane, Tomato, Onion, or Soybean) and growth stage is this fertilizer advice for, and do you have Soil Health Card values (pH, N, P, K)?",
+                    "mr": "ही खताची माहिती कोणत्या पिकासाठी (ऊस, टोमॅटो, कांदा किंवा सोयाबीन) व कोणत्या वाढीच्या अवस्थेसाठी हवी आहे, आणि तुमच्याकडे माती परीक्षण (pH, N, P, K) आकडे आहेत का?",
+                    "hi": "यह खाद सलाह किस फसल (गन्ना, टमाटर, प्याज या सोयाबीन) और अवस्था के लिए चाहिए, और क्या आपके पास मृदा स्वास्थ्य कार्ड (pH, N, P, K) के मान हैं?",
                 }[lang]
             if not has_stage and measured_cnt == 0:
                 return {
@@ -1386,9 +1386,26 @@ class LLMToolOrchestrator:
             w in msg_lower for w in ("help", "sick", "problem", "issue", "disease", "मदत", "रोग", "समस्या", "बीमारी")
         ):
             return {
-                "en": "Which crop are you growing (Sugarcane, Tomato, or Onion), what symptoms do you see, or can you upload a clear daylight leaf photo?",
-                "mr": "तुमचे पीक कोणते आहे (ऊस, टोमॅटो किंवा कांदा), पानांवर कोणती लक्षणे दिसत आहेत, किंवा दिवसाच्या प्रकाशात स्पष्ट फोटो पाठवाल का?",
-                "hi": "आपकी फसल कौन सी है (गन्ना, टमाटर या प्याज), पत्तियों पर क्या लक्षण दिख रहे हैं, या क्या आप दिन की रोशनी में साफ फोटो भेज सकते हैं?",
+                "en": "Which crop are you growing (Sugarcane, Tomato, Onion, or Soybean), which part is affected (leaves, stem, or roots), how many days ago did it start, or can you upload a clear daylight leaf photo?",
+                "mr": "तुमचे पीक कोणते आहे (ऊस, टोमॅटो, कांदा किंवा सोयाबीन), पिकाचा कोणता भाग खराब झाला आहे (पाने, खोड की मुळे), हा त्रास किती दिवसांपासून आहे, किंवा दिवसाच्या प्रकाशात स्पष्ट फोटो पाठवाल का?",
+                "hi": "आपकी फसल कौन सी है (गन्ना, टमाटर, प्याज या सोयाबीन), पौधे का कौन सा हिस्सा प्रभावित है (पत्ती, तना या जड़), यह समस्या कितने दिनों से है, या क्या आप दिन की रोशनी में साफ फोटो भेज सकते हैं?",
+            }[lang]
+
+        if resolved_crop and any(
+            w in msg_lower for w in ("problem", "sick", "issue", "dying", "damaged", "त्रास", "समस्या", "खराब", "दिक्कत")
+        ) and not any(
+            w in msg_lower for w in ("leaf", "leaves", "stem", "root", "spot", "yellow", "red", "rot", "rust", "blight", "worm", "caterpillar", "पान", "पाने", "खोड", "डाग", "पिवळे", "पत्ती", "तना", "धब्बे", "पीला", "कीड़ा")
+        ):
+            loc_hint = mem.get("district")
+            loc_q = {
+                "en": "" if loc_hint else " and which district is your farm in",
+                "mr": "" if loc_hint else " आणि तुमचे शेत कोणत्या जिल्ह्यात आहे",
+                "hi": "" if loc_hint else " और आपका खेत किस जिले में है",
+            }[lang]
+            return {
+                "en": f"To guide you better on your {resolved_crop}, which plant part shows damage (leaves, stem, or roots), what does it look like, how many days ago did you notice it{loc_q}?",
+                "mr": f"तुमच्या {resolved_crop} पिकासाठी अचूक मदत करण्यासाठी, नेमके काय दिसते आहे (पानांवर डाग, कीड, खोड किंवा मुळे), हा त्रास किती दिवसांपासून सुरू झाला{loc_q}?",
+                "hi": f"आपकी {resolved_crop} फसल के लिए सही सलाह देने हेतु, पौधे के किस भाग में असर है (पत्ती, तना या जड़), लक्षण कैसे दिखते हैं और यह कितने दिनों से है{loc_q}?",
             }[lang]
 
         return None

@@ -28,6 +28,7 @@ export const DEFAULT_MEMORY = {
   district: 'pune',
   primary_crop: 'auto',
   crop_variety: '',
+  sowing_date: '',
   farm_size_acres: '',
   soil_type: 'Black Cotton',
   irrigation: 'Drip',
@@ -229,7 +230,8 @@ export async function removeThread(sessionId) {
 
   if (typeof navigator !== 'undefined' && navigator.onLine) {
     try {
-      await fetch(`/api/v1/assistant/threads/${encodeURIComponent(sessionId)}`, {
+      const clientKey = getClientKey();
+      await fetch(`/api/v1/assistant/threads/${encodeURIComponent(sessionId)}?client_key=${encodeURIComponent(clientKey)}`, {
         method: 'DELETE',
         headers: authHeaders()
       });
@@ -238,6 +240,32 @@ export async function removeThread(sessionId) {
     }
   }
   return remaining;
+}
+
+export async function renameThread(sessionId, title) {
+  const cleaned = String(title || '').trim().slice(0, 120);
+  if (!cleaned) return readLocalThreads();
+  const updated = readLocalThreads().map((t) =>
+    t.session_id === sessionId ? { ...t, title: cleaned } : t
+  );
+  writeLocalThreads(updated);
+
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    try {
+      const clientKey = getClientKey();
+      await fetch(
+        `/api/v1/assistant/threads/${encodeURIComponent(sessionId)}?client_key=${encodeURIComponent(clientKey)}`,
+        {
+          method: 'PATCH',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ title: cleaned, client_key: clientKey })
+        }
+      );
+    } catch (_e) {
+      // Ignore network error on best-effort rename
+    }
+  }
+  return updated;
 }
 
 export async function fetchFarmMemory() {

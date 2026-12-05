@@ -12,6 +12,10 @@ export const translations = {
     noChatsYet: "No saved conversations yet. Start asking below!",
     deleteChat: "Delete chat",
     deleteChatConfirm: "Delete this conversation?",
+    renameChat: "Rename chat",
+    save: "Save",
+    retry: "Retry",
+    uploadPreparing: "Uploading & checking...",
     stopGenerating: "Stop",
     regenerate: "Regenerate",
     copy: "Copy",
@@ -75,44 +79,52 @@ export const translations = {
       {
         icon: "🔬",
         crop: "auto",
-        title: "Diagnose my crop disease.",
-        desc: "Identify leaf symptoms & ICAR treatment",
-        prompt: "Diagnose my crop disease and suggest ICAR-recommended treatment and dosage."
+        title: "Crop Diagnosis",
+        desc: "Identify leaf spots & disease symptoms",
+        prompt: "I want to diagnose a crop problem. Please guide me on what photo or symptoms to share."
       },
       {
-        icon: "🌱",
-        crop: "sugarcane",
-        title: "Check my crop health.",
-        desc: "Inspect crop stage, risks & care",
-        prompt: "Check my crop health and tell me what preventive care is needed right now."
-      },
-      {
-        icon: "🧪",
+        icon: "🩺",
         crop: "auto",
-        title: "Analyse my soil report.",
-        desc: "NPK, pH, organic carbon & fertilizer plan",
-        prompt: "Analyse my soil report and suggest balanced fertilizer management."
+        title: "Disease Help",
+        desc: "Why it spreads & immediate steps",
+        prompt: "My crop has spots or yellowing on leaves. Help me understand what is wrong and what to do now."
+      },
+      {
+        icon: "💊",
+        crop: "auto",
+        title: "Medicines",
+        desc: "Verified sprays, dosage & safety",
+        prompt: "Which verified medicines or sprays are safe for my crop disease, and how should I apply them?"
+      },
+      {
+        icon: "🌿",
+        crop: "auto",
+        title: "Organic Solutions",
+        desc: "Neem, Trichoderma & natural care",
+        prompt: "What organic and natural methods can help protect my crop without harsh chemicals?"
       },
       {
         icon: "🌦️",
         crop: "auto",
-        title: "What should I do about today's weather?",
-        desc: "Spray safety, rain risk & irrigation advice",
+        title: "Weather",
+        desc: "Spray safety, rain & irrigation",
         prompt: "What should I do about today's weather for spraying and irrigation?"
+      },
+      {
+        icon: "🧪",
+        crop: "auto",
+        title: "Soil Reports",
+        desc: "NPK, pH & fertilizer guidance",
+        prompt: "Analyse my soil report and suggest balanced fertilizer management."
       },
       {
         icon: "🌾",
         crop: "auto",
-        title: "Help me improve my crop yield.",
-        desc: "Stage-wise nutrition & yield optimization",
-        prompt: "Help me improve my crop yield with practical stage-wise management."
-      },
-      {
-        icon: "💰",
-        crop: "auto",
-        title: "Estimate my farming costs and profit.",
-        desc: "Cultivation budget, break-even & returns",
-        prompt: "Estimate my farming costs and profit for this season."
+        action: "farm_profile",
+        title: "My Farm",
+        desc: "Save crop, land area & planting date",
+        prompt: "Show or update my farm profile details."
       }
     ],
 
@@ -167,6 +179,7 @@ export const translations = {
     districtLabel: "District",
     primaryCropLabel: "Primary Crop",
     varietyLabel: "Crop Variety (Optional)",
+    sowingDateLabel: "Planting Date (Optional)",
     farmSizeLabel: "Farm Size (Acres)",
     soilTypeLabel: "Soil Type",
     irrigationLabel: "Irrigation Method",
@@ -216,6 +229,10 @@ export const translations = {
     noChatsYet: "अद्याप कोणतेही संभाषण जतन केलेले नाही. खाली प्रश्न विचारा!",
     deleteChat: "संभाषण हटवा",
     deleteChatConfirm: "हे संभाषण हटवायचे आहे का?",
+    renameChat: "नाव बदला",
+    save: "जतन करा",
+    retry: "पुन्हा प्रयत्न करा",
+    uploadPreparing: "अपलोड व तपासणी सुरू आहे...",
     stopGenerating: "थांबवा",
     regenerate: "पुन्हा उत्तर द्या",
     copy: "कॉपी करा",
@@ -279,44 +296,52 @@ export const translations = {
       {
         icon: "🔬",
         crop: "auto",
-        title: "माझ्या पिकावरील रोगाचे निदान करा.",
-        desc: "पानांची लक्षणे ओळखा व ICAR उपाय मिळवा",
-        prompt: "माझ्या पिकावरील रोगाचे निदान करा आणि ICAR शिफारस केलेला उपाय व प्रमाण सांगा."
+        title: "पीक निदान (Crop Diagnosis)",
+        desc: "पानावरील डाग व रोगाची ओळख",
+        prompt: "मला माझ्या पिकाची तपासणी करायची आहे. कृपया कोणता फोटो किंवा लक्षणे पाठवू ते सांगा."
       },
       {
-        icon: "🌱",
-        crop: "sugarcane",
-        title: "माझ्या पिकाची तब्येत तपासा.",
-        desc: "पीक अवस्था, धोके आणि काळजी",
-        prompt: "माझ्या पिकाची सध्याची स्थिती तपासा आणि कोणती प्रतिबंधात्मक काळजी घ्यावी ते सांगा."
-      },
-      {
-        icon: "🧪",
+        icon: "🩺",
         crop: "auto",
-        title: "माझ्या माती परीक्षण अहवालाचे विश्लेषण करा.",
-        desc: "NPK, सामू (pH), सेंद्रिय कर्ब व खत नियोजन",
-        prompt: "माझ्या माती परीक्षण अहवालाचे विश्लेषण करा आणि संतुलित खत व्यवस्थापन सुचवा."
+        title: "रोग मदत (Disease Help)",
+        desc: "रोग का होतो आणि लगेच काय करावे",
+        prompt: "माझ्या पिकाच्या पानांवर डाग किंवा पिवळेपणा आला आहे. काय समस्या आहे आणि आता काय करावे?"
+      },
+      {
+        icon: "💊",
+        crop: "auto",
+        title: "औषधे (Medicines)",
+        desc: "प्रमाणित फवारणी, मात्रा व सुरक्षा",
+        prompt: "माझ्या पिकावरील रोगासाठी कोणते प्रमाणित औषध सुरक्षित आहे आणि ते कसे फवारावे?"
+      },
+      {
+        icon: "🌿",
+        crop: "auto",
+        title: "सेंद्रिय उपाय (Organic Solutions)",
+        desc: "निंबोळी अर्क, ट्रायकोडर्मा व नैसर्गिक काळजी",
+        prompt: "रासायनिक फवारणीशिवाय पिकाच्या संरक्षणासाठी कोणते सेंद्रिय आणि नैसर्गिक उपाय मदत करतील?"
       },
       {
         icon: "🌦️",
         crop: "auto",
-        title: "आजच्या हवामानानुसार मी काय करावे?",
+        title: "हवामान (Weather)",
         desc: "फवारणी सुरक्षितता, पाऊस व पाणी नियोजन",
         prompt: "आजच्या हवामानानुसार फवारणी आणि सिंचनासाठी मी काय काळजी घ्यावी?"
       },
       {
-        icon: "🌾",
+        icon: "🧪",
         crop: "auto",
-        title: "माझे पीक उत्पादन वाढवण्यासाठी मदत करा.",
-        desc: "अवस्थांनुसार पोषण व उत्पादन वाढ",
-        prompt: "माझे पीक उत्पादन वाढवण्यासाठी अवस्थांनुसार सोपे व्यवस्थापन सांगा."
+        title: "माती अहवाल (Soil Reports)",
+        desc: "NPK, सामू (pH) व खत नियोजन",
+        prompt: "माझ्या माती परीक्षण अहवालाचे विश्लेषण करा आणि संतुलित खत व्यवस्थापन सुचवा."
       },
       {
-        icon: "💰",
+        icon: "🌾",
         crop: "auto",
-        title: "माझा शेती खर्च आणि नफा मोजा.",
-        desc: "लागवड खर्च, उत्पन्न व नफ्याचा अंदाज",
-        prompt: "या हंगामासाठी माझा शेती खर्च आणि संभाव्य नफ्याचा अंदाज काढा."
+        action: "farm_profile",
+        title: "माझी शेती (My Farm)",
+        desc: "पीक, क्षेत्र व लागवड तारीख जतन करा",
+        prompt: "माझ्या शेतीची माहिती पहा किंवा अद्ययावत करा."
       }
     ],
 
@@ -371,6 +396,7 @@ export const translations = {
     districtLabel: "जिल्हा",
     primaryCropLabel: "मुख्य पीक",
     varietyLabel: "पिकाची जात (ऐच्छिक)",
+    sowingDateLabel: "लागवडीची तारीख (ऐच्छिक)",
     farmSizeLabel: "शेती क्षेत्र (एकर)",
     soilTypeLabel: "मातीचा प्रकार",
     irrigationLabel: "सिंचन पद्धत",
@@ -420,6 +446,10 @@ export const translations = {
     noChatsYet: "अभी कोई सहेजी गई बातचीत नहीं है। नीचे अपना सवाल पूछें!",
     deleteChat: "बातचीत हटाएं",
     deleteChatConfirm: "क्या आप यह बातचीत हटाना चाहते हैं?",
+    renameChat: "नाम बदलें",
+    save: "सहेजें",
+    retry: "फिर से प्रयास करें",
+    uploadPreparing: "अपलोड और जांच हो रही है...",
     stopGenerating: "रोकें",
     regenerate: "फिर से जवाब दें",
     copy: "कॉपी करें",
@@ -483,44 +513,52 @@ export const translations = {
       {
         icon: "🔬",
         crop: "auto",
-        title: "मेरी फसल के रोग की पहचान करें।",
-        desc: "पत्ती के लक्षण और ICAR उपचार जानें",
-        prompt: "मेरी फसल के रोग की पहचान करें और ICAR द्वारा अनुशंसित उपचार और मात्रा बताएं।"
+        title: "फसल जांच (Crop Diagnosis)",
+        desc: "पत्ती के दाग और रोग की पहचान",
+        prompt: "मैं अपनी फसल की जांच करना चाहता हूँ। कृपया बताएं कौन सी फोटो या लक्षण साझा करूं।"
       },
       {
-        icon: "🌱",
-        crop: "sugarcane",
-        title: "मेरी फसल का स्वास्थ्य जांचें।",
-        desc: "फसल की अवस्था, जोखिम और देखभाल",
-        prompt: "मेरी फसल के स्वास्थ्य की जांच करें और बताएं कि अभी क्या सावधानी जरूरी है।"
-      },
-      {
-        icon: "🧪",
+        icon: "🩺",
         crop: "auto",
-        title: "मेरी मिट्टी रिपोर्ट का विश्लेषण करें।",
-        desc: "NPK, pH, जैविक कार्बन और खाद योजना",
-        prompt: "मेरी मिट्टी जांच रिपोर्ट का विश्लेषण करें और संतुलित खाद प्रबंधन बताएं।"
+        title: "रोग सहायता (Disease Help)",
+        desc: "रोग क्यों होता है और अभी क्या करें",
+        prompt: "मेरी फसल की पत्तियों पर दाग या पीलापन दिख रहा है। क्या समस्या है और अभी क्या करूं?"
+      },
+      {
+        icon: "💊",
+        crop: "auto",
+        title: "दवाइयां (Medicines)",
+        desc: "प्रमाणित दवा, सही मात्रा और सुरक्षा",
+        prompt: "मेरी फसल के रोग के लिए कौन सी प्रमाणित दवा सुरक्षित है और इसका छिड़काव कैसे करें?"
+      },
+      {
+        icon: "🌿",
+        crop: "auto",
+        title: "जैविक उपाय (Organic Solutions)",
+        desc: "नीम, ट्राइकोडर्मा और प्राकृतिक देखभाल",
+        prompt: "रासायनिक दवा के बिना फसल को बचाने के लिए कौन से जैविक और प्राकृतिक तरीके मदद करेंगे?"
       },
       {
         icon: "🌦️",
         crop: "auto",
-        title: "आज के मौसम में मुझे क्या करना चाहिए?",
-        desc: "छिड़काव सुरक्षा, बारिश और सिंचाई सलाह",
+        title: "मौसम (Weather)",
+        desc: "छिड़काव सुरक्षा, बारिश और सिंचाई",
         prompt: "आज के मौसम के अनुसार छिड़काव और सिंचाई के लिए मुझे क्या करना चाहिए?"
+      },
+      {
+        icon: "🧪",
+        crop: "auto",
+        title: "मिट्टी रिपोर्ट (Soil Reports)",
+        desc: "NPK, pH और संतुलित खाद योजना",
+        prompt: "मेरी मिट्टी जांच रिपोर्ट का विश्लेषण करें और संतुलित खाद प्रबंधन बताएं।"
       },
       {
         icon: "🌾",
         crop: "auto",
-        title: "मेरी फसल की पैदावार बढ़ाने में मदद करें।",
-        desc: "अवस्था-वार पोषण और उपज सुधार",
-        prompt: "मेरी फसल की पैदावार बढ़ाने के लिए व्यावहारिक कृषि सलाह दें।"
-      },
-      {
-        icon: "💰",
-        crop: "auto",
-        title: "मेरी खेती की लागत और मुनाफा आंकें।",
-        desc: "खेती का बजट, लागत और अनुमानित लाभ",
-        prompt: "इस मौसम के लिए मेरी खेती की लागत और मुनाफे का अनुमान लगाएं।"
+        action: "farm_profile",
+        title: "मेरा खेत (My Farm)",
+        desc: "फसल, रकबा और बुवाई की तारीख सहेजें",
+        prompt: "मेरे खेत की जानकारी दिखाएं या अपडेट करें।"
       }
     ],
 
@@ -575,6 +613,7 @@ export const translations = {
     districtLabel: "ज़िला",
     primaryCropLabel: "मुख्य फसल",
     varietyLabel: "फसल की किस्म (वैकल्पिक)",
+    sowingDateLabel: "बुवाई की तारीख (वैकल्पिक)",
     farmSizeLabel: "खेत का आकार (एकड़)",
     soilTypeLabel: "मिट्टी का प्रकार",
     irrigationLabel: "सिंचाई का तरीका",

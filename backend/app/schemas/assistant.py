@@ -153,6 +153,12 @@ class ConversationThreadSummarySchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ConversationThreadRenameRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    client_key: Optional[str] = None
+    client_session_key: Optional[str] = None
+
+
 class ConversationThreadDetailSchema(BaseModel):
     id: int
     session_id: str

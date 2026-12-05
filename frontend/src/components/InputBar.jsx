@@ -100,6 +100,11 @@ export default function InputBar({
         )}
 
         <div className="claude-input-box">
+          {isLoading && hasAttachments && (
+            <div style={{ padding: '0.35rem 0.75rem 0', fontSize: '0.76rem', color: 'var(--accent-green)', fontWeight: 600 }}>
+              ⏳ {t.uploadPreparing}
+            </div>
+          )}
           {/* Unified Multimodal Attachment Chips Strip */}
           {hasAttachments && (
             <div className="attachment-chips-strip">

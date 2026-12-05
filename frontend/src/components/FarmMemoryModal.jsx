@@ -173,6 +173,17 @@ export default function FarmMemoryModal({
                   />
                 </div>
                 <div className="memory-field">
+                  <label>{t.sowingDateLabel}</label>
+                  <input
+                    type="date"
+                    value={form.sowing_date || ''}
+                    onChange={(e) => setForm({ ...form, sowing_date: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="memory-grid-2">
+                <div className="memory-field">
                   <label>{t.farmSizeLabel}</label>
                   <input
                     type="number"
@@ -183,9 +194,6 @@ export default function FarmMemoryModal({
                     placeholder="2.5"
                   />
                 </div>
-              </div>
-
-              <div className="memory-grid-2">
                 <div className="memory-field">
                   <label>{t.soilTypeLabel}</label>
                   <select

@@ -457,6 +457,48 @@ ONION_PATHOLOGY_KNOWLEDGE: Dict[str, Dict[str, Any]] = {
     },
 }
 
+SOYBEAN_PATHOLOGY_KNOWLEDGE: Dict[str, Dict[str, Any]] = {
+    "Healthy": {
+        "disease_name_en": "Healthy Soybean Foliage",
+        "disease_name_mr": "निरोगी सोयाबीन पीक",
+        "pathogen_type": "Healthy / No Pathogen Detected",
+        "authoritative_source": "ICAR-IISR / MPKV Rahuri",
+        "phi_days": 0,
+        "symptoms_en": "Leaves appear uniform green without pest chewing holes or defoliation.",
+        "symptoms_mr": "पाने हिरवीगार व निरोगी दिसत आहेत; किडीने कुरतडलेली छिद्रे नाहीत.",
+        "cultural_en": "No chemical spray needed. Continue scouting every 4-5 days and keep bunds weed-free.",
+        "cultural_mr": "कोणत्याही फवारणीची गरज नाही. दर ४-५ दिवसांनी शेताची पाहणी करा आणि बांध स्वच्छ ठेवा.",
+        "chemical_en": "No chemical treatment required for healthy foliage.",
+        "chemical_mr": "निरोगी पिकासाठी रासायनिक फवारणीची गरज नाही.",
+    },
+    "Caterpillar": {
+        "disease_name_en": "Soybean Leaf-Eating Caterpillar Damage",
+        "disease_name_mr": "सोयाबीनवरील पाने खाणारी अळी",
+        "pathogen_type": "Insect Pest (Defoliating Caterpillar)",
+        "authoritative_source": "ICAR-IISR / MPKV Rahuri / CIBRC",
+        "phi_days": 14,
+        "symptoms_en": "Chewed leaf margins, irregular holes, or skeletonized leaves caused by foliar caterpillars.",
+        "symptoms_mr": "पानांच्या कडा कुरतडलेल्या, अनियमित छिद्रे किंवा पानांची जाळी झालेली दिसते.",
+        "cultural_en": "Collect egg masses and early larvae, install pheromone traps (4-5/acre) and bird perches, or spray NSKE 5% / Bacillus thuringiensis.",
+        "cultural_mr": "अंड्यांचे पुंजके व लहान अळ्या हाताने नष्ट करा; एकरी ४-५ कामगंध सापळे व पक्षी थांबे लावा; ५% निंबोळी अर्क फवारा.",
+        "chemical_en": f"If above ETL, consult KVK for CIBRC-approved Chlorantraniliprole 18.5% SC @ 0.3 ml/L or Emamectin Benzoate 5% SG @ 0.4 g/L. PHI: 14 days. {PPE_NOTICE_EN}",
+        "chemical_mr": f"आर्थिक नुकसानीच्या पातळीवर असल्यास KVK सल्ल्याने क्लोरअँट्रानिलिप्रोल १८.५% एससी ०.३ मिली/लिटर किंवा इमामेक्टिन बेंझोएट ५% एसजी ०.४ ग्रॅम/लिटर फवारा. PHI: १४ दिवस. {PPE_NOTICE_MR}",
+    },
+    "Diabrotica_speciosa": {
+        "disease_name_en": "Soybean Leaf Beetle Damage",
+        "disease_name_mr": "सोयाबीनवरील पाने कुरतडणारे भुंगेरे",
+        "pathogen_type": "Insect Pest (Leaf Beetle)",
+        "authoritative_source": "ICAR-IISR / MPKV Rahuri",
+        "phi_days": 7,
+        "symptoms_en": "Small rounded shot-holes on soybean leaves caused by leaf-feeding beetles.",
+        "symptoms_mr": "सोयाबीनच्या पानांवर भुंगेऱ्यांनी पाडलेली लहान गोल छिद्रे दिसतात.",
+        "cultural_en": "Scout in morning hours, clear border weeds, and spray Neem oil (1500 ppm) @ 5 ml/L for mild feeding.",
+        "cultural_mr": "सकाळच्या वेळी शेताची पाहणी करा, बांधावरील तण काढा आणि निंबोळी अर्क (१५०० पीपीएम) ५ मिली/लिटर फवारा.",
+        "chemical_en": "Avoid unnecessary sprays for mild beetle feeding; consult your nearest KVK if defoliation exceeds 20%.",
+        "chemical_mr": "सुरुवातीच्या प्रादुर्भावावर अनावश्यक रासायनिक फवारणी टाळा; नुकसान २०% पेक्षा जास्त असल्यास KVK चा सल्ला घ्या.",
+    },
+}
+
 UNKNOWN_PATHOLOGY_KNOWLEDGE: Dict[str, Any] = {
     "disease_name_en": "Uncertain / Unrecognized Symptoms",
     "disease_name_mr": "अनिश्चित / अपरिचित लक्षणे",
@@ -521,6 +563,7 @@ class DiagnosticService:
         "sugarcane": "models/sugarcane/efficientnet_b0/pipeline_trained/best_model.pth",
         "tomato": "models/tomato/mobilenet_v3/best_model.pth",
         "onion": "models/onion/mobilenet_v3/best_model.pth",
+        "soybean": "models/soybean/mobilenet_v3/best_model.pth",
     }
 
     def check_crop_support(self, crop_name: str) -> str:
@@ -582,6 +625,8 @@ class DiagnosticService:
             knowledge = ONION_PATHOLOGY_KNOWLEDGE.get(lookup_key)
         elif "sugarcane" in crop_lower:
             knowledge = SUGARCANE_PATHOLOGY_KNOWLEDGE.get(predicted_class)
+        elif "soybean" in crop_lower:
+            knowledge = SOYBEAN_PATHOLOGY_KNOWLEDGE.get(predicted_class)
 
         unmapped_class = knowledge is None
         if unmapped_class:

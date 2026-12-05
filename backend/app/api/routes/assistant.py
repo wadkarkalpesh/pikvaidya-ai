@@ -37,6 +37,7 @@ from app.schemas.assistant import (
     ChatQueryResponse,
     ConversationMessageSchema,
     ConversationThreadDetailSchema,
+    ConversationThreadRenameRequest,
     ConversationThreadSummarySchema,
     FarmerMemoryResponse,
     FarmerMemoryUpdateRequest,
@@ -376,6 +377,66 @@ def get_conversation_thread(
         created_at=thread.created_at,
         updated_at=thread.updated_at,
         messages=[ConversationMessageSchema.model_validate(m) for m in messages],
+    )
+
+
+@router.patch(
+    "/threads/{session_id}",
+    response_model=ConversationThreadSummarySchema,
+    summary="Rename Conversation Thread",
+)
+def rename_conversation_thread(
+    session_id: str,
+    payload: ConversationThreadRenameRequest,
+    client_key: Optional[str] = Query(None, description="Anonymous client session key"),
+    client_session_key: Optional[str] = Query(None, description="Alias for client_key"),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Renames a conversation thread after verifying ownership."""
+    thread = (
+        db.query(ConversationThread)
+        .filter(ConversationThread.session_id == session_id)
+        .first()
+    )
+    if not thread:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation thread not found.",
+        )
+
+    _verify_thread_access(
+        thread,
+        current_user,
+        client_key or client_session_key or payload.client_key or payload.client_session_key,
+    )
+    cleaned_title = payload.title.strip()
+    if not cleaned_title:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Conversation title cannot be empty.",
+        )
+    thread.title = cleaned_title[:120]
+    db.add(thread)
+    db.commit()
+    db.refresh(thread)
+    msg_count = (
+        db.query(func.count(ConversationMessage.id))
+        .filter(ConversationMessage.thread_id == thread.id)
+        .scalar()
+        or 0
+    )
+    return ConversationThreadSummarySchema(
+        id=thread.id,
+        session_id=thread.session_id,
+        title=thread.title,
+        language=thread.language,
+        active_crop=thread.active_crop,
+        active_disease=thread.active_disease,
+        active_farm_id=thread.active_farm_id,
+        message_count=int(msg_count),
+        created_at=thread.created_at,
+        updated_at=thread.updated_at,
     )
 
 

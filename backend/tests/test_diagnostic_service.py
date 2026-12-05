@@ -23,6 +23,7 @@ def test_service_check_crop_support_success():
     assert diagnostic_service.check_crop_support("Tomato Hybrid") == "tomato"
     assert diagnostic_service.check_crop_support("onion") == "onion"
     assert diagnostic_service.check_crop_support("Nashik Red Onion") == "onion"
+    assert diagnostic_service.check_crop_support("Soybean") == "soybean"
 
 
 def test_service_check_crop_support_unsupported():
@@ -34,7 +35,7 @@ def test_service_check_crop_support_unsupported():
         diagnostic_service.check_crop_support("Wheat")
 
     with pytest.raises(UnsupportedCropError):
-        diagnostic_service.check_crop_support("Soybean")
+        diagnostic_service.check_crop_support("Rice")
 
 
 def test_service_evaluate_high_confidence_healthy():

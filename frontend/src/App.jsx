@@ -25,6 +25,7 @@ import {
   listThreads,
   loadThreadMessages,
   saveThreadLocally,
+  renameThread,
   removeThread,
   fetchFarmMemory,
   saveFarmMemory
@@ -892,6 +893,10 @@ export default function App() {
           });
         }}
         onSelectThread={handleSelectThread}
+        onRenameThread={async (sid, newTitle) => {
+          await renameThread(sid, newTitle);
+          setThreads((prev) => prev.map((th) => (th.session_id === sid ? { ...th, title: newTitle } : th)));
+        }}
         onDeleteThread={handleDeleteThread}
         onNewChat={handleNewChat}
         memory={memory}
@@ -976,7 +981,13 @@ export default function App() {
                         key={idx}
                         type="button"
                         className="suggestion-card"
-                        onClick={() => handleSend(sug.prompt, sug.crop)}
+                        onClick={() => {
+                          if (sug.action === 'farm_profile') {
+                            setShowMemoryModal(true);
+                          } else {
+                            handleSend(sug.prompt, sug.crop);
+                          }
+                        }}
                       >
                         <span className="suggestion-icon">{sug.icon}</span>
                         <div className="suggestion-title">{sug.title}</div>

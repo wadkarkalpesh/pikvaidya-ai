@@ -12,7 +12,9 @@ import {
   Bookmark,
   X,
   LogIn,
-  LogOut
+  LogOut,
+  Pencil,
+  Check
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -27,6 +29,7 @@ export default function Sidebar({
   pinnedIds = [],
   onTogglePinThread,
   onSelectThread,
+  onRenameThread,
   onDeleteThread,
   onNewChat,
   memory,
@@ -37,6 +40,8 @@ export default function Sidebar({
   onCloseMobile
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
 
   const handleAfterClick = (fn) => {
     if (fn) fn();
@@ -63,47 +68,96 @@ export default function Sidebar({
 
   const renderThreadRow = (thread, isPinned) => {
     const isActive = thread.session_id === activeSessionId;
+    const isEditing = editingId === thread.session_id;
+    const commitRename = () => {
+      const cleaned = editTitle.trim();
+      if (cleaned && onRenameThread) {
+        onRenameThread(thread.session_id, cleaned);
+      }
+      setEditingId(null);
+    };
     return (
       <div
         key={thread.session_id}
         className={`thread-row ${isActive ? 'active' : ''}`}
       >
-        <button
-          type="button"
-          className={`history-item-btn ${isActive ? 'active' : ''}`}
-          onClick={() => handleAfterClick(() => onSelectThread(thread.session_id))}
-        >
-          <div className="history-left">
-            <MessageSquare size={14} className="thread-icon" />
-            <span className="thread-title-text">{thread.title}</span>
+        {isEditing ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', width: '100%', padding: '0.25rem 0.35rem' }}>
+            <input
+              type="text"
+              className="sidebar-search-input"
+              style={{ flex: 1, padding: '0.25rem 0.45rem', fontSize: '0.8rem' }}
+              value={editTitle}
+              maxLength={120}
+              autoFocus
+              onChange={(e) => setEditTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitRename();
+                if (e.key === 'Escape') setEditingId(null);
+              }}
+            />
+            <button type="button" className="thread-pin-btn" onClick={commitRename} title={t.save} aria-label={t.save}>
+              <Check size={13} />
+            </button>
+            <button type="button" className="thread-delete-btn" onClick={() => setEditingId(null)} title={t.cancel} aria-label={t.cancel}>
+              <X size={13} />
+            </button>
           </div>
-        </button>
-        {onTogglePinThread && (
-          <button
-            type="button"
-            className={`thread-pin-btn ${isPinned ? 'pinned' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTogglePinThread(thread.session_id);
-            }}
-            title={isPinned ? t.unpinChat : t.pinChat}
-            aria-label={isPinned ? t.unpinChat : t.pinChat}
-          >
-            <Bookmark size={12} fill={isPinned ? 'currentColor' : 'none'} />
-          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`history-item-btn ${isActive ? 'active' : ''}`}
+              onClick={() => handleAfterClick(() => onSelectThread(thread.session_id))}
+            >
+              <div className="history-left">
+                <MessageSquare size={14} className="thread-icon" />
+                <span className="thread-title-text">{thread.title}</span>
+              </div>
+            </button>
+            {onRenameThread && (
+              <button
+                type="button"
+                className="thread-pin-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingId(thread.session_id);
+                  setEditTitle(thread.title || '');
+                }}
+                title={t.renameChat}
+                aria-label={t.renameChat}
+              >
+                <Pencil size={12} />
+              </button>
+            )}
+            {onTogglePinThread && (
+              <button
+                type="button"
+                className={`thread-pin-btn ${isPinned ? 'pinned' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePinThread(thread.session_id);
+                }}
+                title={isPinned ? t.unpinChat : t.pinChat}
+                aria-label={isPinned ? t.unpinChat : t.pinChat}
+              >
+                <Bookmark size={12} fill={isPinned ? 'currentColor' : 'none'} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="thread-delete-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteThread(thread.session_id);
+              }}
+              title={t.deleteChat}
+              aria-label={t.deleteChat}
+            >
+              <Trash2 size={13} />
+            </button>
+          </>
         )}
-        <button
-          type="button"
-          className="thread-delete-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDeleteThread(thread.session_id);
-          }}
-          title={t.deleteChat}
-          aria-label={t.deleteChat}
-        >
-          <Trash2 size={13} />
-        </button>
       </div>
     );
   };

@@ -2059,6 +2059,18 @@
     },
     {
       "path": "/api/v1/assistant/threads/{session_id}",
+      "name": "rename_conversation_thread",
+      "methods": [
+        "PATCH"
+      ],
+      "tags": [
+        "Agricultural RAG Assistant"
+      ],
+      "summary": "Rename Conversation Thread",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/assistant/threads/{session_id}",
       "name": "delete_conversation_thread",
       "methods": [
         "DELETE"
