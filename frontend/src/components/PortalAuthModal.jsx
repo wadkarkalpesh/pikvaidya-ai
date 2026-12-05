@@ -1,8 +1,19 @@
-import React, { useState } from 'react';
-import { X, LogIn, UserPlus, KeyRound, CheckCircle2, Sprout } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, LogIn, UserPlus, KeyRound, CheckCircle2, Sprout, Link2, Unlink } from 'lucide-react';
 
-export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, lang = 'en' }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
+      <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+    </svg>
+  );
+}
+
+export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, authUser = null, lang = 'en' }) {
+  const [mode, setMode] = useState(authUser ? 'account' : 'login'); // 'login' | 'register' | 'forgot' | 'reset' | 'account'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
@@ -12,8 +23,72 @@ export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, lang =
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError('');
+    setInfo('');
+    setMode(authUser ? 'account' : 'login');
+    fetch('/api/v1/auth/google/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.enabled === 'boolean') {
+          setGoogleEnabled(data.enabled);
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, authUser]);
 
   if (!isOpen) return null;
+
+  const startGoogleOAuth = async (isLinking = false) => {
+    setError('');
+    setInfo('');
+    setGoogleLoading(true);
+    try {
+      const redirectUri = encodeURIComponent(`${window.location.origin}/auth/google/callback`);
+      const endpoint = isLinking
+        ? `/api/v1/auth/google/link/start?redirect_uri=${redirectUri}`
+        : `/api/v1/auth/google/login?redirect_uri=${redirectUri}`;
+      const token = localStorage.getItem('pikvaidya_token');
+      const res = await fetch(endpoint, {
+        method: isLinking ? 'POST' : 'GET',
+        headers: isLinking && token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Unable to start Google Sign-In.');
+      }
+      window.location.assign(data.authorization_url);
+    } catch (err) {
+      setError(err.message || 'Google Sign-In unavailable.');
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleUnlinkGoogle = async () => {
+    setError('');
+    setInfo('');
+    setGoogleLoading(true);
+    try {
+      const token = localStorage.getItem('pikvaidya_token');
+      const res = await fetch('/api/v1/auth/google/unlink', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to disconnect Google.');
+      localStorage.setItem('pikvaidya_user', JSON.stringify(data));
+      if (onAuthSuccess) onAuthSuccess(data, token);
+      setInfo('Google Sign-In disconnected from your account.');
+    } catch (err) {
+      setError(err.message || 'Unable to disconnect Google.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,6 +113,10 @@ export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, lang =
         const me = meRes.ok ? await meRes.json() : { email, role: data.role || 'FARMER' };
         localStorage.setItem('pikvaidya_user', JSON.stringify(me));
         if (onAuthSuccess) onAuthSuccess(me, data.access_token);
+        if (data.portal_redirect && data.portal_redirect !== '/' && window.location.pathname === '/') {
+          window.location.assign(data.portal_redirect);
+          return;
+        }
         onClose();
       } else if (mode === 'register') {
         const res = await fetch('/api/v1/auth/register', {
@@ -102,6 +181,7 @@ export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, lang =
               {mode === 'register' && 'Create Farmer Account'}
               {mode === 'forgot' && 'Recover Account'}
               {mode === 'reset' && 'Reset Password'}
+              {mode === 'account' && 'Account & Connected Sign-In'}
             </h3>
           </div>
           <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">
@@ -118,68 +198,131 @@ export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, lang =
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="memory-form">
-            {mode === 'register' && (
-              <>
-                <div className="memory-field">
-                  <label>Full Name</label>
-                  <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ramesh Patil" />
+          {mode === 'account' && authUser ? (
+            <div className="memory-form" style={{ gap: '0.85rem' }}>
+              <div style={{ padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>{authUser.name}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{authUser.email}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                  Role: {authUser.role} · Provider: {authUser.auth_provider || 'local'}
                 </div>
-                <div className="memory-grid-2">
-                  <div className="memory-field">
-                    <label>Mobile Number (10-digit)</label>
-                    <input type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="9822012345" />
-                  </div>
-                  <div className="memory-field">
-                    <label>Preferred Language</label>
-                    <select value={prefLang} onChange={(e) => setPrefLang(e.target.value)}>
-                      <option value="mr">मराठी (Marathi)</option>
-                      <option value="hi">हिन्दी (Hindi)</option>
-                      <option value="en">English</option>
-                    </select>
-                  </div>
+              </div>
+
+              {authUser.google_linked ? (
+                <button
+                  type="button"
+                  className="google-oauth-btn"
+                  disabled={googleLoading}
+                  onClick={handleUnlinkGoogle}
+                >
+                  <Unlink size={16} />
+                  <span>{googleLoading ? 'Disconnecting...' : 'Disconnect Google Sign-In'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="google-oauth-btn"
+                  disabled={googleLoading || !googleEnabled}
+                  onClick={() => startGoogleOAuth(true)}
+                >
+                  <GoogleLogo />
+                  <span>{googleLoading ? 'Connecting...' : 'Connect Google Account'}</span>
+                  <Link2 size={14} style={{ marginLeft: 'auto', opacity: 0.7 }} />
+                </button>
+              )}
+              {!googleEnabled && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  Google OAuth client credentials are not configured on this server yet.
                 </div>
-              </>
-            )}
+              )}
+            </div>
+          ) : (
+            <>
+              {(mode === 'login' || mode === 'register') && (
+                <>
+                  <button
+                    type="button"
+                    className="google-oauth-btn"
+                    disabled={googleLoading || loading || !googleEnabled}
+                    onClick={() => startGoogleOAuth(false)}
+                    title={googleEnabled ? 'Continue with Google' : 'Google Sign-In requires server OAuth configuration'}
+                  >
+                    <GoogleLogo />
+                    <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
+                  </button>
+                  {!googleEnabled && (
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '0.3rem' }}>
+                      Google Sign-In is disabled until `GOOGLE_CLIENT_ID` is configured on the backend.
+                    </div>
+                  )}
+                  <div className="auth-divider"><span>or continue with email</span></div>
+                </>
+              )}
 
-            {mode !== 'reset' && (
-              <div className="memory-field">
-                <label>Email</label>
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="farmer@example.com" />
+              <form onSubmit={handleSubmit} className="memory-form">
+                {mode === 'register' && (
+                  <>
+                    <div className="memory-field">
+                      <label>Full Name</label>
+                      <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ramesh Patil" />
+                    </div>
+                    <div className="memory-grid-2">
+                      <div className="memory-field">
+                        <label>Mobile Number (10-digit)</label>
+                        <input type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="9822012345" />
+                      </div>
+                      <div className="memory-field">
+                        <label>Preferred Language</label>
+                        <select value={prefLang} onChange={(e) => setPrefLang(e.target.value)}>
+                          <option value="mr">मराठी (Marathi)</option>
+                          <option value="hi">हिन्दी (Hindi)</option>
+                          <option value="en">English</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {mode !== 'reset' && (
+                  <div className="memory-field">
+                    <label>Email</label>
+                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="farmer@example.com" />
+                  </div>
+                )}
+
+                {mode === 'reset' && (
+                  <div className="memory-field">
+                    <label>Reset Token</label>
+                    <input type="text" required value={resetToken} onChange={(e) => setResetToken(e.target.value)} />
+                  </div>
+                )}
+
+                {mode !== 'forgot' && (
+                  <div className="memory-field">
+                    <label>{mode === 'reset' ? 'New Password (min 6 chars + digit)' : 'Password'}</label>
+                    <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••" />
+                  </div>
+                )}
+
+                <button type="submit" className="memory-save-btn" style={{ width: '100%', justifyContent: 'center' }} disabled={loading || googleLoading}>
+                  {mode === 'login' && <><LogIn size={15} /> <span>{loading ? 'Signing in...' : 'Sign In'}</span></>}
+                  {mode === 'register' && <><UserPlus size={15} /> <span>{loading ? 'Creating...' : 'Register'}</span></>}
+                  {(mode === 'forgot' || mode === 'reset') && <><KeyRound size={15} /> <span>{loading ? 'Processing...' : 'Submit'}</span></>}
+                </button>
+              </form>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.85rem', fontSize: '0.8rem' }}>
+                {mode === 'login' ? (
+                  <>
+                    <button type="button" className="topbar-btn" onClick={() => { setMode('register'); setError(''); }}>Create Account</button>
+                    <button type="button" className="topbar-btn" onClick={() => { setMode('forgot'); setError(''); }}>Forgot Password?</button>
+                  </>
+                ) : (
+                  <button type="button" className="topbar-btn" onClick={() => { setMode('login'); setError(''); }}>Back to Sign In</button>
+                )}
               </div>
-            )}
-
-            {mode === 'reset' && (
-              <div className="memory-field">
-                <label>Reset Token</label>
-                <input type="text" required value={resetToken} onChange={(e) => setResetToken(e.target.value)} />
-              </div>
-            )}
-
-            {mode !== 'forgot' && (
-              <div className="memory-field">
-                <label>{mode === 'reset' ? 'New Password (min 6 chars + digit)' : 'Password'}</label>
-                <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••" />
-              </div>
-            )}
-
-            <button type="submit" className="memory-save-btn" style={{ width: '100%', justifyContent: 'center' }} disabled={loading}>
-              {mode === 'login' && <><LogIn size={15} /> <span>{loading ? 'Signing in...' : 'Sign In'}</span></>}
-              {mode === 'register' && <><UserPlus size={15} /> <span>{loading ? 'Creating...' : 'Register'}</span></>}
-              {(mode === 'forgot' || mode === 'reset') && <><KeyRound size={15} /> <span>{loading ? 'Processing...' : 'Submit'}</span></>}
-            </button>
-          </form>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.85rem', fontSize: '0.8rem' }}>
-            {mode === 'login' ? (
-              <>
-                <button type="button" className="topbar-btn" onClick={() => { setMode('register'); setError(''); }}>Create Account</button>
-                <button type="button" className="topbar-btn" onClick={() => { setMode('forgot'); setError(''); }}>Forgot Password?</button>
-              </>
-            ) : (
-              <button type="button" className="topbar-btn" onClick={() => { setMode('login'); setError(''); }}>Back to Sign In</button>
-            )}
-          </div>
+            </>
+          )}
         </div>
       </div>
     </div>

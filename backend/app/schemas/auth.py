@@ -7,6 +7,8 @@ class Token(BaseModel):
     refresh_token: Optional[str] = None
     token_type: str = "bearer"
     role: Optional[str] = None
+    portal_redirect: Optional[str] = None
+    mfa_required: bool = False
 
 
 class TokenPayload(BaseModel):
@@ -29,3 +31,22 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=8)
     new_password: str = Field(..., min_length=6)
+
+
+class GoogleStatusResponse(BaseModel):
+    enabled: bool
+    redirect_uri: str
+
+
+class GoogleAuthStartResponse(BaseModel):
+    authorization_url: str
+    state: str
+    expires_in: int = 600
+
+
+class GoogleCallbackRequest(BaseModel):
+    code: Optional[str] = None
+    state: Optional[str] = None
+    redirect_uri: Optional[str] = None
+    error: Optional[str] = None
+    error_description: Optional[str] = None

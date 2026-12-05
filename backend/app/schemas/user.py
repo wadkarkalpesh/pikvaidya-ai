@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, computed_field, field_validator
 from app.models.user import UserRole
 
 
@@ -75,7 +75,15 @@ class UserResponse(BaseModel):
     role: UserRole
     is_active: bool
     is_verified: bool = False
+    auth_provider: str = "local"
+    mfa_enabled: bool = False
+    google_linked_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def google_linked(self) -> bool:
+        return self.google_linked_at is not None or "google" in (self.auth_provider or "")
 
     model_config = ConfigDict(from_attributes=True)

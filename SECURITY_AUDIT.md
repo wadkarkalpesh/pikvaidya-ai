@@ -121,8 +121,8 @@ Diagnostic image uploads pass through `StorageService.validate_upload_content()`
 
 The following gaps were directly observed in the repository and **must** be addressed prior to multi-tenant public production:
 
-1. **No Centralized Log Redaction Filter (`backend/app/core/logging.py` absent):**
-   - Unlike earlier documentation claims, `backend/app/core/logging.py` does not exist in the codebase. Standard Python/Uvicorn loggers are used without a centralized filter stripping JWTs, API keys, phone numbers, or PII from structured logs.
+1. **Centralized Log Redaction Filter (`backend/app/core/logging.py` — RESOLVED):**
+   - `PIIRedactionFilter` is attached at startup in `backend/app/main.py` and scrubs JWTs, passwords, `client_secret`, `id_token`, `code_verifier`, OAuth query codes/states, emails, and Indian mobile numbers.
 2. **Unauthenticated `/uploads` Static Mount (`backend/app/main.py`):**
    - `app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")` serves uploaded foliar images and Grad-CAM heatmaps directly without per-request JWT verification. While filenames use random 32-hex UUIDv4 tokens, anyone holding a direct URL can fetch the file. Replace with an authenticated download endpoint or signed time-limited URLs before production.
 3. **Placeholder Credentials in `docker-compose.yml`:**
@@ -131,3 +131,26 @@ The following gaps were directly observed in the repository and **must** be addr
    - `SlidingWindowRateLimiter` (`backend/app/core/rate_limit.py`) stores counters in per-process memory. Running multiple Uvicorn/Gunicorn workers multiplies effective rate limits per IP unless replaced by a shared Redis backend.
 5. **Intentionally Public Ephemeral Screening Endpoints:**
    - `POST /api/v1/diagnose/predict`, `POST /api/crop-health/predict`, `POST /api/v1/multimodal/predict`, `POST /api/v1/soil/analyze`, `POST /api/v1/soil/upload-report`, and `POST /api/v1/yield/estimate` allow unauthenticated usage for frictionless farmer screening and are bounded by rate limits and input validation rather than JWT auth.
+
+---
+
+## 8. Google OAuth 2.0 / OpenID Connect Setup & API Reference
+
+### 8.1 Authentication Endpoints
+- `GET /api/v1/auth/google/status` — Returns `{enabled, redirect_uri}` (never exposes `GOOGLE_CLIENT_SECRET`).
+- `GET /api/v1/auth/google/login` — Validates `redirect_uri` against `GOOGLE_ALLOWED_REDIRECT_URIS`, generates PKCE `S256` challenge and DB-backed single-use CSRF `state` (`OAuthStateToken`, 10-minute TTL), returns `{authorization_url, state, expires_in}`.
+- `POST /api/v1/auth/google/link/start` — Authenticated endpoint to start Google account linking (`flow_type="link"`).
+- `POST /api/v1/auth/google/callback` — Validates `state`, exchanges `code` + `code_verifier`, verifies Google ID token (`iss`, `aud`, signature, `exp`, `email_verified=True`) via `google-auth`, links/registers `FARMER` by default, enforces privileged MFA checks, sets `HttpOnly; SameSite=Lax` refresh cookie, and returns PikVaidya JWT + refresh token + `portal_redirect`.
+- `POST /api/v1/auth/google/unlink` — Authenticated endpoint to disconnect Google Sign-In (requires a local `password_hash` to prevent account lockout).
+
+### 8.2 Google Cloud Console Configuration
+1. Open **Google Cloud Console → APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application**.
+2. Add **Authorized JavaScript origins**:
+   - Local Vite dev: `http://localhost:5173`, `http://127.0.0.1:5173`
+   - Local Docker/Nginx: `http://localhost:3000`, `http://127.0.0.1:3000`
+   - Production: `https://<your-production-domain>`
+3. Add **Authorized redirect URIs**:
+   - Local Vite dev: `http://localhost:5173/auth/google/callback`, `http://127.0.0.1:5173/auth/google/callback`
+   - Local Docker/Nginx: `http://localhost:3000/auth/google/callback`, `http://127.0.0.1:3000/auth/google/callback`
+   - Production: `https://<your-production-domain>/auth/google/callback`
+4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `GOOGLE_ALLOWED_REDIRECT_URIS` in `backend/.env` (never in frontend code or Git).

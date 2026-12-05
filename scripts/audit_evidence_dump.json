@@ -1506,6 +1506,66 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/auth/google/status",
+      "name": "google_oauth_status",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/google/login",
+      "name": "google_login_start",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/google/link/start",
+      "name": "google_link_start",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/google/callback",
+      "name": "google_oauth_callback",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/google/unlink",
+      "name": "google_unlink_account",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/farmer/profile",
       "name": "get_farmer_profile",
       "methods": [
@@ -2928,6 +2988,7 @@
     "background_jobs",
     "farmer_memories",
     "farms",
+    "oauth_state_tokens",
     "password_reset_tokens",
     "refresh_tokens",
     "conversation_threads",

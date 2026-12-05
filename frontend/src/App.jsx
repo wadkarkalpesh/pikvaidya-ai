@@ -1231,6 +1231,7 @@ export default function App() {
       <PortalAuthModal
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
+        authUser={authUser}
         lang={lang}
         onAuthSuccess={(u) => {
           setAuthUser(u);

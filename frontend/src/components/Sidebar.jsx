@@ -225,7 +225,15 @@ export default function Sidebar({
         {/* Farmer Account Sign-In / Logout */}
         {authUser ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>👤 {authUser.name || authUser.email}</span>
+            <button
+              type="button"
+              className="topbar-btn"
+              style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '175px', justifyContent: 'flex-start', padding: '0.2rem 0.35rem' }}
+              onClick={() => handleAfterClick(onOpenAuthModal)}
+              title="Account & Connected Google Sign-In"
+            >
+              👤 {authUser.name || authUser.email}
+            </button>
             <button type="button" className="topbar-btn" onClick={onLogout} title="Logout" aria-label="Logout">
               <LogOut size={13} />
             </button>

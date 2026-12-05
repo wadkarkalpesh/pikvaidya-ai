@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+import secrets
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -14,15 +17,27 @@ from app.core.security import (
 from app.db.session import get_db
 from app.dependencies import get_current_active_user
 from app.models.audit_log import AuditLog
-from app.models.auth_tokens import RefreshToken, PasswordResetToken
-from app.models.user import User, UserRole
+from app.models.auth_tokens import OAuthStateToken, RefreshToken, PasswordResetToken
+from app.models.user import User, UserRole, ADMIN_PORTAL_ROLES, TECHNICAL_PORTAL_ROLES
 from app.schemas.auth import (
     Token,
     RefreshTokenRequest,
     ForgotPasswordRequest,
     ResetPasswordRequest,
+    GoogleStatusResponse,
+    GoogleAuthStartResponse,
+    GoogleCallbackRequest,
 )
 from app.schemas.user import UserCreate, UserResponse, FarmerProfileUpdate, _validate_strong_password
+from app.services.google_oauth_service import (
+    build_authorization_url,
+    exchange_code_for_tokens,
+    generate_pkce_pair,
+    is_google_oauth_configured,
+    portal_redirect_for_role,
+    validate_redirect_uri,
+    verify_google_id_token,
+)
 
 router = APIRouter()
 
@@ -195,6 +210,7 @@ async def login(
         "refresh_token": raw_refresh,
         "token_type": "bearer",
         "role": user.role.value,
+        "portal_redirect": portal_redirect_for_role(user.role),
     }
 
 
@@ -248,11 +264,13 @@ def refresh_access_token(
         "refresh_token": new_raw,
         "token_type": "bearer",
         "role": user.role.value,
+        "portal_redirect": portal_redirect_for_role(user.role),
     }
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
 def logout(
+    response: Response,
     payload: RefreshTokenRequest | None = None,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
@@ -271,6 +289,7 @@ def logout(
             RefreshToken.user_id == current_user.id, RefreshToken.revoked == False
         ).update({"revoked": True})
     db.commit()
+    response.delete_cookie("pikvaidya_refresh_token", path="/")
     return {"status": "logged_out"}
 
 
@@ -359,4 +378,315 @@ def update_user_me(
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
+    return current_user
+
+
+def _set_refresh_cookie(response: Response, raw_refresh: str) -> None:
+    is_secure = settings.ENVIRONMENT.lower() in ("production", "staging")
+    response.set_cookie(
+        key="pikvaidya_refresh_token",
+        value=raw_refresh,
+        httponly=True,
+        secure=is_secure,
+        samesite="lax",
+        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        path="/",
+    )
+
+
+def _create_oauth_state(
+    db: Session,
+    redirect_uri: Optional[str],
+    flow_type: str = "login",
+    user_id: Optional[int] = None,
+) -> GoogleAuthStartResponse:
+    validated_redirect = validate_redirect_uri(redirect_uri)
+    raw_state = secrets.token_urlsafe(32)
+    code_verifier, code_challenge = generate_pkce_pair()
+    auth_url = build_authorization_url(
+        state=raw_state,
+        code_challenge=code_challenge,
+        redirect_uri=validated_redirect,
+    )
+    now = datetime.now(timezone.utc)
+    db.add(
+        OAuthStateToken(
+            state_hash=hash_token(raw_state),
+            code_verifier=code_verifier,
+            redirect_uri=validated_redirect,
+            flow_type=flow_type,
+            user_id=user_id,
+            expires_at=now + timedelta(minutes=10),
+            used=False,
+        )
+    )
+    db.commit()
+    return GoogleAuthStartResponse(
+        authorization_url=auth_url,
+        state=raw_state,
+        expires_in=600,
+    )
+
+
+@router.get("/google/status", response_model=GoogleStatusResponse)
+def google_oauth_status():
+    """Reports whether Google Sign-In is configured on the backend without exposing secrets."""
+    return GoogleStatusResponse(
+        enabled=is_google_oauth_configured(),
+        redirect_uri=settings.GOOGLE_REDIRECT_URI,
+    )
+
+
+@router.get(
+    "/google/login",
+    response_model=GoogleAuthStartResponse,
+    dependencies=[Depends(auth_rate_limiter.check)],
+)
+def google_login_start(
+    redirect_uri: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """Starts Google OAuth 2.0 / OIDC Authorization Code flow with PKCE and CSRF state."""
+    return _create_oauth_state(db=db, redirect_uri=redirect_uri, flow_type="login")
+
+
+@router.post(
+    "/google/link/start",
+    response_model=GoogleAuthStartResponse,
+    dependencies=[Depends(auth_rate_limiter.check)],
+)
+def google_link_start(
+    redirect_uri: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Starts Google account linking flow for an already-authenticated user."""
+    if current_user.google_sub:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A Google account is already linked to this user.",
+        )
+    return _create_oauth_state(
+        db=db,
+        redirect_uri=redirect_uri,
+        flow_type="link",
+        user_id=current_user.id,
+    )
+
+
+@router.post(
+    "/google/callback",
+    response_model=Token,
+    dependencies=[Depends(auth_rate_limiter.check)],
+)
+async def google_oauth_callback(
+    payload: GoogleCallbackRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Validates OAuth state, exchanges code+PKCE, verifies Google ID token, and issues PikVaidya tokens."""
+    client_ip = request.client.host if request.client else None
+
+    if payload.error:
+        _record_auth_audit(db, None, "GOOGLE_LOGIN_CANCELLED", f"error={payload.error}", client_ip)
+        msg = (
+            "Google Sign-In was cancelled or denied."
+            if payload.error == "access_denied"
+            else "Google Sign-In failed. Please try again."
+        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+
+    if not payload.code or not payload.state:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing OAuth authorization code or state.",
+        )
+
+    state_row = (
+        db.query(OAuthStateToken)
+        .filter(OAuthStateToken.state_hash == hash_token(payload.state))
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+    if not state_row or state_row.used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already-used OAuth state parameter.",
+        )
+
+    expires_at = state_row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        state_row.used = True
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OAuth state has expired. Please restart Google Sign-In.",
+        )
+
+    if payload.redirect_uri:
+        req_redirect = validate_redirect_uri(payload.redirect_uri)
+        if req_redirect.rstrip("/") != state_row.redirect_uri.rstrip("/"):
+            state_row.used = True
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="OAuth redirect_uri mismatch.",
+            )
+
+    # Mark state as consumed before external network call to prevent replay
+    state_row.used = True
+    db.commit()
+
+    token_resp = await exchange_code_for_tokens(
+        code=payload.code,
+        code_verifier=state_row.code_verifier,
+        redirect_uri=state_row.redirect_uri,
+    )
+    claims = verify_google_id_token(token_resp["id_token"])
+
+    if state_row.flow_type == "link":
+        target_user = db.query(User).filter(User.id == state_row.user_id).first()
+        if not target_user or not target_user.is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive.")
+        existing_sub_owner = db.query(User).filter(User.google_sub == claims["sub"]).first()
+        if existing_sub_owner and existing_sub_owner.id != target_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This Google account is already linked to another PikVaidya user.",
+            )
+        if target_user.email.strip().lower() != claims["email"].lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Google account email must match your PikVaidya account email to link.",
+            )
+        target_user.google_sub = claims["sub"]
+        target_user.is_verified = True
+        target_user.google_linked_at = now
+        target_user.auth_provider = "local+google" if target_user.password_hash else "google"
+        user = target_user
+        _record_auth_audit(db, user.id, "GOOGLE_ACCOUNT_LINKED", "User linked Google Sign-In", client_ip)
+    else:
+        user = db.query(User).filter(User.google_sub == claims["sub"]).first()
+        if not user:
+            user = db.query(User).filter(func.lower(User.email) == claims["email"].lower()).first()
+            if user:
+                if user.google_sub and user.google_sub != claims["sub"]:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Account is already linked to a different Google identity.",
+                    )
+                user.google_sub = claims["sub"]
+                user.is_verified = True
+                user.google_linked_at = now
+                user.auth_provider = "local+google" if user.password_hash else "google"
+                _record_auth_audit(
+                    db,
+                    user.id,
+                    "GOOGLE_ACCOUNT_LINKED",
+                    "Existing verified-email account linked to Google",
+                    client_ip,
+                )
+            else:
+                user = User(
+                    name=claims["name"],
+                    email=claims["email"],
+                    password_hash=None,
+                    google_sub=claims["sub"],
+                    auth_provider="google",
+                    google_linked_at=now,
+                    preferred_language="en",
+                    role=UserRole.FARMER,
+                    is_active=True,
+                    is_verified=True,
+                )
+                db.add(user)
+                db.flush()
+                _record_auth_audit(
+                    db,
+                    user.id,
+                    "GOOGLE_USER_REGISTERED",
+                    f"New farmer registered via Google (role={user.role.value})",
+                    client_ip,
+                )
+
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
+
+    privileged_roles = ADMIN_PORTAL_ROLES | TECHNICAL_PORTAL_ROLES
+    if user.role in privileged_roles and (settings.PRIVILEGED_MFA_REQUIRED or user.mfa_enabled):
+        _record_auth_audit(
+            db,
+            user.id,
+            "GOOGLE_PRIVILEGED_MFA_BLOCKED",
+            f"Role={user.role.value} requires MFA",
+            client_ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Privileged accounts require MFA verification before portal access.",
+        )
+
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now
+    db.add(user)
+
+    raw_refresh, refresh_digest = create_refresh_token_raw()
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=refresh_digest,
+            expires_at=now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+            revoked=False,
+        )
+    )
+    db.commit()
+
+    _record_auth_audit(db, user.id, "GOOGLE_LOGIN_SUCCESS", f"Role={user.role.value}", client_ip)
+    _set_refresh_cookie(response, raw_refresh)
+
+    return {
+        "access_token": create_access_token(subject=user.id),
+        "refresh_token": raw_refresh,
+        "token_type": "bearer",
+        "role": user.role.value,
+        "portal_redirect": portal_redirect_for_role(user.role),
+        "mfa_required": False,
+    }
+
+
+@router.post("/google/unlink", response_model=UserResponse)
+def google_unlink_account(
+    request: Request,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Disconnects Google Sign-In when the user has a local password configured."""
+    if not current_user.google_sub:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No Google account is currently linked.",
+        )
+    if not current_user.password_hash:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Set a local password before disconnecting Google Sign-In.",
+        )
+
+    current_user.google_sub = None
+    current_user.google_linked_at = None
+    current_user.auth_provider = "local"
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    _record_auth_audit(
+        db,
+        current_user.id,
+        "GOOGLE_ACCOUNT_UNLINKED",
+        "Google Sign-In disconnected",
+        request.client.host if request.client else None,
+    )
     return current_user

@@ -29,7 +29,9 @@ def hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
+def verify_password(plain_password: str, hashed_password: Optional[str]) -> bool:
+    if not plain_password or not hashed_password:
+        return False
     try:
         return bcrypt.checkpw(
             plain_password.encode("utf-8"),
