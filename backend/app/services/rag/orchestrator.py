@@ -688,12 +688,23 @@ class LLMToolOrchestrator:
                 severity = pred.details.get("severity", "UNAVAILABLE") if pred.details else "UNAVAILABLE"
                 affected_pct = pred.details.get("affected_area_percentage") if pred.details else None
 
+            sorted_scores = sorted(
+                (pred.class_scores or {}).items(),
+                key=lambda kv: float(kv[1]),
+                reverse=True,
+            )
+            top_candidates = [
+                {"disease": k, "probability_pct": round(float(v) * 100, 1)}
+                for k, v in sorted_scores[:3]
+            ]
+
             result = {
                 "crop": pred.crop,
                 "disease_name_en": disease_en,
                 "disease_name_mr": disease_mr,
                 "raw_predicted_class": pred.predicted_class,
                 "confidence": pred.confidence,
+                "model_version": pred.model_version,
                 "advisory_status": advisory_status,
                 "is_uncertain": is_uncertain,
                 "is_provisional": is_provisional,
@@ -706,8 +717,11 @@ class LLMToolOrchestrator:
                 ),
                 "is_healthy": (not is_uncertain) and ("healthy" in pred.predicted_class.lower()),
                 "heatmap_url": pred.heatmap_path,
+                "gradcam_disclaimer": "Highlights image regions the AI focused on; not a lesion map or severity measurement.",
                 "top_predictions": pred.class_scores,
+                "top_candidates": top_candidates,
                 "prediction_type": "ai_screening_prediction",
+                "is_expert_confirmed": False,
             }
             trace = ToolExecutionTrace(
                 tool_name="crop_diagnosis_tool",

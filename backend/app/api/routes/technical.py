@@ -27,6 +27,9 @@ from app.db.session import get_db, engine
 from app.dependencies import require_technical_portal
 from app.models.audit_log import AuditLog
 from app.models.auth_tokens import BackgroundJob
+from app.models.diagnosis import Diagnosis
+from app.models.expert_review import ExpertReview
+from app.models.farmer_feedback import FarmerFeedback
 from app.models.user import User, UserRole
 from app.services.model_service import model_service
 from app.services.rag.indexer import rag_indexer
@@ -246,3 +249,53 @@ def trigger_asset_validation_job(
     db.commit()
     db.refresh(job)
     return {"job_id": job.id, "status": job.status, "summary": job.summary}
+
+
+@router.get("/monitoring/predictions", summary="Model prediction distributions, uncertainty rate, and drift signals")
+def get_prediction_monitoring(
+    tech_user: User = Depends(require_technical_portal),
+    db: Session = Depends(get_db),
+):
+    """Tracks prediction distributions, low-confidence rates, and expert/farmer review counts."""
+    from sqlalchemy import func
+
+    total_diagnoses = db.query(func.count(Diagnosis.id)).scalar() or 0
+    avg_conf = db.query(func.avg(Diagnosis.confidence)).filter(Diagnosis.confidence.isnot(None)).scalar()
+    uncertain_count = (
+        db.query(func.count(Diagnosis.id))
+        .filter(
+            (Diagnosis.confidence < settings.CONFIDENCE_THRESHOLD_HIGH)
+            | (Diagnosis.advisory_status.in_(["UNCERTAIN_PREDICTION", "PROVISIONAL_LOW_CONFIDENCE"]))
+        )
+        .scalar()
+        or 0
+    )
+    by_crop_rows = (
+        db.query(Diagnosis.crop_name, func.count(Diagnosis.id))
+        .group_by(Diagnosis.crop_name)
+        .all()
+    )
+    top_disease_rows = (
+        db.query(Diagnosis.disease_name_en, func.count(Diagnosis.id))
+        .filter(Diagnosis.disease_name_en.isnot(None))
+        .group_by(Diagnosis.disease_name_en)
+        .order_by(desc(func.count(Diagnosis.id)))
+        .limit(10)
+        .all()
+    )
+    expert_reviews_count = db.query(func.count(ExpertReview.id)).scalar() or 0
+    farmer_feedback_count = db.query(func.count(FarmerFeedback.id)).scalar() or 0
+
+    return {
+        "total_diagnoses": int(total_diagnoses),
+        "average_confidence": round(float(avg_conf), 4) if avg_conf is not None else None,
+        "uncertain_or_low_conf_count": int(uncertain_count),
+        "uncertain_rate": round(float(uncertain_count) / total_diagnoses, 4) if total_diagnoses else 0.0,
+        "by_crop": {str(c): int(cnt) for c, cnt in by_crop_rows},
+        "top_predicted_diseases": [
+            {"disease": str(d), "count": int(cnt)} for d, cnt in top_disease_rows
+        ],
+        "expert_reviews_count": int(expert_reviews_count),
+        "farmer_feedback_count": int(farmer_feedback_count),
+        "auto_retrain_from_unverified_feedback": False,
+    }

@@ -95,19 +95,30 @@ def format_farmer_disease_guidance(
             ),
         }[l]
     elif is_uncertain:
+        top_cands = diag_result.get("top_candidates") or []
+        cand_str = ", ".join(
+            f"{c.get('disease')} ({c.get('probability_pct')}%)"
+            for c in top_cands[:3]
+            if isinstance(c, dict)
+        )
+        cand_note = {
+            "en": f" Top AI possibilities to verify with your KVK: {cand_str}." if cand_str else "",
+            "mr": f" KVK तज्ज्ञांसोबत पडताळण्यासाठी संभाव्य शक्यता: {cand_str}." if cand_str else "",
+            "hi": f" KVK विशेषज्ञ से जांचने के लिए संभावित विकल्प: {cand_str}." if cand_str else "",
+        }[l]
         p1 = {
             "en": (
-                f"We could not identify the problem with certainty from this photo ({conf_pct}% match) — chemical sprays are withheld. "
+                f"We could not identify the problem with certainty from this photo ({conf_pct}% AI match — not an expert-confirmed diagnosis) — chemical sprays are withheld.{cand_note} "
                 "Two problems can look similar on a leaf, so we should check the symptoms carefully before deciding on treatment. "
                 "Please upload a clearer close-up photo in daylight and tell us what spots, yellowing, or pests you see."
             ),
             "mr": (
-                f"या फोटोवरून रोगाची पक्की ओळख पटलेली नाही (जुळणी: {conf_pct}%). "
+                f"या फोटोवरून रोगाची पक्की ओळख पटलेली नाही (जुळणी: {conf_pct}% — हे तज्ज्ञ-प्रमाणित निदान नाही).{cand_note} "
                 "पानांवर दोन वेगवेगळ्या समस्या सारख्या दिसू शकतात, त्यामुळे उपचाराआधी लक्षणे नीट तपासणे गरजेचे आहे. "
                 "कृपया दिवसाच्या उजेडात पानाचा जवळून स्पष्ट फोटो पाठवा आणि पानांवर डाग, पिवळेपणा किंवा कीड आहे का ते सांगा."
             ),
             "hi": (
-                f"इस फोटो से समस्या की पक्की पहचान नहीं हो पाई है (मिलान: {conf_pct}%)। "
+                f"इस फोटो से समस्या की पक्की पहचान नहीं हो पाई है (मिलान: {conf_pct}% — यह विशेषज्ञ-पुष्ट निदान नहीं है)।{cand_note} "
                 "पत्ती पर दो अलग रोग एक जैसे दिख सकते हैं, इसलिए इलाज से पहले लक्षण ठीक से जांचना जरूरी है। "
                 "कृपया दिन की रोशनी में पत्ती की साफ और नजदीकी फोटो भेजें और बताएं कि धब्बे, पीलापन या कीट दिख रहे हैं या नहीं।"
             ),

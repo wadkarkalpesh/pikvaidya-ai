@@ -120,18 +120,23 @@ export function InlineDiagnosisCard({
           </button>
 
           {showSpots && (
-            <div className="inline-xai-grid">
-              {origUrl && (
+            <>
+              <div className="inline-xai-grid">
+                {origUrl && (
+                  <div className="inline-xai-frame">
+                    <span>{t.originalPhoto}</span>
+                    <img src={origUrl} alt={t.originalPhoto} />
+                  </div>
+                )}
                 <div className="inline-xai-frame">
-                  <span>{t.originalPhoto}</span>
-                  <img src={origUrl} alt={t.originalPhoto} />
+                  <span>{t.highlightedSpots}</span>
+                  <img src={heatmapUrl} alt={t.highlightedSpots} />
                 </div>
-              )}
-              <div className="inline-xai-frame">
-                <span>{t.highlightedSpots}</span>
-                <img src={heatmapUrl} alt={t.highlightedSpots} />
               </div>
-            </div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                {t.gradcamTrustNote}
+              </div>
+            </>
           )}
         </div>
       )}

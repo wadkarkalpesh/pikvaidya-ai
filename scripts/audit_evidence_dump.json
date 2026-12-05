@@ -2766,6 +2766,18 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/technical/monitoring/predictions",
+      "name": "get_prediction_monitoring",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Model prediction distributions, uncertainty rate, and drift signals",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/risk/environmental",
       "name": "evaluate_environmental_risk",
       "methods": [
