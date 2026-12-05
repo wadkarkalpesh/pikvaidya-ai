@@ -38,6 +38,7 @@ from app.services.rag.grounding import (
     STATUTORY_DISCLAIMER_MR,
     STATUTORY_DISCLAIMER_HI,
 )
+from app.services.rag.farmer_formatter import format_farmer_disease_guidance
 from app.services.rag.indexer import rag_indexer
 from app.services.crop_detector import crop_detector
 from app.services.segmentation_service import segmentation_service
@@ -1411,16 +1412,20 @@ class LLMToolOrchestrator:
 
         lang_name = {"mr": "Marathi (मराठी)", "hi": "Hindi (हिंदी)", "en": "English"}.get(lang, "English")
         system_prompt = (
-            "You are PikVaidya AI, an agricultural decision-support assistant for Maharashtra farmers "
-            f"(Sugarcane, Tomato, Onion). Respond ONLY in {lang_name}. "
-            "STRICT GROUNDING RULES:\n"
-            "1. ONLY cite facts, numbers, chemical active ingredients, dosages, PHI days, soil values, "
-            "yield ranges, and financial numbers present in the TOOL_CONTEXT JSON below.\n"
-            "2. NEVER invent chemicals, dosages, unmeasured soil values, or unvalidated lesion severity percentages.\n"
-            "3. Keep AI image predictions explicitly framed as screening predictions, not confirmed lab diagnoses.\n"
-            "4. If confidence < 50% or chemical_permitted is false, do NOT recommend chemical sprays.\n"
-            "5. Distinguish farmer-entered vs market-reference vs model-estimated economic numbers.\n"
-            "Use clean markdown formatting with concise bullet points."
+            "You are PikVaidya AI, a friendly, practical agricultural advisor speaking directly to Indian farmers "
+            f"(Sugarcane, Tomato, Onion, Soybean). Respond ONLY in simple, everyday {lang_name}. "
+            "COMMUNICATION & SAFETY RULES:\n"
+            "1. Use simple everyday farming words. NEVER use complicated academic jargon, research-paper language, or Latin pathogen names.\n"
+            "2. For crop disease or treatment questions, structure the answer in these 7 clear sections:\n"
+            "   1. What is the problem? | 2. Main reason | 3. What should you do now? (numbered steps) | "
+            "4. Which treatment can help? (A. Chemical treatment & B. Organic/natural methods separately) | "
+            "5. How to apply the treatment (steps, dosage, PPE, PHI/re-entry if verified) | "
+            "6. How to prevent it | 7. When to check again — plus a short 'Information source' line.\n"
+            "3. ONLY cite facts, chemical active ingredients, dosages, PHI days, soil values, yield ranges, and financial numbers present in TOOL_CONTEXT.\n"
+            "4. NEVER invent product names, dosages, or unverified home remedies. If reliable treatment info is unavailable, advise contacting the nearest KVK.\n"
+            "5. NEVER claim an image prediction is always correct or guarantee a 100% cure. If uncertain or unclear, ask for a clearer daylight photo and follow-up symptom details.\n"
+            "6. If confidence < 75% or chemical_permitted is false, do NOT recommend chemical sprays.\n"
+            "7. Distinguish farmer-entered vs market-reference vs model-estimated economic numbers."
         )
         user_prompt = (
             f"FARMER MESSAGE: {message}\n\n"
@@ -1539,93 +1544,68 @@ class LLMToolOrchestrator:
                 "en": f"🧴 Recorded treatment/input: **{tn}**. Avoid repeating the same fungicide/insecticide group consecutively and observe the label Pre-Harvest Interval (PHI).",
             }[lang])
 
-        # 1. Foliar Image Screening Result or Localized Error
-        if diag_result and not diag_result.get("error"):
-            conf_pct = round(float(diag_result.get("confidence", 0.0)) * 100, 1)
-            if diag_result.get("is_uncertain"):
-                sections.append({
-                    "mr": (
-                        f"🌿 **पान तपासणी (अनिश्चित AI अंदाज - {conf_pct}%):** फोटोवरून रोगाची निश्चित खात्री (<५०%) पटलेली नाही. "
-                        "हा फक्त प्राथमिक AI अंदाज आहे, प्रत्यक्ष निदान नव्हे. त्यामुळे कोणतीही रासायनिक फवारणी सुचवली जात नाही."
-                    ),
-                    "hi": (
-                        f"🌿 **पत्ती जांच (अनिश्चित AI अनुमान - {conf_pct}%):** फोटो से रोग की पक्की पहचान (<50%) नहीं हो सकी। "
-                        "यह केवल प्रारंभिक AI अनुमान है, अंतिम निदान नहीं। इसलिए कोई रासायनिक दवा नहीं सुझाई जा रही है।"
-                    ),
-                    "en": (
-                        f"🌿 **Leaf Screening (Uncertain AI Prediction - {conf_pct}%):** Symptoms could not be matched confidently (<50% safety gate). "
-                        "This is an AI screening signal, not a confirmed field diagnosis — chemical sprays are withheld."
-                    ),
-                }[lang])
+        # 1 & 2. Farmer-Friendly 7-Section Disease Screening + ICAR/CIBRC Guidance
+        has_valid_diag = bool(diag_result and not diag_result.get("error"))
+        has_rag_disease = bool(rag_data and rag_data.get("answer") and not crop_info.get("unsupported_crop"))
+        if has_valid_diag or (has_rag_disease and isinstance(rag_data.get("advisory_ak"), dict)):
+            d_name = None
+            if has_valid_diag:
+                d_name = (
+                    diag_result.get("disease_name_mr")
+                    if lang == "mr"
+                    else diag_result.get("disease_name_en")
+                ) or diag_result.get("predicted_class") or resolved_crop or "Crop Issue"
             else:
-                disease_display = diag_result["disease_name_mr"] if lang == "mr" else diag_result["disease_name_en"]
-                if diag_result.get("is_healthy"):
-                    sections.append({
-                        "mr": f"🌿 **पान तपासणी (AI प्राथमिक अंदाज):** पान निरोगी दिसत आहे (**{disease_display}**, जुळणी: {conf_pct}%).",
-                        "hi": f"🌿 **पत्ती जांच (AI प्रारंभिक अनुमान):** पत्ती स्वस्थ दिख रही है (**{disease_display}**, मिलान: {conf_pct}%)।",
-                        "en": f"🌿 **Leaf Screening (AI Prediction):** Foliage appears healthy (**{disease_display}**, Match: {conf_pct}%).",
-                    }[lang])
-                else:
-                    prov_note_mr = " (प्रोव्हिजनल अंदाज — रासायनिक सल्ला रोखला आहे)" if diag_result.get("is_provisional") else ""
-                    prov_note_hi = " (अनंतिम अनुमान — रासायनिक दवा रोकी गई है)" if diag_result.get("is_provisional") else ""
-                    prov_note_en = " (provisional screening — chemical spray withheld)" if diag_result.get("is_provisional") else ""
-                    sections.append({
-                        "mr": f"🌿 **पान तपासणी (AI प्राथमिक अंदाज):** पानावर **{disease_display}** सारखी लक्षणे दिसत आहेत (जुळणी: {conf_pct}%){prov_note_mr}.",
-                        "hi": f"🌿 **पत्ती जांच (AI प्रारंभिक अनुमान):** पत्ती पर **{disease_display}** जैसे लक्षण दिख रहे हैं (मिलान: {conf_pct}%){prov_note_hi}।",
-                        "en": f"🌿 **Leaf Screening (AI Prediction):** Foliar symptoms resemble **{disease_display}** (Match: {conf_pct}%){prov_note_en}.",
-                    }[lang])
-        elif diag_result is None and diag_errors:
+                d_name = (
+                    (rag_data.get("advisory_ak") or {}).get("disease_name")
+                    or resolved_crop
+                    or "Crop Disease"
+                )
+            rag_summary = rag_data.get("answer") if has_rag_disease else None
+            src_list = (rag_data or {}).get("sources") or []
+            src_label = None
+            if src_list and isinstance(src_list[0], dict):
+                src_label = src_list[0].get("organization") or src_list[0].get("source_name")
+            sections.append(
+                format_farmer_disease_guidance(
+                    lang=lang,
+                    disease_name=str(d_name),
+                    diag_result=diag_result if has_valid_diag else None,
+                    advisory_ak=(rag_data or {}).get("advisory_ak"),
+                    weather_result=weather_result,
+                    rag_summary=rag_summary,
+                    source_label=src_label,
+                )
+            )
+        elif has_rag_disease:
+            sections.append(rag_data["answer"])
+
+        if diag_result is None and diag_errors:
             friendly_errors = [_farmer_friendly_image_error(err, lang) for err in diag_errors]
             err_summary = " ".join(dict.fromkeys(friendly_errors))
             sections.append({
                 "mr": (
                     f"⚠️ **फोटो तपासता आला नाही:** {err_summary}\n"
-                    "कृपया लक्षात घ्या: फोटो तपासणी फक्त **ऊस, टोमॅटो आणि कांदा** या पिकांच्या पानांसाठीच काम करते "
+                    "कृपया लक्षात घ्या: फोटो तपासणी फक्त **ऊस, टोमॅटो, कांदा आणि सोयाबीन** पिकांच्या पानांसाठीच काम करते "
                     "(औषधाच्या बाटल्या, खतांच्या पिशव्या किंवा इतर वस्तूंसाठी नाही).\n"
                     "तुम्ही दिवसाच्या चांगल्या प्रकाशात पानाचा जवळून आणि स्पष्ट फोटो पाठवू शकता, "
                     "किंवा औषधाचे/खताचे नाव इथे चॅटमध्ये टाइप करून माहिती विचारू शकता."
                 ),
                 "hi": (
                     f"⚠️ **फोटो की जांच नहीं हो सकी:** {err_summary}\n"
-                    "कृपया ध्यान दें: फोटो जांच केवल **गन्ना, टमाटर और प्याज** की पत्तियों के लिए काम करती है "
+                    "कृपया ध्यान दें: फोटो जांच केवल **गन्ना, टमाटर, प्याज और सोयाबीन** की पत्तियों के लिए काम करती है "
                     "(दवा की बोतल, खाद के बैग या अन्य चीजों के लिए नहीं)।\n"
                     "आप दिन की अच्छी रोशनी में पत्ती की साफ और नजदीकी फोटो भेज सकते हैं, "
                     "या दवा/उर्वरक का नाम चैट में लिखकर सवाल पूछ सकते हैं।"
                 ),
                 "en": (
                     f"⚠️ **Could Not Check This Photo:** {err_summary}\n"
-                    "Please note: Photo checking only works for **Sugarcane, Tomato, and Onion** crop leaves "
+                    "Please note: Photo checking only works for **Sugarcane, Tomato, Onion, and Soybean** crop leaves "
                     "(not medicine/fertilizer bottles or other objects).\n"
                     "You can upload a clear close-up photo of the leaf in daylight, "
                     "or simply type the medicine/product name in chat to ask your question."
                 ),
             }[lang])
-
-        # 2. Grounded ICAR/CIBRC RAG Knowledge + A-K Prescriptions
-        if rag_data and rag_data.get("answer") and not crop_info.get("unsupported_crop"):
-            rag_ans = rag_data["answer"]
-            adv = rag_data.get("advisory_ak")
-            if adv and isinstance(adv, dict):
-                ak_sec = adv.get("advisory_sections") or {}
-                chems = adv.get("chemical_prescriptions") or []
-                suppression = adv.get("chemical_suppression_reason") or {}
-                extra_lines: List[str] = []
-                if adv.get("is_chemical_permitted") and chems:
-                    top_chem = chems[0]
-                    extra_lines.append(
-                        f"- **CIBRC Verified Option:** {top_chem.get('chemical_name')} | "
-                        f"Dosage: {top_chem.get('approved_dosage')} | PHI: {top_chem.get('pre_harvest_interval_phi')}"
-                    )
-                elif suppression:
-                    sup_txt = suppression.get(lang) or suppression.get("en")
-                    if sup_txt:
-                        extra_lines.append(f"- **Safety Gate:** {sup_txt}")
-                cult_txt = (ak_sec.get("cultural_management") or {}).get(lang) or (ak_sec.get("cultural_management") or {}).get("en")
-                if cult_txt:
-                    extra_lines.append(f"- **Cultural Practice:** {cult_txt}")
-                if extra_lines:
-                    rag_ans = f"{rag_ans}\n\n" + "\n".join(extra_lines)
-            sections.append(rag_ans)
 
         # 3. Soil & Nutrient Intelligence
         if soil_result and not soil_result.get("error"):

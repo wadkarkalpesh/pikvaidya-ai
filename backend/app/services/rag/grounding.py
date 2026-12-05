@@ -203,21 +203,24 @@ class AgriculturalGroundingEngine:
         if not rec_bullets:
             rec_bullets.append(primary_chunk.text)
 
-        # Build response body
+        # Build farmer-friendly response body (avoid academic Latin pathogen names in main text)
         if lang == "mr":
             answer = (
-                f"{diag_note}अधिकृत ICAR/CIBRC माहितीनुसार, **{d_name}** ({sci_name}) बाबत खालील उपाययोजना प्रमाणित आहेत:{weather_alert}\n\n"
-                f"{primary_chunk.text}{low_conf_warning}"
+                f"{diag_note}**{d_name}** बाबत शेतकऱ्यांसाठी सोपा आणि प्रमाणित सल्ला:{weather_alert}\n\n"
+                f"{primary_chunk.text}{low_conf_warning}\n\n"
+                "**माहितीचा स्रोत:** ICAR / राज्य कृषी विद्यापीठे आणि CIBRC मार्गदर्शक तत्त्वे"
             )
         elif lang == "hi":
             answer = (
-                f"{diag_note}ICAR और CIBRC के दिशा-निर्देशों के अनुसार, **{d_name}** ({sci_name}) के लिए निम्नलिखित उपाय प्रमाणित हैं:{weather_alert}\n\n"
-                f"{primary_chunk.text}{low_conf_warning}"
+                f"{diag_note}**{d_name}** के बारे में किसानों के लिए सरल और प्रमाणित सलाह:{weather_alert}\n\n"
+                f"{primary_chunk.text}{low_conf_warning}\n\n"
+                "**जानकारी का स्रोत:** ICAR / कृषि विश्वविद्यालय और CIBRC दिशानिर्देश"
             )
         else:
             answer = (
-                f"{diag_note}According to official ICAR and CIBRC packages of practices for **{d_name}** ({sci_name}):{weather_alert}\n\n"
-                f"{primary_chunk.text}{low_conf_warning}"
+                f"{diag_note}Practical guidance for **{d_name}**:{weather_alert}\n\n"
+                f"{primary_chunk.text}{low_conf_warning}\n\n"
+                "**Information source:** ICAR / State Agricultural Universities & CIBRC Guidelines"
             )
 
         return answer, rec_bullets[:4]

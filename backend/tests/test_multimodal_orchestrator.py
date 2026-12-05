@@ -184,7 +184,7 @@ def test_multimodal_rejected_image_localized_notice(
     assert expected_reason in data["reply"]
     assert "40x40" not in data["reply"]
     assert "HTTP 422" not in data["reply"]
-    assert "Sugarcane, Tomato, and Onion" in data["reply"] or "ऊस, टोमॅटो आणि कांदा" in data["reply"] or "गन्ना, टमाटर और प्याज" in data["reply"]
+    assert "Sugarcane, Tomato, Onion, and Soybean" in data["reply"] or "ऊस, टोमॅटो, कांदा आणि सोयाबीन" in data["reply"] or "गन्ना, टमाटर, प्याज और सोयाबीन" in data["reply"]
 
 
 def test_farmer_friendly_image_error_helper():
@@ -375,7 +375,7 @@ def test_followups_corrections_unsupported_crop_and_clarification(client: TestCl
     assert u_data["active_crop"] != "sugarcane"
     diag_trace = next(t for t in u_data["tools_invoked"] if t["tool_name"] == "crop_diagnosis_tool")
     assert diag_trace["status"] == "FAILED"
-    assert "Sugarcane, Tomato, and Onion" in u_data["reply"]
+    assert "Sugarcane, Tomato, Onion, and Soybean" in u_data["reply"]
 
     # Clarification when fertilizer asked without stage or soil values
     r_clar = client.post(
