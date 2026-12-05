@@ -18,6 +18,7 @@ from app.models.crop_cycle import CropCycle
 from app.models.diagnosis import Diagnosis, DiagnosisStatus
 from app.schemas.diagnosis import (
     DiagnosisDetailResponse,
+    DiagnosisFollowUpRequest,
     DiagnosisSummaryResponse,
     PredictResponse,
 )
@@ -247,6 +248,30 @@ def get_diagnosis_detail(
     and treatment recommendations.
     """
     return _get_user_diagnosis(diagnosis_id, current_user.id, db)
+
+
+@router.patch(
+    "/diagnostics/{diagnosis_id}/follow-up",
+    response_model=DiagnosisDetailResponse,
+    summary="Record farmer follow-up observation and crop health trend",
+)
+def record_diagnosis_follow_up(
+    diagnosis_id: int,
+    payload: DiagnosisFollowUpRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Records treatment applied and observed health trend (improving/worsening/unchanged)."""
+    diagnosis = _get_user_diagnosis(diagnosis_id, current_user.id, db)
+    if payload.treatment_applied is not None:
+        diagnosis.treatment_applied = payload.treatment_applied.strip() or None
+    if payload.follow_up_notes is not None:
+        diagnosis.follow_up_notes = payload.follow_up_notes.strip() or None
+    diagnosis.health_trend = payload.health_trend
+    db.add(diagnosis)
+    db.commit()
+    db.refresh(diagnosis)
+    return diagnosis
 
 
 @router.delete(

@@ -77,6 +77,9 @@ class Diagnosis(Base):
         nullable=False,
     )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    treatment_applied: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    health_trend: Mapped[str] = mapped_column(String(32), default="not_evaluated", nullable=False)
+    follow_up_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(

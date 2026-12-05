@@ -60,3 +60,22 @@ class Notification(Base):
     # Relationships
     user: Mapped["User"] = relationship("User", backref="notifications")
 
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    weather_alerts_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    crop_reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    follow_up_reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    advisory_updates_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+

@@ -62,6 +62,7 @@ def create_crop_cycle(
         crop=crop_in.crop,
         variety=crop_in.variety,
         sowing_date=crop_in.sowing_date,
+        expected_harvest_date=crop_in.expected_harvest_date,
         growth_stage=crop_in.growth_stage,
         status=crop_in.status,
     )

@@ -15,7 +15,8 @@ from sqlalchemy import desc
 from app.db.session import get_db
 from app.dependencies import get_current_active_user
 from app.models.user import User, UserRole
-from app.models.notification import Notification, NotificationType, NotificationSeverity
+from app.models.notification import Notification, NotificationPreference, NotificationType, NotificationSeverity
+from app.services.proactive_advisory_service import generate_proactive_advisories, get_or_create_preferences
 
 router = APIRouter()
 
@@ -46,6 +47,61 @@ class CreateNotificationRequest(BaseModel):
     notification_type: NotificationType = NotificationType.SYSTEM
     severity: NotificationSeverity = NotificationSeverity.INFO
     related_diagnosis_id: Optional[int] = None
+
+
+class NotificationPreferenceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    weather_alerts_enabled: bool = True
+    crop_reminders_enabled: bool = True
+    follow_up_reminders_enabled: bool = True
+    advisory_updates_enabled: bool = True
+
+
+class NotificationPreferenceUpdate(BaseModel):
+    weather_alerts_enabled: Optional[bool] = None
+    crop_reminders_enabled: Optional[bool] = None
+    follow_up_reminders_enabled: Optional[bool] = None
+    advisory_updates_enabled: Optional[bool] = None
+
+
+@router.get("/preferences", response_model=NotificationPreferenceResponse, summary="Get notification preferences")
+def read_notification_preferences(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    return get_or_create_preferences(db, current_user.id)
+
+
+@router.put("/preferences", response_model=NotificationPreferenceResponse, summary="Update notification preferences")
+def update_notification_preferences(
+    payload: NotificationPreferenceUpdate,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    prefs = get_or_create_preferences(db, current_user.id)
+    for field in (
+        "weather_alerts_enabled",
+        "crop_reminders_enabled",
+        "follow_up_reminders_enabled",
+        "advisory_updates_enabled",
+    ):
+        val = getattr(payload, field)
+        if val is not None:
+            setattr(prefs, field, val)
+    db.add(prefs)
+    db.commit()
+    db.refresh(prefs)
+    return prefs
+
+
+@router.post("/proactive-check", response_model=List[NotificationResponse], summary="Generate personalized proactive reminders")
+async def run_proactive_advisory_check(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Evaluates the farmer's farms, crops, recent diagnoses, and weather to create preference-gated reminders."""
+    return await generate_proactive_advisories(db=db, user=current_user)
 
 
 @router.get("", response_model=List[NotificationResponse], summary="List user notifications")

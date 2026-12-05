@@ -17,6 +17,7 @@ class CropCycle(Base):
     crop: Mapped[str] = mapped_column(String(100), nullable=False)
     variety: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     sowing_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    expected_harvest_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     growth_stage: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="active", nullable=False)
     created_at: Mapped[datetime] = mapped_column(

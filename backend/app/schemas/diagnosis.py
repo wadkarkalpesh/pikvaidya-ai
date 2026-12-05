@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Optional, Dict, Any
-from pydantic import BaseModel, ConfigDict
+from typing import Literal, Optional, Dict, Any
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models.diagnosis import DiagnosisSeverity, DiagnosisStatus
 
 
@@ -24,6 +24,8 @@ class DiagnosisSummaryResponse(BaseModel):
     confidence: Optional[float] = None
     severity: Optional[DiagnosisSeverity] = None
     status: DiagnosisStatus
+    health_trend: str = "not_evaluated"
+    treatment_applied: Optional[str] = None
     image_path: str
     created_at: datetime
 
@@ -62,10 +64,27 @@ class DiagnosisDetailResponse(BaseModel):
     
     status: DiagnosisStatus
     notes: Optional[str] = None
+    treatment_applied: Optional[str] = None
+    health_trend: str = "not_evaluated"
+    follow_up_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DiagnosisFollowUpRequest(BaseModel):
+    health_trend: Literal["improving", "worsening", "unchanged", "not_evaluated"]
+    treatment_applied: Optional[str] = Field(None, max_length=255)
+    follow_up_notes: Optional[str] = Field(None, max_length=1000)
+
+    @model_validator(mode="after")
+    def require_observation_for_trend(self):
+        if self.health_trend != "not_evaluated" and not (self.follow_up_notes and self.follow_up_notes.strip()):
+            raise ValueError(
+                "Supporting field observation (follow_up_notes) is required before marking crop condition as improving, worsening, or unchanged."
+            )
+        return self
 
 
 class PredictResponse(BaseModel):

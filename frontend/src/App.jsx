@@ -5,6 +5,7 @@ import InputBar from './components/InputBar';
 import FarmMemoryModal from './components/FarmMemoryModal';
 import KvkModal from './components/KvkModal';
 import PortalAuthModal from './components/PortalAuthModal';
+import RemindersPopover from './components/RemindersPopover';
 import {
   InlineDiagnosisCard,
   InlineCitations,
@@ -53,7 +54,8 @@ import {
   RotateCcw,
   Pencil,
   Loader2,
-  FileText
+  FileText,
+  Bell
 } from 'lucide-react';
 
 function createLocalId(prefix = 'msg') {
@@ -105,6 +107,9 @@ export default function App() {
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
   const [showMemoryModal, setShowMemoryModal] = useState(false);
+  const [showReminders, setShowReminders] = useState(false);
+  const [unreadReminders, setUnreadReminders] = useState(0);
+  const [activeFarmId, setActiveFarmId] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authUser, setAuthUser] = useState(() => {
     try {
@@ -607,7 +612,8 @@ export default function App() {
       language: lang,
       district: activeDistrict,
       latitude: activeLat,
-      longitude: activeLon
+      longitude: activeLon,
+      ...(activeFarmId ? { farm_id: activeFarmId } : {})
     };
 
     let currentSessionId = sessionId;
@@ -948,6 +954,18 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
+            {authUser && (
+              <button
+                type="button"
+                className="topbar-btn"
+                onClick={() => setShowReminders(true)}
+                title={t.remindersTitle}
+                aria-label={t.remindersTitle}
+              >
+                <Bell size={15} />
+                {unreadReminders > 0 && <span className="pv-badge-ok" style={{ padding: '0.05rem 0.38rem' }}>{unreadReminders}</span>}
+              </button>
+            )}
             {chatMessages.length > 0 && (
               <button
                 type="button"
@@ -1223,9 +1241,20 @@ export default function App() {
         memory={memory}
         onSaveMemory={handleSaveMemory}
         onClearMemory={handleClearMemory}
+        authUser={authUser}
+        activeFarmId={activeFarmId}
+        onSelectActiveFarm={setActiveFarmId}
         lang={lang}
         t={t}
         districtsList={districtsList}
+      />
+
+      <RemindersPopover
+        isOpen={showReminders}
+        onClose={() => setShowReminders(false)}
+        authUser={authUser}
+        t={t}
+        onUnreadChange={setUnreadReminders}
       />
 
       {/* KVK Expert Consultation Modal */}

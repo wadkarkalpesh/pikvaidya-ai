@@ -1854,6 +1854,18 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/diagnostics/{diagnosis_id}/follow-up",
+      "name": "record_diagnosis_follow_up",
+      "methods": [
+        "PATCH"
+      ],
+      "tags": [
+        "Crop Diagnostics"
+      ],
+      "summary": "Record farmer follow-up observation and crop health trend",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/diagnostics/{diagnosis_id}",
       "name": "delete_diagnosis",
       "methods": [
@@ -2391,6 +2403,42 @@
         "AI Models & Architecture"
       ],
       "summary": "Get metadata for a specific crop model",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications/preferences",
+      "name": "read_notification_preferences",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "Get notification preferences",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications/preferences",
+      "name": "update_notification_preferences",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "Update notification preferences",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/notifications/proactive-check",
+      "name": "run_proactive_advisory_check",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Notifications & Alerts"
+      ],
+      "summary": "Generate personalized proactive reminders",
       "include_in_schema": true
     },
     {
@@ -3048,6 +3096,7 @@
     "background_jobs",
     "farmer_memories",
     "farms",
+    "notification_preferences",
     "oauth_state_tokens",
     "password_reset_tokens",
     "refresh_tokens",

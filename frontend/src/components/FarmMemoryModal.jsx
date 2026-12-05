@@ -13,6 +13,9 @@ export default function FarmMemoryModal({
   memory,
   onSaveMemory,
   onClearMemory,
+  authUser = null,
+  activeFarmId = null,
+  onSelectActiveFarm = null,
   lang,
   t,
   districtsList
@@ -21,14 +24,78 @@ export default function FarmMemoryModal({
   const [savedBanner, setSavedBanner] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [clearedNotice, setClearedNotice] = useState(false);
+  const [tab, setTab] = useState('profile'); // 'profile' | 'farms'
+  const [farms, setFarms] = useState([]);
+  const [cropsByFarm, setCropsByFarm] = useState({});
+  const [newFarm, setNewFarm] = useState({ name: '', area: '2', soil_type: 'Black Cotton', irrigation: 'Drip' });
+  const [newCrop, setNewCrop] = useState({ crop: 'sugarcane', variety: '', sowing_date: '', expected_harvest_date: '', growth_stage: 'vegetative' });
+
+  const loadFarms = async () => {
+    if (!authUser) return;
+    try {
+      const res = await fetch('/api/v1/farms', { headers: authHeaders() });
+      if (res.ok) {
+        const list = await res.json();
+        setFarms(Array.isArray(list) ? list : []);
+        for (const f of list) {
+          const cRes = await fetch(`/api/v1/farms/${f.id}/crops`, { headers: authHeaders() });
+          if (cRes.ok) {
+            const cList = await cRes.json();
+            setCropsByFarm((prev) => ({ ...prev, [f.id]: Array.isArray(cList) ? cList : [] }));
+          }
+        }
+      }
+    } catch (_e) {}
+  };
 
   useEffect(() => {
     if (isOpen && memory) {
       setForm(memory);
       setSavedBanner(false);
       setClearedNotice(false);
+      setTab('profile');
+      if (authUser) loadFarms();
     }
-  }, [isOpen, memory]);
+  }, [isOpen, memory, authUser]);
+
+  const handleAddFarm = async (e) => {
+    e.preventDefault();
+    if (!newFarm.name.trim()) return;
+    const res = await fetch('/api/v1/farms', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        name: newFarm.name.trim(),
+        area: parseFloat(newFarm.area) || 1,
+        soil_type: newFarm.soil_type,
+        irrigation: newFarm.irrigation
+      })
+    });
+    if (res.ok) {
+      const created = await res.json();
+      setNewFarm({ name: '', area: '2', soil_type: 'Black Cotton', irrigation: 'Drip' });
+      if (onSelectActiveFarm && !activeFarmId) onSelectActiveFarm(created.id);
+      loadFarms();
+    }
+  };
+
+  const handleAddCrop = async (farmId) => {
+    const res = await fetch(`/api/v1/farms/${farmId}/crops`, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        crop: newCrop.crop,
+        variety: newCrop.variety || null,
+        sowing_date: newCrop.sowing_date || null,
+        expected_harvest_date: newCrop.expected_harvest_date || null,
+        growth_stage: newCrop.growth_stage || null
+      })
+    });
+    if (res.ok) {
+      setNewCrop({ crop: 'sugarcane', variety: '', sowing_date: '', expected_harvest_date: '', growth_stage: 'vegetative' });
+      loadFarms();
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -96,7 +163,59 @@ export default function FarmMemoryModal({
         </div>
 
         <div className="modal-body">
-          {savedBanner ? (
+          {authUser && (
+            <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.85rem' }}>
+              <button type="button" className={`topbar-btn ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>
+                {t.farmMemoryTitle}
+              </button>
+              <button type="button" className={`topbar-btn ${tab === 'farms' ? 'active' : ''}`} onClick={() => setTab('farms')}>
+                {t.myFarmsTab} ({farms.length})
+              </button>
+            </div>
+          )}
+          {tab === 'farms' && authUser ? (
+            <div className="memory-form" style={{ gap: '0.8rem' }}>
+              <form onSubmit={handleAddFarm} style={{ display: 'grid', gridTemplateColumns: '1fr 70px auto', gap: '0.4rem', alignItems: 'end' }}>
+                <div className="memory-field">
+                  <label>{t.addFarm}</label>
+                  <input type="text" required placeholder="Plot Name (e.g. North Plot)" value={newFarm.name} onChange={(e) => setNewFarm({ ...newFarm, name: e.target.value })} />
+                </div>
+                <div className="memory-field">
+                  <label>Acres</label>
+                  <input type="number" step="0.1" min="0.1" value={newFarm.area} onChange={(e) => setNewFarm({ ...newFarm, area: e.target.value })} />
+                </div>
+                <button type="submit" className="memory-save-btn" style={{ padding: '0.48rem 0.75rem' }}>+</button>
+              </form>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: '290px', overflowY: 'auto' }}>
+                {farms.map((f) => (
+                  <div key={f.id} style={{ padding: '0.65rem', borderRadius: '10px', border: `1px solid ${activeFarmId === f.id ? 'var(--accent-green)' : 'var(--border-subtle)'}`, background: 'var(--bg-secondary)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: '0.86rem' }}>{f.name} · {f.area} ac</strong>
+                      {onSelectActiveFarm && (
+                        <button type="button" className="topbar-btn" onClick={() => onSelectActiveFarm(f.id)}>
+                          {activeFarmId === f.id ? 'Active' : 'Use in Chat'}
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      {(cropsByFarm[f.id] || []).map((c) => `${c.crop}${c.variety ? ` (${c.variety})` : ''}${c.expected_harvest_date ? ` · Harvest: ${c.expected_harvest_date}` : ''}`).join(' | ') || 'No crops added yet'}
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.45rem', flexWrap: 'wrap' }}>
+                      <select value={newCrop.crop} onChange={(e) => setNewCrop({ ...newCrop, crop: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.25rem' }}>
+                        <option value="sugarcane">{t.sugarcane}</option>
+                        <option value="tomato">{t.tomato}</option>
+                        <option value="onion">{t.onion}</option>
+                        <option value="soybean">{t.soybean}</option>
+                      </select>
+                      <input type="date" title={t.sowingDateLabel} value={newCrop.sowing_date} onChange={(e) => setNewCrop({ ...newCrop, sowing_date: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.2rem' }} />
+                      <input type="date" title="Expected Harvest" value={newCrop.expected_harvest_date} onChange={(e) => setNewCrop({ ...newCrop, expected_harvest_date: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.2rem' }} />
+                      <button type="button" className="topbar-btn" onClick={() => handleAddCrop(f.id)}>{t.addCrop}</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : savedBanner ? (
             <div style={{ textAlign: 'center', padding: '1.75rem 1rem', color: 'var(--accent-green)' }}>
               <CheckCircle2 size={40} style={{ margin: '0 auto 0.5rem auto' }} />
               <h4>{t.memorySaved}</h4>
