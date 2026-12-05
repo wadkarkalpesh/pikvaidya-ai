@@ -27,8 +27,19 @@ from app.schemas.auth import (
     GoogleStatusResponse,
     GoogleAuthStartResponse,
     GoogleCallbackRequest,
+    MFASetupResponse,
+    MFACodeRequest,
+    MFADisableRequest,
+    MFAVerifyChallengeRequest,
 )
 from app.schemas.user import UserCreate, UserResponse, FarmerProfileUpdate, _validate_strong_password
+from app.services.totp_service import (
+    build_otpauth_uri,
+    create_mfa_challenge_token,
+    generate_totp_secret,
+    verify_mfa_challenge_token,
+    verify_totp_code,
+)
 from app.services.google_oauth_service import (
     build_authorization_url,
     exchange_code_for_tokens,
@@ -124,12 +135,14 @@ async def login(
 ):
     email = None
     password = None
+    totp_code = None
 
     content_type = request.headers.get("content-type", "")
     if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
         form = await request.form()
         email = form.get("username") or form.get("email")
         password = form.get("password")
+        totp_code = form.get("totp_code")
     else:
         try:
             body = await request.json()
@@ -145,6 +158,7 @@ async def login(
             )
         email = body.get("email") or body.get("username")
         password = body.get("password")
+        totp_code = body.get("totp_code")
 
     if not email or not password:
         raise HTTPException(
@@ -184,6 +198,25 @@ async def login(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Inactive user account",
+        )
+
+    privileged_roles = ADMIN_PORTAL_ROLES | TECHNICAL_PORTAL_ROLES
+    if user.mfa_enabled and user.mfa_secret:
+        if not totp_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="MFA verification required. Provide your 6-digit authenticator code.",
+            )
+        if not verify_totp_code(user.mfa_secret, str(totp_code)):
+            _record_auth_audit(db, user.id, "LOGIN_MFA_FAILED", "Invalid TOTP code", client_ip)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid MFA verification code.",
+            )
+    elif user.role in privileged_roles and (settings.PRIVILEGED_MFA_REQUIRED or user.mfa_enabled):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Privileged accounts require MFA enrollment before portal access.",
         )
 
     user.failed_login_attempts = 0
@@ -616,6 +649,24 @@ async def google_oauth_callback(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
 
     privileged_roles = ADMIN_PORTAL_ROLES | TECHNICAL_PORTAL_ROLES
+    if user.mfa_enabled and user.mfa_secret:
+        db.commit()
+        _record_auth_audit(
+            db,
+            user.id,
+            "GOOGLE_MFA_CHALLENGE_ISSUED",
+            f"Role={user.role.value}",
+            client_ip,
+        )
+        return {
+            "access_token": "",
+            "refresh_token": None,
+            "token_type": "bearer",
+            "role": user.role.value,
+            "portal_redirect": portal_redirect_for_role(user.role),
+            "mfa_required": True,
+            "mfa_challenge_token": create_mfa_challenge_token(user.id),
+        }
     if user.role in privileged_roles and (settings.PRIVILEGED_MFA_REQUIRED or user.mfa_enabled):
         _record_auth_audit(
             db,
@@ -690,3 +741,166 @@ def google_unlink_account(
         request.client.host if request.client else None,
     )
     return current_user
+
+
+@router.post("/mfa/setup", response_model=MFASetupResponse)
+def mfa_setup(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Generates a new TOTP secret for authenticator-app enrollment (not active until /mfa/enable)."""
+    if current_user.mfa_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="MFA is already enabled on this account.",
+        )
+    secret = generate_totp_secret()
+    current_user.mfa_secret = secret
+    db.add(current_user)
+    db.commit()
+    return MFASetupResponse(
+        secret=secret,
+        otpauth_uri=build_otpauth_uri(secret, current_user.email),
+    )
+
+
+@router.post("/mfa/enable", response_model=UserResponse)
+def mfa_enable(
+    payload: MFACodeRequest,
+    request: Request,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Verifies the first 6-digit TOTP code and activates MFA on the account."""
+    if not current_user.mfa_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Run /auth/mfa/setup first to generate an authenticator secret.",
+        )
+    if not verify_totp_code(current_user.mfa_secret, payload.totp_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid authenticator code. Please check your device clock and try again.",
+        )
+    current_user.mfa_enabled = True
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    _record_auth_audit(
+        db,
+        current_user.id,
+        "MFA_ENABLED",
+        f"TOTP MFA enabled for role={current_user.role.value}",
+        request.client.host if request.client else None,
+    )
+    return current_user
+
+
+@router.post("/mfa/disable", response_model=UserResponse)
+def mfa_disable(
+    payload: MFADisableRequest,
+    request: Request,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Disables TOTP MFA after verifying TOTP code (and local password if set)."""
+    if not current_user.mfa_enabled or not current_user.mfa_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="MFA is not currently enabled on this account.",
+        )
+    if current_user.password_hash and not verify_password(payload.password or "", current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is required to disable MFA.",
+        )
+    if not verify_totp_code(current_user.mfa_secret, payload.totp_code):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authenticator code.",
+        )
+    current_user.mfa_enabled = False
+    current_user.mfa_secret = None
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    _record_auth_audit(
+        db,
+        current_user.id,
+        "MFA_DISABLED",
+        "TOTP MFA disabled",
+        request.client.host if request.client else None,
+    )
+    return current_user
+
+
+@router.post(
+    "/mfa/verify",
+    response_model=Token,
+    dependencies=[Depends(auth_rate_limiter.check)],
+)
+def mfa_verify_challenge(
+    payload: MFAVerifyChallengeRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Completes a Google OAuth MFA challenge using a 6-digit TOTP code."""
+    user_id = verify_mfa_challenge_token(payload.mfa_challenge_token)
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired MFA challenge token.",
+        )
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active or not user.mfa_enabled or not user.mfa_secret:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="MFA verification unavailable for this account.",
+        )
+    if not verify_totp_code(user.mfa_secret, payload.totp_code):
+        _record_auth_audit(
+            db,
+            user.id,
+            "MFA_CHALLENGE_FAILED",
+            "Invalid TOTP code during OAuth MFA challenge",
+            request.client.host if request.client else None,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid MFA verification code.",
+        )
+
+    now = datetime.now(timezone.utc)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now
+    db.add(user)
+
+    raw_refresh, refresh_digest = create_refresh_token_raw()
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=refresh_digest,
+            expires_at=now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+            revoked=False,
+        )
+    )
+    db.commit()
+
+    _record_auth_audit(
+        db,
+        user.id,
+        "MFA_CHALLENGE_SUCCESS",
+        f"Role={user.role.value}",
+        request.client.host if request.client else None,
+    )
+    _set_refresh_cookie(response, raw_refresh)
+    return {
+        "access_token": create_access_token(subject=user.id),
+        "refresh_token": raw_refresh,
+        "token_type": "bearer",
+        "role": user.role.value,
+        "portal_redirect": portal_redirect_for_role(user.role),
+        "mfa_required": False,
+    }

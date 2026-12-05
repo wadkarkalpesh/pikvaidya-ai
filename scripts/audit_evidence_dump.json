@@ -1566,6 +1566,54 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/auth/mfa/setup",
+      "name": "mfa_setup",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/mfa/enable",
+      "name": "mfa_enable",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/mfa/disable",
+      "name": "mfa_disable",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/mfa/verify",
+      "name": "mfa_verify_challenge",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/farmer/profile",
       "name": "get_farmer_profile",
       "methods": [

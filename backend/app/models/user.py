@@ -44,6 +44,7 @@ class User(Base):
     auth_provider: Mapped[str] = mapped_column(String(32), default="local", nullable=False)
     google_linked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    mfa_secret: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     preferred_language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
     role: Mapped[UserRole] = mapped_column(
         Enum(UserRole, name="user_role_enum", native_enum=False),
