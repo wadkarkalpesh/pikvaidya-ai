@@ -2,7 +2,7 @@
 PikVaidya AI — Agricultural RAG Fact-Grounding & Citation Engine
 ==============================================================
 Synthesizes retrieved agricultural knowledge chunks, farmer diagnostic telemetry,
-and microclimate weather into grounded, hallucination-free agronomic advice.
+and microclimate weather into evidence-grounded agronomic advice.
 
 Guardrails:
 1. Strict Factuality Constraint: Every recommendation must cite an ICAR/CIBRC source.
@@ -129,6 +129,18 @@ class AgriculturalGroundingEngine:
             diagnostic_context=diagnostic_context,
             weather_context=weather_context
         )
+
+        # Detect outdated or conflicting chemical advisories across retrieved chunks
+        has_outdated = any(r.chunk.metadata.get("is_outdated") for r in retrieval_results)
+        has_chem = any(r.chunk.section == "chemical" for r in retrieval_results)
+        has_viral = any("viral" in (r.chunk.pathogen_type or "").lower() for r in retrieval_results)
+        if has_outdated or (has_chem and has_viral):
+            conflict_note = {
+                "en": "\n\n⚠️ Note: Some retrieved advisories may differ or be outdated; please confirm the latest local label with your nearest KVK before spraying.",
+                "mr": "\n\n⚠️ सूचना: काही संदर्भांमध्ये जुनी किंवा वेगळी माहिती असू शकते; फवारणीपूर्वी जवळच्या KVK तज्ज्ञांकडून अद्ययावत शिफारसीची खात्री करा.",
+                "hi": "\n\n⚠️ सूचना: कुछ स्रोतों में पुरानी या अलग जानकारी हो सकती है; छिड़काव से पहले अपने नजदीकी KVK से ताज़ा सिफारिश की पुष्टि करें।",
+            }[lang]
+            answer_text = f"{answer_text}{conflict_note}"
 
         disclaimer = STATUTORY_DISCLAIMER_MR if lang == "mr" else (STATUTORY_DISCLAIMER_HI if lang == "hi" else STATUTORY_DISCLAIMER_EN)
 

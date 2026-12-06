@@ -27,6 +27,7 @@ import numpy as np
 from app.db.seeds.disease_data import SUGARCANE_DISEASE_SEEDS
 from app.db.seeds.tomato_disease_data import TOMATO_DISEASE_SEEDS
 from app.db.seeds.onion_disease_data import ONION_DISEASE_SEEDS
+from app.db.seeds.soybean_disease_data import SOYBEAN_DISEASE_SEEDS
 
 logger = logging.getLogger(__name__)
 
@@ -222,7 +223,12 @@ class AgriculturalRAGIndexer:
     def build_index(self, include_knowledge_base: bool = True):
         """Builds comprehensive knowledge chunks from authoritative seed records and pipeline documents."""
         all_chunks: List[DocumentChunk] = []
-        all_seeds = SUGARCANE_DISEASE_SEEDS + TOMATO_DISEASE_SEEDS + ONION_DISEASE_SEEDS
+        all_seeds = (
+            SUGARCANE_DISEASE_SEEDS
+            + TOMATO_DISEASE_SEEDS
+            + ONION_DISEASE_SEEDS
+            + SOYBEAN_DISEASE_SEEDS
+        )
 
         for record in all_seeds:
             disease_id = record["disease_id"]
@@ -366,9 +372,18 @@ class AgriculturalRAGIndexer:
         self.build_index(include_knowledge_base=True)
 
     def index_chunks(self, chunks: List[DocumentChunk]):
-        """Builds BM25 and dense vector structures from chunks."""
-        self.chunks = chunks
-        num_docs = len(chunks)
+        """Deduplicates chunks by content hash and builds BM25 + dense vector structures."""
+        deduped: List[DocumentChunk] = []
+        seen_hashes = set()
+        for c in chunks:
+            norm = " ".join((c.text or "").split()).lower()
+            h = hashlib.sha256(norm.encode("utf-8")).hexdigest()
+            if h not in seen_hashes:
+                seen_hashes.add(h)
+                deduped.append(c)
+
+        self.chunks = deduped
+        num_docs = len(deduped)
         if num_docs == 0:
             return
 
@@ -377,7 +392,7 @@ class AgriculturalRAGIndexer:
         doc_lengths = []
         tokenized_docs = []
 
-        for c in chunks:
+        for c in deduped:
             tokens = MultilingualTokenizer.get_subword_ngrams(c.text)
             tokenized_docs.append(tokens)
             doc_lengths.append(len(tokens))
@@ -454,6 +469,10 @@ class AgriculturalRAGIndexer:
             boost_target = "target"
         elif "curl" in q_lower or "चुरडा" in q_lower or "पांढरी माशी" in q_lower or "whitefly" in q_lower:
             boost_target = "curl"
+        elif "caterpillar" in q_lower or "अळी" in q_lower or "इल्ली" in q_lower:
+            boost_target = "caterpillar"
+        elif "beetle" in q_lower or "diabrotica" in q_lower or "भुंगेरे" in q_lower:
+            boost_target = "diabrotica"
         elif "mosaic" in q_lower or "मोझॅक" in q_lower or "मोजेक" in q_lower:
             boost_target = "mosaic"
         elif "yellow" in q_lower or "पिवळा" in q_lower or "पीली" in q_lower:
@@ -492,6 +511,8 @@ class AgriculturalRAGIndexer:
             crop_boost = "sugarcane"
         elif "onion" in q_lower or "कांदा" in q_lower or "प्याज" in q_lower:
             crop_boost = "onion"
+        elif "soybean" in q_lower or "soya" in q_lower or "सोयाबीन" in q_lower:
+            crop_boost = "soybean"
         elif diagnostic_context and diagnostic_context.get("crop"):
             crop_boost = diagnostic_context.get("crop", "").lower()
 
@@ -528,9 +549,11 @@ class AgriculturalRAGIndexer:
                     bm25_scores[idx] += 15.0
                     dense_scores[idx] += 0.25
 
-        # 4. Filter candidates by crop and language
+        # 4. Filter candidates by crop, language, and exclude outdated chunks
         eligible_indices = []
         for idx, chunk in enumerate(self.chunks):
+            if chunk.metadata.get("is_outdated") is True:
+                continue
             if crop_filter and chunk.crop.lower() != crop_filter.lower():
                 continue
             if language_filter and chunk.language.lower() != language_filter.lower():

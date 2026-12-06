@@ -1541,7 +1541,7 @@ class LLMToolOrchestrator:
         expert_result: Optional[Dict[str, Any]],
         clarification_needed: Optional[str],
     ) -> str:
-        """Synthesizes clean, structured, hallucination-free markdown reply from verified tool outputs."""
+        """Synthesizes clean, structured, evidence-grounded markdown reply from verified tool outputs."""
         sections: List[str] = []
 
         # 0. Crop or Treatment Correction Acknowledgment
