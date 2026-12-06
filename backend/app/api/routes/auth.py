@@ -414,6 +414,108 @@ def update_user_me(
     return current_user
 
 
+@router.get("/me/export", summary="Export authenticated farmer personal data (GDPR/DPDP safe export)")
+def export_my_data(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Exports the authenticated user's profile, farms, crops, diagnoses, and memory without secrets."""
+    from app.models.conversation import FarmerMemory
+    from app.models.crop_cycle import CropCycle
+    from app.models.diagnosis import Diagnosis
+    from app.models.farm import Farm
+    from app.models.notification import Notification
+
+    farms = db.query(Farm).filter(Farm.user_id == current_user.id).all()
+    farm_ids = [f.id for f in farms]
+    crops = db.query(CropCycle).filter(CropCycle.farm_id.in_(farm_ids)).all() if farm_ids else []
+    diagnoses = db.query(Diagnosis).filter(Diagnosis.user_id == current_user.id).all()
+    memories = db.query(FarmerMemory).filter(FarmerMemory.user_id == current_user.id).all()
+    notifications = db.query(Notification).filter(Notification.user_id == current_user.id).all()
+
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "profile": {
+            "id": current_user.id,
+            "name": current_user.name,
+            "email": current_user.email,
+            "mobile_number": current_user.mobile_number,
+            "preferred_language": current_user.preferred_language,
+            "role": current_user.role.value,
+            "auth_provider": current_user.auth_provider,
+            "is_verified": current_user.is_verified,
+        },
+        "farms": [
+            {
+                "id": f.id,
+                "name": f.name,
+                "area": f.area,
+                "soil_type": f.soil_type,
+                "irrigation": f.irrigation,
+                "latitude": f.latitude,
+                "longitude": f.longitude,
+            }
+            for f in farms
+        ],
+        "crop_cycles": [
+            {
+                "id": c.id,
+                "farm_id": c.farm_id,
+                "crop": c.crop,
+                "variety": c.variety,
+                "sowing_date": c.sowing_date.isoformat() if c.sowing_date else None,
+                "expected_harvest_date": c.expected_harvest_date.isoformat() if c.expected_harvest_date else None,
+                "growth_stage": c.growth_stage,
+                "status": c.status,
+            }
+            for c in crops
+        ],
+        "diagnoses": [
+            {
+                "id": d.id,
+                "crop_name": d.crop_name,
+                "disease_name_en": d.disease_name_en,
+                "confidence": d.confidence,
+                "health_trend": d.health_trend,
+                "treatment_applied": d.treatment_applied,
+                "follow_up_notes": d.follow_up_notes,
+                "created_at": d.created_at.isoformat() if d.created_at else None,
+            }
+            for d in diagnoses
+        ],
+        "farmer_memories": [
+            {
+                "district": m.district,
+                "active_crop": m.active_crop,
+                "consent_granted": m.consent_granted,
+                "location_consent": m.location_consent,
+            }
+            for m in memories
+        ],
+        "notifications_count": len(notifications),
+    }
+
+
+@router.delete("/me", status_code=status.HTTP_200_OK, summary="Delete authenticated user account and personal data")
+def delete_my_account(
+    request: Request,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Deletes the authenticated user account and cascaded farm/crop/diagnosis/token data."""
+    uid = current_user.id
+    _record_auth_audit(
+        db,
+        uid,
+        "USER_ACCOUNT_DELETED",
+        f"Self-service deletion for role={current_user.role.value}",
+        request.client.host if request.client else None,
+    )
+    db.delete(current_user)
+    db.commit()
+    return {"deleted": True, "user_id": uid}
+
+
 def _set_refresh_cookie(response: Response, raw_refresh: str) -> None:
     is_secure = settings.ENVIRONMENT.lower() in ("production", "staging")
     response.set_cookie(

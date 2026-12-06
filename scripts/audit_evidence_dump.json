@@ -1506,6 +1506,30 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/auth/me/export",
+      "name": "export_my_data",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "Export authenticated farmer personal data (GDPR/DPDP safe export)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/auth/me",
+      "name": "delete_my_account",
+      "methods": [
+        "DELETE"
+      ],
+      "tags": [
+        "Authentication"
+      ],
+      "summary": "Delete authenticated user account and personal data",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/auth/google/status",
       "name": "google_oauth_status",
       "methods": [
@@ -3056,6 +3080,18 @@
     {
       "path": "/health",
       "name": "health_check",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System"
+      ],
+      "summary": "",
+      "include_in_schema": true
+    },
+    {
+      "path": "/ready",
+      "name": "readiness_check",
       "methods": [
         "GET"
       ],

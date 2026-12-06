@@ -146,6 +146,27 @@ cd frontend && npm run dev
 ## 6. Health Probes & Operational Verification
 
 - **Liveness Probe:** `GET /health` -> `200 OK` (`{"status": "healthy", ...}`)
+- **Readiness Probe:** `GET /ready` -> `200 OK` when DB (`SELECT 1`) and primary ML model are ready, `503` if DB is unavailable.
 - **Versioned API Readiness:** `GET /api/v1/health` -> `200 OK`
 - **Admin Runtime Telemetry:** `GET /api/v1/admin/telemetry` (requires `UserRole.ADMIN` Bearer JWT; reports Python version, `psutil` RSS/VMS memory & CPU, loaded ML model metadata, and DB record counts)
 - **Nginx Reverse Proxy:** If placing Nginx in front of Uvicorn (`127.0.0.1:8000`), set `client_max_body_size 12M;` (above `MAX_UPLOAD_SIZE_MB = 10`) and disable proxy buffering (`proxy_buffering off;`) on `/api/v1/assistant/chat-stream` so Server-Sent Events (SSE) stream incrementally.
+
+---
+
+## 7. Staging vs. Production, Backups & Rollback
+
+### 7.1 Staging & Production Separation
+- **Staging:** `docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d` (exposes `:8001` with `.env.staging` and `ENVIRONMENT=staging`).
+- **Production:** Inject secrets via an untracked `.env` file (`SECRET_KEY` >= 32 chars, PostgreSQL credentials, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, HTTPS reverse proxy with HSTS enabled).
+
+### 7.2 Automated Backup & Restore
+```powershell
+.\backend\venv\Scripts\python.exe scripts/backup_restore_db.py backup --sqlite-path pikvaidya.db
+.\backend\venv\Scripts\python.exe scripts/backup_restore_db.py restore --sqlite-path pikvaidya.db --file backups/<snapshot>.sqlite
+```
+For PostgreSQL production deployments, use `pg_dump -Fc` before running schema migrations.
+
+### 7.3 Rollback Procedure
+1. Stop or drain traffic to the new container/revision.
+2. Downgrade Alembic revision if a schema change must be reverted: `cd backend; .\venv\Scripts\alembic.exe downgrade -1`.
+3. Restore the pre-deploy database snapshot if data rollback is required, then re-deploy the previous tagged image/commit (`git checkout <previous-tag>`).

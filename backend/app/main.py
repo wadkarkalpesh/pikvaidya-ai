@@ -9,10 +9,11 @@ _backend_dir = Path(__file__).resolve().parent.parent
 if str(_backend_dir) not in sys.path:
     sys.path.insert(0, str(_backend_dir))
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import text
 from app.api.routes import api_router
 from app.api.routes.diseases import router as diseases_router
 from app.api.routes.crop_health import router as crop_health_router
@@ -67,6 +68,18 @@ if settings.CORS_ORIGINS:
     )
 
 
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self)")
+    if settings.ENVIRONMENT.lower() in ("production", "staging"):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 # Include API Router (under /api/v1)
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
@@ -113,8 +126,30 @@ def health_check():
     return {
         "status": "healthy",
         "service": settings.PROJECT_NAME,
+        "environment": settings.ENVIRONMENT,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
+
+@app.get("/ready", tags=["System"])
+def readiness_check():
+    """Verifies database connectivity and primary ML model readiness."""
+    db_ok = False
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception as exc:
+        logger.warning("Readiness DB check failed: %s", exc)
+
+    model_ok = bool(model_service.is_loaded or model_service.crop_models)
+    payload = {
+        "status": "ready" if (db_ok and model_ok) else "degraded",
+        "database": "ok" if db_ok else "unavailable",
+        "primary_model_loaded": model_ok,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return JSONResponse(status_code=200 if db_ok else 503, content=payload)
 
 
 # ── PWA & SPA static file routes (MUST be registered LAST so API & /health take priority) ──

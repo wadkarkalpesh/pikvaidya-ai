@@ -80,3 +80,68 @@ def test_uploads_directory_is_writable():
     finally:
         if test_probe.exists():
             test_probe.unlink()
+
+
+def test_security_headers_and_readiness_probe():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.headers.get("x-content-type-options") == "nosniff"
+    assert res.headers.get("x-frame-options") == "DENY"
+    assert res.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+    ready = client.get("/ready")
+    assert ready.status_code == 200
+    data = ready.json()
+    assert data["database"] == "ok"
+    assert data["status"] in ("ready", "degraded")
+
+
+def test_farmer_safe_data_export_and_account_deletion(client: TestClient, auth_headers: dict):
+    farm = client.post(
+        "/api/v1/farms",
+        json={"name": "Export Plot", "area": 2.0, "soil_type": "Black Cotton", "irrigation": "Drip"},
+        headers=auth_headers,
+    )
+    assert farm.status_code in (200, 201)
+
+    exp = client.get("/api/v1/auth/me/export", headers=auth_headers)
+    assert exp.status_code == 200
+    body = exp.json()
+    assert "profile" in body
+    assert len(body["farms"]) >= 1
+    assert "password_hash" not in exp.text
+    assert "mfa_secret" not in exp.text
+
+    deleted = client.delete("/api/v1/auth/me", headers=auth_headers)
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert client.get("/api/v1/auth/me", headers=auth_headers).status_code == 401
+
+
+def test_sqlite_backup_and_restore_roundtrip(tmp_path: Path):
+    import sqlite3
+    import sys
+
+    scripts_dir = Path(__file__).resolve().parent.parent.parent / "scripts"
+    sys.path.insert(0, str(scripts_dir))
+    from backup_restore_db import backup_sqlite, restore_sqlite
+
+    src_db = tmp_path / "live.sqlite"
+    bak_db = tmp_path / "backup.sqlite"
+
+    with sqlite3.connect(str(src_db)) as conn:
+        conn.execute("CREATE TABLE farmers (id INTEGER PRIMARY KEY, name TEXT)")
+        conn.execute("INSERT INTO farmers (id, name) VALUES (1, 'Ramesh Patil')")
+        conn.commit()
+
+    backup_sqlite(src_db, bak_db)
+    assert bak_db.exists()
+
+    with sqlite3.connect(str(src_db)) as conn:
+        conn.execute("DELETE FROM farmers")
+        conn.commit()
+
+    restore_sqlite(bak_db, src_db)
+    with sqlite3.connect(str(src_db)) as conn:
+        rows = conn.execute("SELECT id, name FROM farmers").fetchall()
+    assert rows == [(1, "Ramesh Patil")]
