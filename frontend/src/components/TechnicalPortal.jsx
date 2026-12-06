@@ -18,6 +18,8 @@ export default function TechnicalPortal() {
   const [dbStatus, setDbStatus] = useState(null);
   const [logs, setLogs] = useState([]);
   const [jobs, setJobs] = useState([]);
+  const [monitoring, setMonitoring] = useState(null);
+  const [fieldSummary, setFieldSummary] = useState(null);
 
   const loadTechData = async (tok) => {
     const h = { Authorization: `Bearer ${tok}` };
@@ -34,13 +36,15 @@ export default function TechnicalPortal() {
     }
     setUser(me);
 
-    const [ovRes, modRes, dsRes, dbRes, logRes, jobRes] = await Promise.all([
+    const [ovRes, modRes, dsRes, dbRes, logRes, jobRes, monRes, fvRes] = await Promise.all([
       fetch('/api/v1/technical/overview', { headers: h }),
       fetch('/api/v1/technical/models', { headers: h }),
       fetch('/api/v1/technical/datasets', { headers: h }),
       fetch('/api/v1/technical/database/status', { headers: h }),
       fetch('/api/v1/technical/logs?limit=50', { headers: h }),
       fetch('/api/v1/technical/jobs', { headers: h }),
+      fetch('/api/v1/technical/monitoring/predictions', { headers: h }),
+      fetch('/api/v1/technical/field-validation/summary', { headers: h }),
     ]);
 
     if (ovRes.ok) setOverview(await ovRes.json());
@@ -49,6 +53,8 @@ export default function TechnicalPortal() {
     if (dbRes.ok) setDbStatus(await dbRes.json());
     if (logRes.ok) setLogs((await logRes.json()).events || []);
     if (jobRes.ok) setJobs((await jobRes.json()).jobs || []);
+    if (monRes.ok) setMonitoring(await monRes.json());
+    if (fvRes.ok) setFieldSummary(await fvRes.json());
   };
 
   useEffect(() => {
@@ -174,13 +180,40 @@ export default function TechnicalPortal() {
                         <td>{m.macro_f1 ?? 'N/A'}</td>
                         <td>{m.checkpoint_exists ? '✅' : '❌'}</td>
                         <td>{m.onnx_exists ? '✅' : '❌'} / {m.int8_exists ? '✅' : '❌'}</td>
-                        <td><button type="button" className="topbar-btn" onClick={() => inspectCropMetrics(k)}>Metrics</button></td>
+                        <td style={{ display: 'flex', gap: '0.35rem' }}>
+                          <button type="button" className="topbar-btn" onClick={() => inspectCropMetrics(k)}>Metrics</button>
+                          <button
+                            type="button"
+                            className="topbar-btn"
+                            onClick={async () => {
+                              await fetch(`/api/v1/technical/models/${k}/rollback`, {
+                                method: 'POST',
+                                headers: { Authorization: `Bearer ${token}` },
+                              });
+                              loadTechData(token);
+                            }}
+                          >
+                            Rollback
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </div>
+            {monitoring && (
+              <div className="pv-panel-box">
+                <h3>Live Prediction &amp; Drift Monitoring</h3>
+                <pre>{JSON.stringify(monitoring, null, 2)}</pre>
+              </div>
+            )}
+            {fieldSummary && (
+              <div className="pv-panel-box">
+                <h3>Field Validation &amp; Expert Agreement</h3>
+                <pre>{JSON.stringify(fieldSummary, null, 2)}</pre>
+              </div>
+            )}
             {selectedCropMetrics && (
               <div className="pv-panel-box" style={{ gridColumn: '1 / -1' }}>
                 <h3>Detailed Evaluation &amp; Calibration: {selectedCropMetrics.crop}</h3>

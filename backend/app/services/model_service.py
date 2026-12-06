@@ -90,6 +90,16 @@ class ModelServingService:
         self.onnx_sessions: Dict[str, Any] = {}
         self.onnx_session_modes: Dict[str, bool] = {}
         self.device: torch.device = torch.device("cpu")
+        self.version_history: Dict[str, List[Dict[str, Any]]] = {
+            crop_k: [
+                {
+                    "version_tag": "v1.0",
+                    "checkpoint": cfg["checkpoint"],
+                    "status": "active",
+                }
+            ]
+            for crop_k, cfg in self.CROP_REGISTRY.items()
+        }
 
         # Backwards-compatibility aliases pointing to primary (sugarcane) model
         self.model: Optional[nn.Module] = None
@@ -587,6 +597,59 @@ class ModelServingService:
             "inference_engine": f"onnxruntime-{mode.lower()}",
             **uncertainty,
         }
+
+    def get_model_versions(self, crop: str) -> Dict[str, Any]:
+        norm = crop.strip().lower()
+        history = self.version_history.get(norm, [])
+        active = next((v for v in reversed(history) if v.get("status") == "active"), history[-1] if history else None)
+        return {
+            "crop": norm,
+            "active_version": active.get("version_tag") if active else "v1.0",
+            "active_checkpoint": active.get("checkpoint") if active else self.CROP_REGISTRY.get(norm, {}).get("checkpoint"),
+            "history": list(history),
+        }
+
+    def activate_model_version(self, crop: str, checkpoint_path: str, version_tag: str = "v1.1") -> Dict[str, Any]:
+        norm = crop.strip().lower()
+        if norm not in self.CROP_REGISTRY:
+            raise UnsupportedCropError(f"Unsupported crop '{crop}'.")
+        root = self._resolve_project_root()
+        resolved = Path(checkpoint_path)
+        if not resolved.is_absolute():
+            resolved = root / resolved
+        if not resolved.exists():
+            raise FileNotFoundError(f"Candidate checkpoint not found: {resolved}")
+
+        # Validate candidate checkpoint loads and runs a dummy forward pass before switching
+        prev_ckpt = self.CROP_REGISTRY[norm]["checkpoint"]
+        self.load_model(checkpoint_path=str(resolved), force_reload=True, crop=norm)
+        dummy = torch.zeros(1, 3, 224, 224, device=self.device)
+        with torch.no_grad():
+            _ = self.crop_models[norm]["model"](dummy)
+
+        self.CROP_REGISTRY[norm]["checkpoint"] = checkpoint_path
+        self.crop_models[norm]["model_version"] = f"{self.crop_models[norm]['model_name']}-{version_tag}"
+        self.onnx_sessions.pop(norm, None)
+
+        hist = self.version_history.setdefault(norm, [{"version_tag": "v1.0", "checkpoint": prev_ckpt, "status": "active"}])
+        for item in hist:
+            item["status"] = "archived"
+        hist.append({"version_tag": version_tag, "checkpoint": checkpoint_path, "status": "active"})
+        return self.get_model_versions(norm)
+
+    def rollback_model_version(self, crop: str) -> Dict[str, Any]:
+        norm = crop.strip().lower()
+        hist = self.version_history.get(norm, [])
+        if len(hist) < 2:
+            raise ValueError(f"No previous model version available to roll back for '{norm}'.")
+        hist.pop()
+        prev = hist[-1]
+        prev["status"] = "active"
+        self.CROP_REGISTRY[norm]["checkpoint"] = prev["checkpoint"]
+        self.load_model(checkpoint_path=prev["checkpoint"], force_reload=True, crop=norm)
+        self.crop_models[norm]["model_version"] = f"{self.crop_models[norm]['model_name']}-{prev['version_tag']}"
+        self.onnx_sessions.pop(norm, None)
+        return self.get_model_versions(norm)
 
 
 # Global singleton instance

@@ -2802,6 +2802,54 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/technical/models/{crop}/versions",
+      "name": "get_crop_model_versions",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "List model version history for a crop",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/models/{crop}/activate-version",
+      "name": "activate_crop_model_version",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Validate and activate a candidate model checkpoint",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/models/{crop}/rollback",
+      "name": "rollback_crop_model_version",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Roll back a crop model to its previous verified checkpoint",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/technical/field-validation/summary",
+      "name": "get_field_validation_summary",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Technical & Engineering Portal"
+      ],
+      "summary": "Controlled vs field-validation summary across crops",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/risk/environmental",
       "name": "evaluate_environmental_risk",
       "methods": [
@@ -2823,6 +2871,18 @@
         "Environmental Disease Risk"
       ],
       "summary": "List monitored Maharashtra districts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/risk/outbreaks",
+      "name": "get_district_outbreak_intelligence",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Environmental Disease Risk"
+      ],
+      "summary": "District-level disease outbreak intelligence (privacy-preserving)",
       "include_in_schema": true
     },
     {

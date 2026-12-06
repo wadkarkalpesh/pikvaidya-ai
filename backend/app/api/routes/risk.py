@@ -5,9 +5,18 @@ Dedicated REST endpoints evaluating microclimatic disease conduciveness,
 Tom-Cast DSV, Wallin Late Blight, and physiological crop stress.
 """
 
+from collections import defaultdict
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.models.conversation import FarmerMemory
+from app.models.crop_cycle import CropCycle
+from app.models.diagnosis import Diagnosis
+from app.models.expert_review import ExpertReview, ReviewStatus
+from app.models.farm import Farm
 
 from app.services.weather.locations import resolve_location, MAHARASHTRA_DISTRICTS
 from app.services.weather.feature_engineer import weather_feature_engineer
@@ -32,10 +41,10 @@ async def evaluate_environmental_risk(payload: EnvironmentalRiskRequest):
     Crucial: Distinguishes environmental conduciveness from confirmed foliar diagnosis.
     """
     normalized_crop = payload.crop.strip().lower()
-    if normalized_crop not in ("sugarcane", "tomato", "onion"):
+    if normalized_crop not in ("sugarcane", "tomato", "onion", "soybean"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported crop '{payload.crop}'. Supported: sugarcane, tomato, onion."
+            detail=f"Unsupported crop '{payload.crop}'. Supported: sugarcane, tomato, onion, soybean."
         )
 
     # Resolve coordinates
@@ -90,3 +99,76 @@ async def evaluate_environmental_risk(payload: EnvironmentalRiskRequest):
 def list_monitored_districts():
     """Returns list of supported agrarian districts in Maharashtra."""
     return list(MAHARASHTRA_DISTRICTS.keys())
+
+
+@router.get("/outbreaks", summary="District-level disease outbreak intelligence (privacy-preserving)")
+def get_district_outbreak_intelligence(
+    crop: Optional[str] = Query(None, description="Optional crop filter"),
+    db: Session = Depends(get_db),
+):
+    """Aggregates expert-confirmed vs suspected AI cases at district level without exposing farmer PII or exact coordinates."""
+    rows = (
+        db.query(Diagnosis, ExpertReview, CropCycle, Farm)
+        .outerjoin(ExpertReview, ExpertReview.diagnosis_id == Diagnosis.id)
+        .outerjoin(CropCycle, Diagnosis.crop_cycle_id == CropCycle.id)
+        .outerjoin(Farm, CropCycle.farm_id == Farm.id)
+        .all()
+    )
+    mem_districts = {
+        m.user_id: m.district
+        for m in db.query(FarmerMemory).filter(FarmerMemory.user_id.isnot(None), FarmerMemory.consent_granted.is_(True)).all()
+        if m.district
+    }
+
+    buckets: Dict[tuple, Dict[str, Any]] = defaultdict(
+        lambda: {"confirmed_cases": 0, "suspected_cases": 0, "diseases": defaultdict(int)}
+    )
+    crop_filter = crop.strip().lower() if crop else None
+
+    for diag, rev, _cycle, farm in rows:
+        c_name = (diag.crop_name or "unknown").strip().lower()
+        if crop_filter and c_name != crop_filter:
+            continue
+        district = mem_districts.get(diag.user_id)
+        if not district and farm and farm.latitude is not None and farm.longitude is not None:
+            # Map coordinates to nearest monitored district center without exposing exact lat/lon
+            best_d, best_dist = "Maharashtra (Regional)", 1e9
+            for d_name, coords in MAHARASHTRA_DISTRICTS.items():
+                dist = (coords["latitude"] - farm.latitude) ** 2 + (coords["longitude"] - farm.longitude) ** 2
+                if dist < best_dist:
+                    best_dist = dist
+                    best_d = d_name
+            district = best_d
+        district = district or "Unspecified District"
+
+        is_confirmed = bool(rev and rev.status in (ReviewStatus.CONFIRMED, ReviewStatus.CORRECTED))
+        b = buckets[(district, c_name)]
+        if is_confirmed:
+            b["confirmed_cases"] += 1
+            lbl = rev.corrected_disease_en if (rev.status == ReviewStatus.CORRECTED and rev.corrected_disease_en) else (diag.disease_name_en or "Confirmed")
+            b["diseases"][lbl] += 1
+        else:
+            b["suspected_cases"] += 1
+
+    alerts = []
+    for (district, c_name), stats in sorted(buckets.items()):
+        confirmed = stats["confirmed_cases"]
+        suspected = stats["suspected_cases"]
+        outbreak_alert = confirmed >= 3
+        alerts.append(
+            {
+                "district": district,
+                "crop": c_name,
+                "confirmed_cases": confirmed,
+                "suspected_unverified_cases": suspected,
+                "outbreak_alert": outbreak_alert,
+                "alert_basis": "expert_confirmed_threshold" if outbreak_alert else "insufficient_confirmed_evidence",
+                "top_confirmed_diseases": dict(stats["diseases"]),
+            }
+        )
+
+    return {
+        "districts": alerts,
+        "privacy_notice": "Aggregated at district level only; farmer identities and exact farm coordinates are omitted.",
+        "uncertainty_notice": "Outbreak alerts require >= 3 expert-confirmed cases and are never triggered by weather or unverified AI predictions alone.",
+    }

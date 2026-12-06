@@ -233,3 +233,12 @@ Non-foliar images (humans, animals, objects) are rejected before model inference
 ## 10. Multimodal Spatial-Holdout Benchmark Note
 *(Consolidated from `MODEL_MULTIMODAL_EVALUATION.md`)*
 - `scripts/train_multimodal_fusion.py` evaluates weather-only (`72.73%` acc) and Bayesian fusion on 24 Maharashtra field survey rows (`datasets/processed/multimodal_weather_crop_health_dataset.csv`, split across Pune/Kolhapur/Ahmednagar vs Nashik/Solapur/Satara/Sangli). Note that Baseline 1 (Image-Only CNN) in that script uses a simulated Bernoulli draw (`np.random.rand() < 0.88`) and is not an independent image-dataset benchmark.
+
+---
+
+## 11. Field Validation, Continuous Lifecycle & Maharashtra Pilot Workflow
+- **Field Validation Status:** `GET /api/v1/technical/field-validation/summary` tracks controlled benchmarks alongside real-world expert-verified agreement (`ExpertReview` joined with `Diagnosis`). Until live KVK pilot images are collected and reviewed, field accuracy is explicitly reported as `PENDING_FIELD_COLLECTION` rather than fabricated.
+- **Controlled Model Versioning & Rollback:** `POST /api/v1/technical/models/{crop}/activate-version` validates candidate `.pth` checkpoints with a forward-pass sanity check before switching, logs an `AuditLog` event, and supports instant revert via `POST /api/v1/technical/models/{crop}/rollback`.
+- **Expert Review & Governance:** `ExpertReview` enforces a `409` immutability lock once finalized (`CONFIRMED`/`CORRECTED`/`REJECTED`), `FarmerFeedback` is strictly segregated from curated dataset exports (`GET /api/v1/experts/approved-dataset`), and unverified farmer feedback never triggers automatic model retraining.
+- **District Outbreak Intelligence:** `GET /api/v1/risk/outbreaks` aggregates cases at district granularity (omitting farmer PII and exact coordinates) and raises `outbreak_alert=True` only when `>= 3` expert-confirmed cases exist.
+- **Maharashtra Pilot Workflow:** Onboarding -> Consent (`memory_consent`, `location_consent`) -> Multi-Farm & Crop Registration (`/api/v1/farms`, `/crops`) -> Low-bandwidth INT8/PWA + Chat Diagnosis -> KVK Expert Review (`/api/v1/experts/request-review`) -> Follow-up Trend (`PATCH /api/v1/diagnostics/{id}/follow-up`). *(External dependency: partnering KVK agronomists and pilot farm cohorts.)*

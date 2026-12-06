@@ -299,3 +299,95 @@ def get_prediction_monitoring(
         "farmer_feedback_count": int(farmer_feedback_count),
         "auto_retrain_from_unverified_feedback": False,
     }
+
+
+@router.get("/models/{crop}/versions", summary="List model version history for a crop")
+def get_crop_model_versions(
+    crop: str,
+    tech_user: User = Depends(require_technical_portal),
+):
+    norm_crop = crop.strip().lower()
+    if norm_crop not in model_service.CROP_REGISTRY:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unsupported crop '{crop}'.")
+    return model_service.get_model_versions(norm_crop)
+
+
+@router.post("/models/{crop}/activate-version", summary="Validate and activate a candidate model checkpoint")
+def activate_crop_model_version(
+    crop: str,
+    checkpoint_path: str = Query(..., description="Relative or absolute path to validated candidate .pth checkpoint"),
+    version_tag: str = Query("v1.1", description="Version tag for audit tracking"),
+    tech_user: User = Depends(require_technical_portal),
+    db: Session = Depends(get_db),
+):
+    norm_crop = crop.strip().lower()
+    try:
+        res = model_service.activate_model_version(norm_crop, checkpoint_path, version_tag=version_tag)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Candidate validation failed: {exc}")
+
+    db.add(
+        AuditLog(
+            user_id=tech_user.id,
+            action="MODEL_VERSION_ACTIVATED",
+            target_type="MODEL",
+            target_id=norm_crop,
+            details=f"version={version_tag}, checkpoint={checkpoint_path}",
+        )
+    )
+    db.commit()
+    return res
+
+
+@router.post("/models/{crop}/rollback", summary="Roll back a crop model to its previous verified checkpoint")
+def rollback_crop_model_version(
+    crop: str,
+    tech_user: User = Depends(require_technical_portal),
+    db: Session = Depends(get_db),
+):
+    norm_crop = crop.strip().lower()
+    try:
+        res = model_service.rollback_model_version(norm_crop)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+
+    db.add(
+        AuditLog(
+            user_id=tech_user.id,
+            action="MODEL_VERSION_ROLLED_BACK",
+            target_type="MODEL",
+            target_id=norm_crop,
+            details=f"rolled_back_to={res.get('active_version')}",
+        )
+    )
+    db.commit()
+    return res
+
+
+@router.get("/field-validation/summary", summary="Controlled vs field-validation summary across crops")
+def get_field_validation_summary(
+    tech_user: User = Depends(require_technical_portal),
+    db: Session = Depends(get_db),
+):
+    from app.services.learning_service import learning_service
+
+    expert_metrics = learning_service.get_monitoring_metrics(db)
+    evaluated = expert_metrics.get("evaluated_reviews", 0)
+    return {
+        "field_validation_status": "FIELD_EVALUATION_ACTIVE" if evaluated > 0 else "PENDING_FIELD_COLLECTION",
+        "expert_verified_metrics": expert_metrics,
+        "controlled_benchmarks": {
+            crop: {
+                "test_accuracy": meta.get("test_accuracy"),
+                "macro_f1": meta.get("macro_f1"),
+                "status": meta.get("status"),
+            }
+            for crop, meta in MODEL_CATALOG.items()
+            if crop in ("sugarcane", "tomato", "onion", "soybean")
+        },
+        "governance_note": "Unverified farmer feedback is segregated and never treated as confirmed ground truth.",
+    }
