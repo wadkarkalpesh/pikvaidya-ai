@@ -67,6 +67,20 @@ REFERENCE_COST_PER_ACRE: Dict[str, Dict[str, float]] = {
         "storage": 1000.0,
         "other_costs": 1000.0,
     },
+    "soybean": {
+        "land_preparation": 2500.0,
+        "seeds_planting_materials": 3200.0,
+        "fertilizers": 2800.0,
+        "crop_protection": 2200.0,
+        "irrigation": 800.0,
+        "electricity_fuel": 600.0,
+        "labour": 4500.0,
+        "machinery": 1800.0,
+        "harvesting": 2500.0,
+        "transportation": 900.0,
+        "storage": 400.0,
+        "other_costs": 600.0,
+    },
 }
 
 # Maharashtra APMC / mill-gate reference farmgate selling prices (INR / tonne)
@@ -88,6 +102,12 @@ REFERENCE_MARKET_PRICES: Dict[str, Dict[str, Any]] = {
         "low": 10000.0,
         "high": 25000.0,
         "note": "Lasalgaon / Pune APMC seasonal benchmark (~INR 16/kg = INR 16,000/tonne).",
+    },
+    "soybean": {
+        "price_per_tonne": 48920.0,
+        "low": 42000.0,
+        "high": 54000.0,
+        "note": "Reference MSP / APMC benchmark (~INR 4,892/quintal = INR 48,920/tonne).",
     },
 }
 

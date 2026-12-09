@@ -152,6 +152,7 @@ export const translations = {
       yield_prediction_tool: "Estimating crop yield...",
       economics_tool: "Calculating farm costs & returns...",
       district_surveillance_tool: "Checking district disease surveillance...",
+      irrigation_intelligence_tool: "Checking irrigation timing & moisture...",
       default: "Checking farm details..."
     },
 
@@ -260,7 +261,8 @@ export const translations = {
     confirmedLabel: "Expert-Confirmed",
     suspectedLabel: "Suspected / AI",
     activeAlertsLabel: "Active Approved Alerts",
-    noActiveAlerts: "No expert-approved district outbreak alerts are currently active."
+    noActiveAlerts: "No expert-approved district outbreak alerts are currently active.",
+    irrigationTitle: "Precision Irrigation Advisory"
   },
 
   mr: {
@@ -416,6 +418,7 @@ export const translations = {
       yield_prediction_tool: "पिकाच्या उत्पन्नाचा अंदाज काढत आहे...",
       economics_tool: "शेती खर्च व नफा मोजत आहे...",
       district_surveillance_tool: "जिल्हा पीक-आरोग्य स्थिती तपासत आहे...",
+      irrigation_intelligence_tool: "सिंचन वेळ व ओलावा तपासत आहे...",
       default: "शेतीविषयक माहिती तपासत आहे..."
     },
 
@@ -524,7 +527,8 @@ export const translations = {
     confirmedLabel: "तज्ज्ञ-पडताळणी",
     suspectedLabel: "संशयित / AI",
     activeAlertsLabel: "सक्रिय मंजूर इशारे",
-    noActiveAlerts: "सध्या जिल्ह्यात कोणताही तज्ज्ञ-मंजूर रोगराईचा इशारा सक्रिय नाही."
+    noActiveAlerts: "सध्या जिल्ह्यात कोणताही तज्ज्ञ-मंजूर रोगराईचा इशारा सक्रिय नाही.",
+    irrigationTitle: "अचूक सिंचन सल्ला"
   },
 
   hi: {
@@ -680,6 +684,7 @@ export const translations = {
       yield_prediction_tool: "फसल उपज का अनुमान लगा रहे हैं...",
       economics_tool: "खेती की लागत और लाभ जोड़ रहे हैं...",
       district_surveillance_tool: "जिले की फसल-स्वास्थ्य स्थिति जांच रहे हैं...",
+      irrigation_intelligence_tool: "सिंचाई समय और मिट्टी की नमी जांच रहे हैं...",
       default: "खेती की जानकारी जांच रहे हैं..."
     },
 
@@ -788,6 +793,7 @@ export const translations = {
     confirmedLabel: "विशेषज्ञ-पुष्ट",
     suspectedLabel: "संदिग्ध / AI",
     activeAlertsLabel: "सक्रिय स्वीकृत चेतावनी",
-    noActiveAlerts: "अभी जिले में कोई विशेषज्ञ-स्वीकृत रोग प्रकोप चेतावनी सक्रिय नहीं है।"
+    noActiveAlerts: "अभी जिले में कोई विशेषज्ञ-स्वीकृत रोग प्रकोप चेतावनी सक्रिय नहीं है।",
+    irrigationTitle: "सटीक सिंचाई सलाह"
   }
 };

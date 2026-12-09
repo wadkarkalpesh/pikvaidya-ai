@@ -125,3 +125,63 @@ def delete_crop_cycle(
     db.delete(crop)
     db.commit()
     return None
+
+
+@router.get("/crops/{crop_id}/monitoring-timeline", summary="Periodic crop growth & health monitoring timeline")
+def get_crop_monitoring_timeline(
+    crop_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Compares chronological crop observations for one CropCycle without inferring growth rate from unrelated images."""
+    from app.models.diagnosis import Diagnosis
+    from app.models.expert_review import ExpertReview
+
+    crop = _get_user_crop(crop_id, current_user.id, db)
+    diags = (
+        db.query(Diagnosis)
+        .filter(Diagnosis.crop_cycle_id == crop.id, Diagnosis.user_id == current_user.id)
+        .order_by(Diagnosis.created_at.asc())
+        .all()
+    )
+    reviews = {
+        r.diagnosis_id: r
+        for r in db.query(ExpertReview).filter(ExpertReview.diagnosis_id.in_([d.id for d in diags])).all()
+    } if diags else {}
+
+    observations = []
+    for d in diags:
+        rev = reviews.get(d.id)
+        observations.append(
+            {
+                "diagnosis_id": d.id,
+                "observed_at": d.created_at.isoformat() if d.created_at else None,
+                "disease_name_en": d.disease_name_en,
+                "confidence": d.confidence,
+                "severity": d.severity.value if d.severity else None,
+                "health_trend": d.health_trend,
+                "verification_tier": getattr(d, "verification_tier", "ai_predicted"),
+                "expert_confirmed_disease": rev.corrected_disease_en if rev and rev.corrected_disease_en else (d.disease_name_en if rev else None),
+            }
+        )
+
+    trend_summary = "insufficient_observations"
+    if len(observations) >= 2:
+        latest_trend = observations[-1]["health_trend"]
+        if latest_trend in ("improving", "worsening", "unchanged"):
+            trend_summary = latest_trend
+        else:
+            trend_summary = "multiple_observations_recorded"
+
+    return {
+        "crop_id": crop.id,
+        "crop": crop.crop,
+        "growth_stage": crop.growth_stage,
+        "observation_count": len(observations),
+        "trend_summary": trend_summary,
+        "observations": observations,
+        "comparison_validity_note": (
+            "Timeline compares recorded observations for this crop cycle only. "
+            "Do not infer biological growth rate from unrelated or inconsistently framed photographs."
+        ),
+    }

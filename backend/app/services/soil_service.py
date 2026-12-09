@@ -342,6 +342,27 @@ CROP_STAGE_PACKAGES: Dict[str, Dict[str, Any]] = {
             },
         },
     },
+    "soybean": {
+        "npk_total": "20:60:20 kg N:P2O5:K2O/ha + 20 kg Sulphur/ha (only after Soil Health Card verification)",
+        "stages": {
+            "vegetative": {
+                "label": {"en": "Vegetative & Basal Establishment (0-35 DAS)", "mr": "शाकीय वाढ अवस्था (०-३५ दिवस)", "hi": "वानस्पतिक अवस्था (0-35 दिन)"},
+                "guidance": {
+                    "en": ["Verify Soil Health Card before basal phosphorus/sulphur application; prioritize Rhizobium + PSB seed inoculation."],
+                    "mr": ["माती परीक्षण पत्रिकेनुसार स्फुरद व गंधक द्यावे; रायझोबियम व पीएसबी बीजप्रक्रिया करावी."],
+                    "hi": ["मृदा स्वास्थ्य कार्ड के अनुसार फास्फोरस/सल्फर दें; राइजोबियम और पीएसबी बीजोपचार करें।"],
+                },
+            },
+            "flowering": {
+                "label": {"en": "Flowering & Pod Fill (35-75 DAS)", "mr": "फुलोरा व शेंगा भरणे (३५-७५ दिवस)", "hi": "फूल और फली भराव (35-75 दिन)"},
+                "guidance": {
+                    "en": ["Avoid late nitrogen top-dressing; monitor micronutrient foliage health."],
+                    "mr": ["उशिरा अतिरिक्त नत्र देऊ नका; सूक्ष्मअन्नद्रव्यांची कमतरता तपासा."],
+                    "hi": ["देर से अतिरिक्त नाइट्रोजन न दें; सूक्ष्म पोषक तत्वों की कमी की जांच करें।"],
+                },
+            },
+        },
+    },
 }
 
 REGIONAL_MAHARASHTRA_BASELINES: Dict[str, Dict[str, Any]] = {
@@ -983,11 +1004,24 @@ class SoilIntelligenceService:
             amendment_advice["mr"].append("लागवडीपूर्वी १०-२० टन चांगले कुजलेले शेणखत किंवा कंपोस्ट खत जमिनीत मिसळावे.")
             amendment_advice["hi"].append("बुवाई से पहले 10-20 टन/हे. सड़ी हुई गोबर की खाद या कम्पोस्ट मिलाएं।")
 
+        has_any_measured = any(e.is_measured for e in evaluations)
+        npk_out = pkg["npk_total"] if has_any_measured else "Not prescribed (measured soil report values required)"
+        if not has_any_measured:
+            guidance["en"] = [
+                "Exact fertilizer quantities are withheld until measured soil test values (pH, EC, N, P, K) are provided."
+            ]
+            guidance["mr"] = [
+                "माती तपासणीची मोजलेली मूल्ये (सामू, N, P, K) दिल्याशिवाय अचूक खत मात्रा सुचवली जात नाही."
+            ]
+            guidance["hi"] = [
+                "मिट्टी जांच के मापे गए मान (pH, N, P, K) दिए बिना सटीक उर्वरक मात्रा निर्धारित नहीं की जाती।"
+            ]
+
         return StageNutrientRecommendation(
             crop_name=crop_name,
             growth_stage=stage_name,
             stage_label=stage_data["label"],
-            recommended_npk_ratio=pkg["npk_total"],
+            recommended_npk_ratio=npk_out,
             nutrient_guidance=guidance,
             micronutrient_advice=micro_advice,
             amendment_advice=amendment_advice,

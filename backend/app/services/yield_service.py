@@ -20,7 +20,7 @@ from app.schemas.yield_economics import (
 )
 
 
-SUPPORTED_CROPS = ("sugarcane", "tomato", "onion")
+SUPPORTED_CROPS = ("sugarcane", "tomato", "onion", "soybean")
 
 # Baseline Maharashtra agronomic yield benchmarks (tonnes / acre)
 CROP_YIELD_BASELINES: Dict[str, Dict[str, Any]] = {
@@ -56,6 +56,17 @@ CROP_YIELD_BASELINES: Dict[str, Dict[str, Any]] = {
         "high_yield_varieties": {"n-53", "bhima super", "bhima kiran", "bhima shakti", "agrifound light red"},
         "optimal_soils": {"sandy_loam", "medium_loam", "red_loam", "well_drained_loam"},
         "marginal_soils": {"heavy_clay", "saline_alkaline", "waterlogged"},
+    },
+    "soybean": {
+        "min": 0.7,
+        "expected": 1.05,
+        "max": 1.4,
+        "unit": "tonnes/acre",
+        "source": "ICAR-IISR / Maharashtra Kharif Soybean benchmark (0.7-1.4 tonnes/acre)",
+        "default_stage": "vegetative",
+        "high_yield_varieties": {"js 335", "js 93-05", "macs 1188", "phule sangam", "kds 726"},
+        "optimal_soils": {"black_cotton", "medium_black", "well_drained_loam", "clay_loam"},
+        "marginal_soils": {"waterlogged", "saline_alkaline", "shallow_murum"},
     },
 }
 
@@ -405,6 +416,55 @@ CROP_ADVISORY_KB: Dict[str, Dict[str, Any]] = {
             "hi": "जब 50-75% पौधों की गर्दन प्राकृतिक रूप से झुक जाए और बाहरी छिलका सूख जाए तब खोदाई करें। भंडारण से पहले 2-2.5 सेमी गर्दन छोड़ कर छाया में 10-15 दिन क्योरिंग करें।",
         },
     },
+    "soybean": {
+        "stage_guidance": {
+            "germination": {
+                "en": "Germination & Emergence (0-15 DAS): Ensure well-drained seedbed and avoid crusting after heavy showers.",
+                "mr": "उगवण अवस्था (०-१५ दिवस): पाण्याचा निचरा होणारी जमीन ठेवा आणि अतिपावसानंतर साय धरणे टाळा.",
+                "hi": "अंकुरण अवस्था (0-15 दिन): अच्छी जल निकासी वाली भूमि रखें और भारी बारिश के बाद पपड़ी न जमने दें।",
+            },
+            "vegetative": {
+                "en": "Vegetative Branching (15-40 DAS): Keep weed-free up to 35 DAS and scout for defoliator caterpillars.",
+                "mr": "शाकीय वाढ (१५-४० दिवस): ३५ दिवसांपर्यंत तणमुक्त ठेवा आणि पाने खाणाऱ्या अळीची पाहणी करा.",
+                "hi": "वानस्पतिक बढ़वार (15-40 दिन): 35 दिनों तक खरपतवार मुक्त रखें और पत्ती खाने वाली इल्ली की जांच करें।",
+            },
+            "flowering": {
+                "en": "Flowering & Pod Initiation (40-65 DAS): Critical moisture period; avoid drought stress during pod set.",
+                "mr": "फुलोरा व शेंगा धरण्याची अवस्था (४०-६५ दिवस): शेंगा धरताना पाण्याचा ताण पडू देऊ नका.",
+                "hi": "फूल और फली बनना (40-65 दिन): नमी की महत्वपूर्ण अवस्था; फली बनते समय सूखे के तनाव से बचें।",
+            },
+            "maturity": {
+                "en": "Pod Filling & Physiological Maturity (65-100 DAS): Harvest when 90% pods turn yellow-brown to prevent shattering.",
+                "mr": "शेंगा भरणे व पक्वता (६५-१०० दिवस): ९०% शेंगा पिवळसर-तपकिरी होताच काढणी करा जेणेकरून दाणे गळणार नाहीत.",
+                "hi": "दाना भराव और कटाई (65-100 दिन): 90% फलियां पीली-भूरी होने पर कटाई करें ताकि दाने न झड़ें।",
+            },
+        },
+        "management_schedule": {
+            "en": ["0-15 DAS: Seed treatment with Rhizobium + PSB.", "15-40 DAS: Intercultural weeding and pest scouting.", "40-65 DAS: Protective irrigation if dry spell > 12 days.", "65-100 DAS: Timely harvest & threshing at 12-14% seed moisture."],
+            "mr": ["०-१५ दिवस: रायझोबियम + पीएसबी बीजप्रक्रिया.", "१५-४० दिवस: कोळपणी व अळी नियंत्रण पाहणी.", "४०-६५ दिवस: १२ दिवसांपेक्षा जास्त पावसाचा खंड पडल्यास संरक्षित पाणी.", "६५-१०० दिवस: वेळेवर काढणी व मळणी."],
+            "hi": ["0-15 दिन: राइजोबियम + पीएसबी बीजोपचार।", "15-40 दिन: निराई-गुड़ाई और कीट निगरानी।", "40-65 दिन: 12 दिन से अधिक सूखा होने पर संरक्षित सिंचाई।", "65-100 दिन: समय पर कटाई और गहाई।"],
+        },
+        "irrigation_schedule": {
+            "en": ["Rainfed primary; provide 1-2 protective irrigations at flowering and pod-filling if dry spell exceeds 10-12 days."],
+            "mr": ["मुख्यतः जिरायती पीक; फुलोरा व शेंगा भरताना पावसाचा खंड पडल्यास १-२ संरक्षित पाण्याच्या पाळ्या द्या."],
+            "hi": ["मुख्यतः वर्षा आधारित; फूल व फली भरते समय सूखा पड़ने पर 1-2 संरक्षित सिंचाई दें।"],
+        },
+        "nutrient_schedule": {
+            "en": ["Basal N:P:K + Sulphur as per Soil Health Card verification; avoid excess late Nitrogen."],
+            "mr": ["माती परीक्षण पत्रिकेनुसार पेरणीवेळी नत्र:स्फुरद:पालाश व गंधक द्यावे."],
+            "hi": ["मृदा स्वास्थ्य कार्ड के अनुसार बुवाई के समय N:P:K और सल्फर दें।"],
+        },
+        "monitoring_reminders": {
+            "en": ["Scout weekly for Spodoptera/Semilooper caterpillars and Yellow Mosaic symptoms."],
+            "mr": ["दर आठवड्याला पाने खाणारी अळी व पिवळा मोझॅक लक्षणांची तपासणी करा."],
+            "hi": ["हर सप्ताह पत्ती खाने वाली इल्ली और पीला मोज़ेक रोग की जांच करें।"],
+        },
+        "harvest_guidance": {
+            "en": "Harvest promptly at physiological maturity (90-95% yellowed pods) to minimize pod shattering losses.",
+            "mr": "९०-९५% शेंगा पिवळ्या पडल्यावर तात्काळ काढणी करावी म्हणजे शेंगा फुटून नुकसान होणार नाही.",
+            "hi": "90-95% फलियां पीली होने पर तुरंत कटाई करें ताकि फलियां चटकने से नुकसान न हो।",
+        },
+    },
 }
 
 
@@ -620,8 +680,15 @@ class YieldIntelligenceService:
         # Keep composite adjustment within agronomically plausible bounds [0.40, 1.25]
         combined_mult = max(0.40, min(1.25, combined_mult))
 
-        # Uncertainty spread widens when active disease or severe stress exists
+        # Uncertainty spread widens when active disease, severe stress, or missing inputs exist
         extra_downside_uncertainty = 0.0
+        missing_inputs = []
+        if not request.variety:
+            missing_inputs.append("variety")
+            extra_downside_uncertainty += 0.04
+        if not request.soil_type:
+            missing_inputs.append("soil_type")
+            extra_downside_uncertainty += 0.04
         if request.disease_present:
             extra_downside_uncertainty += 0.05
         if (request.weather_stress or "none").lower() in ("moderate", "severe", "drought", "heat", "excess_rain"):
@@ -646,6 +713,10 @@ class YieldIntelligenceService:
             f"Field area = {area:.2f} acres; total harvest ranges scale linearly with cultivated acreage.",
             "Assumes timely recommended intercultural operations, basal/split nutrition, and standard harvest recovery.",
         ]
+        if missing_inputs:
+            assumptions.append(
+                f"Missing inputs ({', '.join(missing_inputs)}) defaulted conservatively and widened downside uncertainty."
+            )
         if request.disease_present:
             assumptions.append(
                 f"Active disease ({request.disease_name or 'unspecified'}, severity={request.disease_severity or 'MODERATE'}) "

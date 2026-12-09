@@ -147,7 +147,17 @@ class WeatherCropHealthRiskEngine:
         if context and "black_cotton" in str(context.soil_type).lower():
             flood_risk = min(1.0, flood_risk * 1.25)
 
-        # D. Wind Damage / Spray Drift Risk
+        # D. Frost / Cold Injury Risk
+        if w7.temp_min_c <= 2.0:
+            frost_stress = 0.90
+        elif w7.temp_min_c <= 4.5:
+            frost_stress = 0.65
+        elif w7.temp_min_c <= 7.0:
+            frost_stress = 0.30
+        else:
+            frost_stress = 0.0
+
+        # E. Wind Damage / Spray Drift Risk
         if w24.wind_speed_avg_kmh >= 25.0 or w24.wind_gust_max_kmh >= 40.0:
             wind_risk = 0.90
         elif w24.wind_speed_avg_kmh >= 16.0 or w24.wind_gust_max_kmh >= 28.0:
@@ -158,8 +168,8 @@ class WeatherCropHealthRiskEngine:
             wind_risk = 0.05
 
         # Overall Stress & Environmental Suitability
-        overall_stress = min(1.0, max(heat_stress, water_stress, flood_risk, wind_risk) * 0.65 +
-                                   ((heat_stress + water_stress + flood_risk + wind_risk) / 4.0) * 0.35)
+        overall_stress = min(1.0, max(heat_stress, water_stress, flood_risk, frost_stress, wind_risk) * 0.65 +
+                                   ((heat_stress + water_stress + flood_risk + frost_stress + wind_risk) / 5.0) * 0.35)
         suitability_score = max(0.0, 1.0 - overall_stress)
 
         # Formulate multilingual stress summary
@@ -170,6 +180,8 @@ class WeatherCropHealthRiskEngine:
             active_stresses.append("Soil moisture deficit / water stress")
         if flood_risk >= 0.5:
             active_stresses.append("Root-zone waterlogging risk")
+        if frost_stress >= 0.5:
+            active_stresses.append("Frost / low-temperature injury risk")
         if wind_risk >= 0.5:
             active_stresses.append("High wind drift hazard")
 
@@ -181,6 +193,7 @@ class WeatherCropHealthRiskEngine:
             heat_stress_index=round(heat_stress, 3),
             water_stress_index=round(water_stress, 3),
             excess_water_flood_index=round(flood_risk, 3),
+            frost_stress_index=round(frost_stress, 3),
             wind_damage_risk=round(wind_risk, 3),
             overall_environmental_stress=round(overall_stress, 3),
             environmental_suitability_score=round(suitability_score, 3),

@@ -749,6 +749,39 @@ class LLMToolOrchestrator:
     # ------------------------------------------------------------------
     # Tool 2: Microclimate, In-Situ IoT & Spray Window Risk
     # ------------------------------------------------------------------
+    def execute_irrigation_tool(
+        self,
+        crop: Optional[str],
+        growth_stage: Optional[str],
+        soil_type: Optional[str],
+        irrigation_method: Optional[str],
+        weather_result: Optional[Dict[str, Any]],
+        lang: str,
+    ) -> Tuple[Dict[str, Any], ToolExecutionTrace]:
+        """Provides explainable, data-guarded irrigation necessity & timing."""
+        t0 = time.perf_counter()
+        from app.services.irrigation_service import irrigation_service
+        w = weather_result or {}
+        res = irrigation_service.recommend_irrigation(
+            crop=crop or "sugarcane",
+            growth_stage=growth_stage,
+            soil_type=soil_type,
+            irrigation_method=irrigation_method,
+            soil_moisture_pct=w.get("soil_moisture_pct"),
+            rainfall_last_7d_mm=w.get("rainfall_7d_mm"),
+            forecast_rain_48h_mm=w.get("rain_48h_mm"),
+            temp_max_c=w.get("temperature_c"),
+            language=lang,
+        )
+        latency = round((time.perf_counter() - t0) * 1000.0, 2)
+        trace = ToolExecutionTrace(
+            tool_name="irrigation_intelligence_tool",
+            status="success",
+            latency_ms=latency,
+            summary=f"Necessity: {res['irrigation_necessity']}",
+        )
+        return res, trace
+
     def execute_district_surveillance_tool(
         self,
         district: Optional[str],
@@ -1584,6 +1617,7 @@ class LLMToolOrchestrator:
         economics_result: Optional[Dict[str, Any]],
         weather_result: Optional[Dict[str, Any]],
         surveillance_result: Optional[Dict[str, Any]],
+        irrigation_result: Optional[Dict[str, Any]],
         weather_limitation: Optional[str],
         expert_result: Optional[Dict[str, Any]],
         clarification_needed: Optional[str],
@@ -1837,6 +1871,28 @@ class LLMToolOrchestrator:
                 s_lines.append(f"- *{surveillance_result.get('coverage_notice')}* (Source: PikVaidya District Surveillance)")
                 sections.append("\n".join(s_lines))
 
+        # 6c. Precision Irrigation Intelligence
+        if irrigation_result:
+            irr_nec = irrigation_result.get("irrigation_necessity", "")
+            irr_timing = irrigation_result.get("suggested_timing", "")
+            irr_mm = irrigation_result.get("estimated_water_requirement_mm")
+            irr_unc = (irrigation_result.get("explainability") or {}).get("uncertainty", {}).get("note", "")
+            if lang == "mr":
+                irr_line = f"💧 **सिंचन सल्ला ({irr_nec}):** {irr_timing}"
+                if irr_mm is not None:
+                    irr_line += f" (~{irr_mm} मिमी)"
+            elif lang == "hi":
+                irr_line = f"💧 **सिंचाई सलाह ({irr_nec}):** {irr_timing}"
+                if irr_mm is not None:
+                    irr_line += f" (~{irr_mm} मिमी)"
+            else:
+                irr_line = f"💧 **Irrigation Advisory ({irr_nec}):** {irr_timing}"
+                if irr_mm is not None:
+                    irr_line += f" (~{irr_mm} mm)"
+            if irr_unc:
+                irr_line += f"\n- *{irr_unc}*"
+            sections.append(irr_line)
+
         # 7. Expert Referral Guidance
         if expert_result and expert_result.get("guidance"):
             sections.append(f"👨‍🌾 **KVK / Expert Guidance:** {expert_result['guidance']}")
@@ -1945,6 +2001,7 @@ class LLMToolOrchestrator:
         diag_errors: List[str] = []
         weather_result: Optional[Dict[str, Any]] = None
         surveillance_result: Optional[Dict[str, Any]] = None
+        irrigation_result: Optional[Dict[str, Any]] = None
         soil_result: Optional[Dict[str, Any]] = None
         yield_result: Optional[Dict[str, Any]] = None
         economics_result: Optional[Dict[str, Any]] = None
@@ -2119,6 +2176,26 @@ class LLMToolOrchestrator:
             surveillance_result = surv_data
 
         # ------------------------------------------------------------------
+        # Tool 2c: Precision Irrigation Intelligence Tool
+        # ------------------------------------------------------------------
+        IRRIGATION_KEYWORDS = (
+            "irrigate", "irrigation", "water", "moisture",
+            "पाणी", "सिंचन", "ओलावा", "सिंचाई", "पानी", "नमी"
+        )
+        if any(kw in msg_lower for kw in IRRIGATION_KEYWORDS) and not unsupported_crop:
+            irr_data, irr_trace = self.execute_irrigation_tool(
+                crop=resolved_crop,
+                growth_stage=eff_stage,
+                soil_type=eff_soil_type,
+                irrigation_method=eff_irrigation,
+                weather_result=weather_result,
+                lang=detected_lang,
+            )
+            tools_invoked.append(irr_trace)
+            yield ("tool", irr_trace.model_dump())
+            irrigation_result = irr_data
+
+        # ------------------------------------------------------------------
         # Tool 3: Soil & Nutrient Intelligence Tool
         # ------------------------------------------------------------------
         needs_soil = bool(
@@ -2255,6 +2332,7 @@ class LLMToolOrchestrator:
             "diag_errors": diag_errors,
             "weather_result": weather_result,
             "surveillance_result": surveillance_result,
+            "irrigation_result": irrigation_result,
             "weather_limitation": weather_limitation,
             "soil_result": soil_result,
             "yield_result": yield_result,
@@ -2280,6 +2358,7 @@ class LLMToolOrchestrator:
             economics_result=economics_result,
             weather_result=weather_result,
             surveillance_result=surveillance_result,
+            irrigation_result=irrigation_result,
             weather_limitation=weather_limitation,
             expert_result=expert_result,
             clarification_needed=clarification_needed,
@@ -2327,6 +2406,7 @@ class LLMToolOrchestrator:
                 "diagnostic_result": diag_result,
                 "weather_result": weather_result,
                 "surveillance_result": surveillance_result,
+                "irrigation_result": irrigation_result,
                 "soil_result": soil_result,
                 "yield_result": yield_result,
                 "economics_result": economics_result,
@@ -2356,6 +2436,7 @@ class LLMToolOrchestrator:
             diagnostic_results=diag_results,
             weather_result=weather_result,
             surveillance_result=surveillance_result,
+            irrigation_result=irrigation_result,
             soil_result=soil_result,
             yield_result=yield_result,
             economics_result=economics_result,

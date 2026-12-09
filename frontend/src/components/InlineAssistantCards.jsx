@@ -474,3 +474,31 @@ export function InlineSurveillanceCard({ surveillance, t }) {
     </div>
   );
 }
+
+export function InlineIrrigationCard({ irrigation, t }) {
+  if (!irrigation) return null;
+  const nec = irrigation.irrigation_necessity || 'SOON_48H';
+  const est = irrigation.estimated_water_requirement_mm;
+  const unc = irrigation.explainability?.uncertainty?.note;
+  return (
+    <div className="inline-card inline-irrigation-card">
+      <div className="inline-card-header">
+        <div className="inline-diag-title-group">
+          <CloudRain size={16} color="var(--accent-green)" />
+          <span className="inline-diag-title">{t.irrigationTitle}</span>
+        </div>
+        <span className={`inline-conf-pill ${nec === 'IMMEDIATE' ? 'warn' : 'ok'}`}>
+          {nec}{est != null ? ` · ~${est} mm` : ''}
+        </span>
+      </div>
+      <p style={{ fontSize: '0.84rem', color: 'var(--text-primary)', margin: '0.35rem 0' }}>
+        {irrigation.suggested_timing}
+      </p>
+      {unc && (
+        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
+          {unc}
+        </p>
+      )}
+    </div>
+  );
+}

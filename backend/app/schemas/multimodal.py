@@ -112,6 +112,7 @@ class EnvironmentalStressIndices(BaseModel):
     heat_stress_index: float = Field(..., ge=0.0, le=1.0, description="Heat stress severity index (0=Optimal, 1=Severe scorching/desiccation)")
     water_stress_index: float = Field(..., ge=0.0, le=1.0, description="Drought / water deficit stress index (0=Hydrated, 1=Wilting)")
     excess_water_flood_index: float = Field(..., ge=0.0, le=1.0, description="Waterlogging / root asphyxiation risk index (0=Normal, 1=Submerged)")
+    frost_stress_index: float = Field(0.0, ge=0.0, le=1.0, description="Frost / low-temperature injury risk index (0=Safe, 1=Severe)")
     wind_damage_risk: float = Field(..., ge=0.0, le=1.0, description="Wind damage and spray drift hazard index (0=Calm, 1=Gale)")
     overall_environmental_stress: float = Field(..., ge=0.0, le=1.0, description="Composite environmental stress score")
     environmental_suitability_score: float = Field(..., ge=0.0, le=1.0, description="Crop-specific climatic comfort index (0=Unsuitable, 1=Ideal)")

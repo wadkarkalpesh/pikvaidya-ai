@@ -1806,6 +1806,18 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/crops/{crop_id}/monitoring-timeline",
+      "name": "get_crop_monitoring_timeline",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Crop-Cycle Management"
+      ],
+      "summary": "Periodic crop growth & health monitoring timeline",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/diagnostics/predict",
       "name": "predict_crop_disease",
       "methods": [
@@ -2919,6 +2931,18 @@
         "Environmental Disease Risk"
       ],
       "summary": "Assess environmental disease risk",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/risk/irrigation",
+      "name": "recommend_irrigation",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Environmental Disease Risk"
+      ],
+      "summary": "Explainable precision irrigation recommendation",
       "include_in_schema": true
     },
     {

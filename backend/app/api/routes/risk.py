@@ -164,6 +164,34 @@ async def evaluate_environmental_risk(payload: EnvironmentalRiskRequest):
     }
 
 
+class IrrigationRecommendRequest(BaseModel):
+    crop: str = Field(..., description="Crop name: sugarcane, tomato, onion, or soybean")
+    growth_stage: Optional[str] = None
+    soil_type: Optional[str] = None
+    irrigation_method: Optional[str] = None
+    soil_moisture_pct: Optional[float] = Field(None, ge=0.0, le=100.0)
+    rainfall_last_7d_mm: Optional[float] = Field(None, ge=0.0)
+    forecast_rain_48h_mm: Optional[float] = Field(None, ge=0.0)
+    temp_max_c: Optional[float] = None
+    language: str = "en"
+
+
+@router.post("/irrigation", summary="Explainable precision irrigation recommendation")
+def recommend_irrigation(payload: IrrigationRecommendRequest):
+    from app.services.irrigation_service import irrigation_service
+    return irrigation_service.recommend_irrigation(
+        crop=payload.crop,
+        growth_stage=payload.growth_stage,
+        soil_type=payload.soil_type,
+        irrigation_method=payload.irrigation_method,
+        soil_moisture_pct=payload.soil_moisture_pct,
+        rainfall_last_7d_mm=payload.rainfall_last_7d_mm,
+        forecast_rain_48h_mm=payload.forecast_rain_48h_mm,
+        temp_max_c=payload.temp_max_c,
+        language=payload.language,
+    )
+
+
 @router.get("/districts", response_model=List[str], summary="List monitored Maharashtra districts")
 def list_monitored_districts():
     """Returns list of supported agrarian districts in Maharashtra."""
