@@ -43,6 +43,7 @@ async def lifespan(app: FastAPI):
                 "taluka": "ALTER TABLE farms ADD COLUMN taluka VARCHAR(120)",
                 "district": "ALTER TABLE farms ADD COLUMN district VARCHAR(120)",
                 "state": "ALTER TABLE farms ADD COLUMN state VARCHAR(80) NOT NULL DEFAULT 'Maharashtra'",
+                "country": "ALTER TABLE farms ADD COLUMN country VARCHAR(8) NOT NULL DEFAULT 'IN'",
                 "location_consent": "ALTER TABLE farms ADD COLUMN location_consent BOOLEAN NOT NULL DEFAULT FALSE",
                 "location_consent_at": "ALTER TABLE farms ADD COLUMN location_consent_at TIMESTAMP",
             }
@@ -68,6 +69,9 @@ async def lifespan(app: FastAPI):
                 if "state" not in tbl_cols:
                     with engine.begin() as conn:
                         conn.execute(text(f"ALTER TABLE {tbl_name} ADD COLUMN state VARCHAR(80) NOT NULL DEFAULT 'Maharashtra'"))
+                if "country" not in tbl_cols:
+                    with engine.begin() as conn:
+                        conn.execute(text(f"ALTER TABLE {tbl_name} ADD COLUMN country VARCHAR(8) NOT NULL DEFAULT 'IN'"))
         logger.info("Database schema verified/created successfully.")
     except Exception as e:
         logger.warning(f"Could not verify database schema at startup: {e}")

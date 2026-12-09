@@ -99,6 +99,7 @@ class FarmerMemory(Base):
     farmer_location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     district: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     state: Mapped[str] = mapped_column(String(80), default="Maharashtra", nullable=False)
+    country: Mapped[str] = mapped_column(String(8), default="IN", nullable=False)
     farm_size_acres: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     active_crop: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     crop_variety: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)

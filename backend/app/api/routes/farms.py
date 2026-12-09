@@ -29,6 +29,7 @@ def create_farm(
         taluka=farm_in.taluka,
         district=farm_in.district,
         state=farm_in.state or "Maharashtra",
+        country=(farm_in.country or "IN").upper(),
         location_consent=consented,
         location_consent_at=datetime.now(timezone.utc) if consented else None,
         latitude=farm_in.latitude if consented else None,

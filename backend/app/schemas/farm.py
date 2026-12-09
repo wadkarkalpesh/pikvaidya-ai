@@ -12,6 +12,7 @@ class FarmBase(BaseModel):
     taluka: Optional[str] = Field(None, max_length=120)
     district: Optional[str] = Field(None, max_length=120)
     state: str = Field("Maharashtra", max_length=80)
+    country: str = Field("IN", max_length=8)
     location_consent: bool = False
     latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
     longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
@@ -30,6 +31,7 @@ class FarmUpdate(BaseModel):
     taluka: Optional[str] = Field(None, max_length=120)
     district: Optional[str] = Field(None, max_length=120)
     state: Optional[str] = Field(None, max_length=80)
+    country: Optional[str] = Field(None, max_length=8)
     location_consent: Optional[bool] = None
     latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
     longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)

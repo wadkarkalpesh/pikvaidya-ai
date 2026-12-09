@@ -18,6 +18,7 @@ from app.models.auth_tokens import RefreshToken, PasswordResetToken, BackgroundJ
 from app.models.surveillance_alert import SurveillanceAlert, AlertType, AlertSeverity, AlertStatus
 from app.models.lab_referral import LabReferral, ReferralType, ReferralStatus
 from app.models.knowledge_contribution import KnowledgeContribution, KnowledgeStatus
+from app.models.country_config import CountryConfig
 
 __all__ = [
     "Base",
@@ -55,6 +56,7 @@ __all__ = [
     "ReferralStatus",
     "KnowledgeContribution",
     "KnowledgeStatus",
+    "CountryConfig",
     "RefreshToken",
     "PasswordResetToken",
     "BackgroundJob",

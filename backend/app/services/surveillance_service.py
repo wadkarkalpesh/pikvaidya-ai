@@ -57,6 +57,7 @@ class SurveillanceService:
         self,
         db: Session,
         *,
+        country: Optional[str] = None,
         state: Optional[str] = None,
         district: Optional[str] = None,
         taluka: Optional[str] = None,
@@ -94,6 +95,7 @@ class SurveillanceService:
         # Bucket key: (area_label, crop_name, growth_stage_label, disease_name)
         buckets: Dict[tuple, Dict[str, Any]] = defaultdict(
             lambda: {
+                "country": "IN",
                 "state": "Maharashtra",
                 "district": "",
                 "taluka": None,
@@ -127,11 +129,13 @@ class SurveillanceService:
             cycle = cycle_by_id.get(d.crop_cycle_id) if d.crop_cycle_id else None
             farm = farm_by_id.get(cycle.farm_id) if cycle and cycle.farm_id in farm_by_id else user_farm.get(d.user_id)
 
+            d_country = "IN"
             d_state = "Maharashtra"
             d_dist = None
             d_taluka = None
             d_village = None
             if farm:
+                d_country = (getattr(farm, "country", None) or "IN").strip().upper()
                 d_state = (getattr(farm, "state", None) or "Maharashtra").strip().title()
                 d_dist = (farm.district or "").strip().title() or None
                 d_taluka = (farm.taluka or "").strip().title() or None
@@ -145,6 +149,8 @@ class SurveillanceService:
             d_stage = ((cycle.growth_stage if cycle else None) or "unspecified").strip().lower()
             d_disease = (d.disease_name_en or "Unknown").strip()
 
+            if country and d_country != country.strip().upper():
+                continue
             if state and d_state.lower() != state.strip().lower():
                 continue
             if district and d_dist.lower() != district.strip().lower():
@@ -186,8 +192,9 @@ class SurveillanceService:
             elif granularity == "village" and d_village:
                 area_key = f"{d_dist}|{d_taluka or ''}|{d_village}"
 
-            b_key = (d_state, area_key, d_crop, d_stage, d_disease)
+            b_key = (d_country, d_state, area_key, d_crop, d_stage, d_disease)
             b = buckets[b_key]
+            b["country"] = d_country
             b["state"] = d_state
             b["district"] = d_dist
             b["taluka"] = d_taluka if granularity in ("taluka", "village") else None
@@ -234,6 +241,7 @@ class SurveillanceService:
 
             records.append(
                 {
+                    "country": b["country"],
                     "state": b["state"],
                     "district": b["district"],
                     "taluka": b["taluka"],

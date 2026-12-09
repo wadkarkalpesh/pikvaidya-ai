@@ -24,6 +24,7 @@ from app.api.routes import (
     economics,
     regions,
     ecosystem,
+    global_intel,
 )
 
 api_router = APIRouter()
@@ -54,6 +55,7 @@ api_router.include_router(technical.router, prefix="/technical", tags=["Technica
 api_router.include_router(risk.router, prefix="/risk", tags=["Environmental Disease Risk"])
 api_router.include_router(regions.router, prefix="/regions", tags=["India Multi-State Regions & Services"])
 api_router.include_router(ecosystem.router, prefix="/ecosystem", tags=["Agricultural Ecosystem Network"])
+api_router.include_router(global_intel.router, prefix="/global", tags=["Global Expansion & Country Configurations"])
 api_router.include_router(sync.router, tags=["Offline Edge Synchronization"])
 api_router.include_router(iot.router, tags=["IoT & In-Situ Farm Telemetry"])
 

@@ -200,7 +200,8 @@ def list_monitored_districts():
 
 @router.get("/surveillance", summary="K-anonymized district agricultural surveillance & active alerts")
 def get_public_surveillance_summary(
-    state: Optional[str] = Query(None, description="Optional Indian state"),
+    country: Optional[str] = Query(None, description="Optional ISO country code (e.g. IN, KE, BR)"),
+    state: Optional[str] = Query(None, description="Optional state/province"),
     district: Optional[str] = Query(None, description="Optional district"),
     taluka: Optional[str] = Query(None, description="Optional taluka"),
     crop: Optional[str] = Query(None, description="Optional crop filter"),
@@ -213,6 +214,7 @@ def get_public_surveillance_summary(
     """Returns k-anonymized surveillance summary and active expert-approved alerts without farmer PII."""
     agg = surveillance_service.aggregate_surveillance(
         db,
+        country=country,
         state=state,
         district=district,
         taluka=taluka,

@@ -3186,6 +3186,90 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/global/countries",
+      "name": "list_countries",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "List configured country profiles (DB overrides merged with defaults)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/global/countries/{country_code}",
+      "name": "get_country",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "Get one country configuration profile",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/global/countries/{country_code}",
+      "name": "upsert_country_config",
+      "methods": [
+        "PUT"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "Admin: create or update country configuration",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/global/crops",
+      "name": "list_global_crops",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "Global crop model expansion status (with cross-country validation flag)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/global/languages",
+      "name": "list_global_languages",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "International language support status",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/global/regulatory-check",
+      "name": "regulatory_check",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "Verify country-specific chemical registration authorization",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/global/market-convert",
+      "name": "convert_reference_currency",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Global Expansion & Country Configurations"
+      ],
+      "summary": "Reference currency conversion (static estimate, not live FX)",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/sync/push",
       "name": "push_offline_records",
       "methods": [
@@ -3497,6 +3581,7 @@
     }
   ],
   "database_tables": [
+    "country_configs",
     "disease_knowledge",
     "users",
     "weather_observations",
