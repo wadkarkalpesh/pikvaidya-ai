@@ -2706,6 +2706,54 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/admin/surveillance",
+      "name": "get_admin_surveillance",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Authorized district surveillance, 4-tier verification, and alerts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/alerts/evaluate",
+      "name": "evaluate_surveillance_alerts",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Evaluate confirmed disease trends and generate duplicate-suppressed alerts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/alerts/{alert_id}/approve",
+      "name": "approve_surveillance_alert",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Approve a pending surveillance alert for farmer visibility",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/admin/alerts/{alert_id}/dismiss",
+      "name": "dismiss_surveillance_alert",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "Dismiss a surveillance alert as a false alert",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/technical/overview",
       "name": "get_technical_overview",
       "methods": [
@@ -2883,6 +2931,18 @@
         "Environmental Disease Risk"
       ],
       "summary": "List monitored Maharashtra districts",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/risk/surveillance",
+      "name": "get_public_surveillance_summary",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Environmental Disease Risk"
+      ],
+      "summary": "K-anonymized district agricultural surveillance & active alerts",
       "include_in_schema": true
     },
     {
@@ -3220,6 +3280,7 @@
     "oauth_state_tokens",
     "password_reset_tokens",
     "refresh_tokens",
+    "surveillance_alerts",
     "conversation_threads",
     "crop_cycles",
     "iot_devices",

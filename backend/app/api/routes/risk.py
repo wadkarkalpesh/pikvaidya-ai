@@ -21,6 +21,8 @@ from app.models.farm import Farm
 from app.services.weather.locations import resolve_location, MAHARASHTRA_DISTRICTS
 from app.services.weather.feature_engineer import weather_feature_engineer
 from app.services.weather.crop_health_risk import weather_crop_health_risk_engine
+from app.services.surveillance_service import surveillance_service
+from app.schemas.multimodal import AgriculturalContextInput
 
 router = APIRouter()
 
@@ -62,13 +64,68 @@ async def evaluate_environmental_risk(payload: EnvironmentalRiskRequest):
     )
 
     # Compute crop-specific environmental risk
+    raw_stage = (payload.growth_stage or "unknown").strip().lower().replace(" ", "_")
+    stage_map = {
+        "flowering": "flowering_fruiting",
+        "fruiting": "flowering_fruiting",
+        "germination": "germination",
+        "vegetative": "vegetative",
+        "tillering": "tillering",
+        "flowering_fruiting": "flowering_fruiting",
+        "grand_growth": "grand_growth",
+        "bulb_development": "bulb_development",
+        "maturity": "maturity",
+    }
+    raw_soil = (payload.soil_type or "unknown").strip().lower().replace(" ", "_")
+    soil_map = {
+        "black_cotton": "black_cotton",
+        "loamy": "loamy",
+        "alluvial": "loamy",
+        "clay_loam": "clay_loam",
+        "sandy_loam": "sandy_loam",
+        "red_soil": "red_soil",
+        "red_loam": "red_soil",
+        "laterite": "laterite",
+    }
+    context_input = AgriculturalContextInput(
+        crop_type=normalized_crop,
+        growth_stage=stage_map.get(raw_stage, "unknown"),
+        soil_type=soil_map.get(raw_soil, "unknown"),
+        location_district=payload.district,
+    )
     assessment = weather_crop_health_risk_engine.evaluate_weather_risk(
         crop_name=normalized_crop,
         profile=weather_profile,
+        context=context_input,
     )
+
+    evidence_list = []
+    for d in assessment.disease_conduciveness_profile:
+        for cond in getattr(d, "favourable_conditions_met", []) or []:
+            if cond not in evidence_list:
+                evidence_list.append(cond)
+
+    precautions = []
+    if assessment.spray_guidance:
+        precautions.append(assessment.spray_guidance)
+    if not assessment.is_safe_to_spray:
+        precautions.append("Delay foliar spraying until wind/rain conditions stabilize.")
+    if assessment.overall_disease_pressure in ("HIGH", "CRITICAL"):
+        precautions.append("Inspect field margins and lower canopy every 48 hours; confirm symptoms before chemical treatment.")
+    else:
+        precautions.append("Continue routine field monitoring and maintain balanced irrigation/drainage.")
+
+    is_stale = bool(getattr(weather_profile, "is_stale_or_unavailable", False))
+    completeness = getattr(weather_profile, "data_completeness_pct", 100.0)
 
     return {
         "crop": normalized_crop,
+        "risk_category": "weather_conduciveness_not_diagnosis",
+        "geographic_scope": {
+            "level": "district" if payload.district else "coordinates",
+            "name": loc_name,
+        },
+        "time_period": "14d_historical_plus_forecast",
         "location": {
             "name": loc_name,
             "latitude": resolved_lat,
@@ -79,6 +136,18 @@ async def evaluate_environmental_risk(payload: EnvironmentalRiskRequest):
         "is_safe_to_spray": assessment.is_safe_to_spray,
         "spray_suitability": assessment.spray_suitability,
         "spray_guidance": assessment.spray_guidance,
+        "supporting_evidence": evidence_list,
+        "data_freshness": {
+            "resolved_at": getattr(weather_profile, "resolved_at", None),
+            "data_completeness_pct": completeness,
+            "is_stale_or_unavailable": is_stale,
+        },
+        "uncertainty": {
+            "level": "HIGH" if is_stale or (completeness is not None and completeness < 70) else "MODERATE",
+            "is_weather_only_not_diagnosis": True,
+            "note": getattr(weather_profile, "limitation_notice", None) or "Weather risk estimates microclimate suitability only; physical leaf inspection is required to confirm disease.",
+        },
+        "recommended_precautions": precautions,
         "epidemiological_conduciveness": [
             {
                 "disease": getattr(d, "disease_name_en", getattr(d, "disease_name", "Unknown")),
@@ -99,6 +168,37 @@ async def evaluate_environmental_risk(payload: EnvironmentalRiskRequest):
 def list_monitored_districts():
     """Returns list of supported agrarian districts in Maharashtra."""
     return list(MAHARASHTRA_DISTRICTS.keys())
+
+
+@router.get("/surveillance", summary="K-anonymized district agricultural surveillance & active alerts")
+def get_public_surveillance_summary(
+    district: Optional[str] = Query(None, description="Optional Maharashtra district"),
+    taluka: Optional[str] = Query(None, description="Optional taluka"),
+    crop: Optional[str] = Query(None, description="Optional crop filter"),
+    growth_stage: Optional[str] = Query(None, description="Optional growth stage"),
+    days: int = Query(30, ge=1, le=365),
+    granularity: str = Query("district", pattern="^(district|taluka|village)$"),
+    min_farmers: int = Query(3, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    """Returns k-anonymized surveillance summary and active expert-approved alerts without farmer PII."""
+    agg = surveillance_service.aggregate_surveillance(
+        db,
+        district=district,
+        taluka=taluka,
+        crop=crop,
+        growth_stage=growth_stage,
+        days=days,
+        min_farmers=min_farmers,
+        granularity=granularity,
+    )
+    alerts = surveillance_service.get_alerts_summary(
+        db, district=district, crop=crop, active_only=True
+    )
+    return {
+        **agg,
+        "active_alerts": alerts["alerts"],
+    }
 
 
 @router.get("/outbreaks", summary="District-level disease outbreak intelligence (privacy-preserving)")

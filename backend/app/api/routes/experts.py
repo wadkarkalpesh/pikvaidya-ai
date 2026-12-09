@@ -159,6 +159,12 @@ def submit_expert_evaluation(
     review.recommended_treatment = payload.recommended_treatment
     review.reviewed_at = datetime.now(timezone.utc)
 
+    # Sync verification_tier on parent Diagnosis
+    from app.models.diagnosis import Diagnosis
+    parent_diag = db.query(Diagnosis).filter(Diagnosis.id == review.diagnosis_id).first()
+    if parent_diag:
+        parent_diag.verification_tier = "laboratory_confirmed" if parent_diag.lab_confirmed else "expert_reviewed"
+
     # Dispatch notification to the farmer
     msg = (
         f"An agricultural expert has completed the review of your diagnosis. Result: "

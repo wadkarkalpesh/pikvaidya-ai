@@ -15,6 +15,7 @@ export default function AdminPortal() {
   const [telemetry, setTelemetry] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [pilotAnalytics, setPilotAnalytics] = useState(null);
+  const [surveillanceData, setSurveillanceData] = useState(null);
   const [usersList, setUsersList] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -39,11 +40,12 @@ export default function AdminPortal() {
     }
     setUser(me);
 
-    const [sumRes, telRes, anaRes, pilotRes, usrRes, knRes, fbRes, logRes] = await Promise.all([
+    const [sumRes, telRes, anaRes, pilotRes, survRes, usrRes, knRes, fbRes, logRes] = await Promise.all([
       fetch('/api/v1/admin/summary', { headers: h }),
       fetch('/api/v1/admin/telemetry', { headers: h }),
       fetch('/api/v1/admin/analytics', { headers: h }),
       fetch('/api/v1/admin/pilot-analytics', { headers: h }),
+      fetch('/api/v1/admin/surveillance', { headers: h }),
       fetch('/api/v1/admin/users?limit=50', { headers: h }),
       fetch('/api/v1/admin/knowledge', { headers: h }),
       fetch('/api/v1/admin/feedback?limit=50', { headers: h }),
@@ -54,6 +56,7 @@ export default function AdminPortal() {
     if (telRes.ok) setTelemetry(await telRes.json());
     if (anaRes.ok) setAnalytics(await anaRes.json());
     if (pilotRes.ok) setPilotAnalytics(await pilotRes.json());
+    if (survRes.ok) setSurveillanceData(await survRes.json());
     if (usrRes.ok) setUsersList(await usrRes.json());
     if (knRes.ok) setKnowledge((await knRes.json()).documents || []);
     if (fbRes.ok) setFeedback((await fbRes.json()).items || []);
@@ -159,12 +162,122 @@ export default function AdminPortal() {
 
       <nav className="pv-portal-tabs">
         <button type="button" className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}><Activity size={14} /> Overview</button>
+        <button type="button" className={tab === 'surveillance' ? 'active' : ''} onClick={() => setTab('surveillance')}><Shield size={14} /> Surveillance &amp; Alerts</button>
         <button type="button" className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}><Users size={14} /> Users ({usersList.length})</button>
         <button type="button" className={tab === 'knowledge' ? 'active' : ''} onClick={() => setTab('knowledge')}><BookOpen size={14} /> Knowledge &amp; Feedback</button>
         <button type="button" className={tab === 'logs' ? 'active' : ''} onClick={() => setTab('logs')}>Audit Logs ({auditLogs.length})</button>
       </nav>
 
       <main className="pv-portal-body">
+        {tab === 'surveillance' && surveillanceData && (
+          <div className="pv-portal-grid">
+            <div className="pv-stat-card"><span>Suspected</span><strong>{surveillanceData.verification_totals?.suspected ?? 0}</strong></div>
+            <div className="pv-stat-card"><span>AI Predicted</span><strong>{surveillanceData.verification_totals?.ai_predicted ?? 0}</strong></div>
+            <div className="pv-stat-card"><span>Expert Reviewed</span><strong>{surveillanceData.verification_totals?.expert_reviewed ?? 0}</strong></div>
+            <div className="pv-stat-card"><span>Lab Confirmed</span><strong>{surveillanceData.verification_totals?.laboratory_confirmed ?? 0}</strong></div>
+            <div className="pv-stat-card"><span>False Alert Rate</span><strong>{((surveillanceData.alert_summary?.false_alert_rate ?? 0) * 100).toFixed(1)}%</strong></div>
+            <div className="pv-stat-card"><span>Privacy Suppressed</span><strong>{surveillanceData.privacy_suppressed_buckets ?? 0}</strong></div>
+
+            <div className="pv-panel-box" style={{ gridColumn: '1 / -1' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <h3 style={{ margin: 0 }}>Early Warning Alerts (Freshness: {surveillanceData.data_freshness?.slice(0, 19) || '—'})</h3>
+                <button
+                  type="button"
+                  className="topbar-btn"
+                  onClick={async () => {
+                    await fetch('/api/v1/admin/alerts/evaluate', { method: 'POST', headers });
+                    loadAdminData(token);
+                  }}
+                >
+                  Evaluate Alerts
+                </button>
+              </div>
+              <div className="pv-table-wrap">
+                <table className="pv-table">
+                  <thead>
+                    <tr><th>District</th><th>Crop / Disease</th><th>Type</th><th>Confirmed</th><th>Status</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {(surveillanceData.alert_summary?.alerts || []).length === 0 ? (
+                      <tr><td colSpan={6}>No surveillance alerts generated yet.</td></tr>
+                    ) : (
+                      surveillanceData.alert_summary.alerts.map((al) => (
+                        <tr key={al.id}>
+                          <td>{al.district}</td>
+                          <td>{al.crop} — {al.disease_name}</td>
+                          <td>{al.alert_type} ({al.severity})</td>
+                          <td>{al.confirmed_cases_count}</td>
+                          <td>{al.status}</td>
+                          <td style={{ display: 'flex', gap: '0.35rem' }}>
+                            {al.status === 'PENDING_APPROVAL' && (
+                              <button
+                                type="button"
+                                className="topbar-btn"
+                                onClick={async () => {
+                                  await fetch(`/api/v1/admin/alerts/${al.id}/approve`, { method: 'POST', headers });
+                                  loadAdminData(token);
+                                }}
+                              >
+                                Approve
+                              </button>
+                            )}
+                            {al.status !== 'DISMISSED_FALSE_ALERT' && (
+                              <button
+                                type="button"
+                                className="topbar-btn"
+                                onClick={async () => {
+                                  await fetch(`/api/v1/admin/alerts/${al.id}/dismiss`, {
+                                    method: 'POST',
+                                    headers,
+                                    body: JSON.stringify({ reason: 'Dismissed by admin review' })
+                                  });
+                                  loadAdminData(token);
+                                }}
+                              >
+                                False Alert
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="pv-panel-box" style={{ gridColumn: '1 / -1' }}>
+              <h3>Disease Surveillance Trends (30d Window)</h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 0 }}>
+                {surveillanceData.coverage_notice}
+              </p>
+              <div className="pv-table-wrap">
+                <table className="pv-table">
+                  <thead>
+                    <tr><th>District</th><th>Crop</th><th>Stage</th><th>Disease</th><th>Suspected/AI</th><th>Confirmed</th><th>Trend</th></tr>
+                  </thead>
+                  <tbody>
+                    {(surveillanceData.records || []).length === 0 ? (
+                      <tr><td colSpan={7}>No surveillance records in the active window.</td></tr>
+                    ) : (
+                      surveillanceData.records.map((r, idx) => (
+                        <tr key={idx}>
+                          <td>{r.district}</td>
+                          <td>{r.crop}</td>
+                          <td>{r.growth_stage}</td>
+                          <td>{r.disease}</td>
+                          <td>{r.suspected_cases + r.ai_predicted_cases}</td>
+                          <td>{r.confirmed_cases}</td>
+                          <td>{r.trend_direction} ({r.spike_ratio}x)</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
         {tab === 'overview' && summary && (
           <div className="pv-portal-grid">
             <div className="pv-stat-card"><span>Farmers</span><strong>{summary.farmers}</strong></div>

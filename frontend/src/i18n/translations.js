@@ -151,6 +151,7 @@ export const translations = {
       soil_analysis_tool: "Analyzing soil nutrients...",
       yield_prediction_tool: "Estimating crop yield...",
       economics_tool: "Calculating farm costs & returns...",
+      district_surveillance_tool: "Checking district disease surveillance...",
       default: "Checking farm details..."
     },
 
@@ -253,7 +254,12 @@ export const translations = {
     weatherRiskTitle: "Weather & Spray Risk Advisory",
     signInToSubmitReview: "Please sign in first to submit this photo to the Expert Review Queue.",
     signInToSubmitFeedback: "Please sign in to save your feedback.",
-    expertQueueNotice: "Saved to the PikVaidya Expert Review Queue. Review turnaround depends on assigned agricultural experts."
+    expertQueueNotice: "Saved to the PikVaidya Expert Review Queue. Review turnaround depends on assigned agricultural experts.",
+    surveillanceTitle: "District Disease Surveillance",
+    confirmedLabel: "Expert-Confirmed",
+    suspectedLabel: "Suspected / AI",
+    activeAlertsLabel: "Active Approved Alerts",
+    noActiveAlerts: "No expert-approved district outbreak alerts are currently active."
   },
 
   mr: {
@@ -408,6 +414,7 @@ export const translations = {
       soil_analysis_tool: "मातीतील घटक तपासत आहे...",
       yield_prediction_tool: "पिकाच्या उत्पन्नाचा अंदाज काढत आहे...",
       economics_tool: "शेती खर्च व नफा मोजत आहे...",
+      district_surveillance_tool: "जिल्हा पीक-आरोग्य स्थिती तपासत आहे...",
       default: "शेतीविषयक माहिती तपासत आहे..."
     },
 
@@ -510,7 +517,12 @@ export const translations = {
     weatherRiskTitle: "हवामान व फवारणी धोका सल्ला",
     signInToSubmitReview: "तज्ज्ञ तपासणी रांगेत पाठवण्यासाठी कृपया आधी साइन इन करा.",
     signInToSubmitFeedback: "तुमचा अभिप्राय जतन करण्यासाठी कृपया साइन इन करा.",
-    expertQueueNotice: "पीकवैद्य तज्ज्ञ तपासणी रांगेत जतन केले जाईल. उपलब्ध कृषी तज्ज्ञांनुसार तपासणी वेळ लागू शकतो."
+    expertQueueNotice: "पीकवैद्य तज्ज्ञ तपासणी रांगेत जतन केले जाईल. उपलब्ध कृषी तज्ज्ञांनुसार तपासणी वेळ लागू शकतो.",
+    surveillanceTitle: "जिल्हा पीक-आरोग्य निगराणी",
+    confirmedLabel: "तज्ज्ञ-पडताळणी",
+    suspectedLabel: "संशयित / AI",
+    activeAlertsLabel: "सक्रिय मंजूर इशारे",
+    noActiveAlerts: "सध्या जिल्ह्यात कोणताही तज्ज्ञ-मंजूर रोगराईचा इशारा सक्रिय नाही."
   },
 
   hi: {
@@ -665,6 +677,7 @@ export const translations = {
       soil_analysis_tool: "मिट्टी के पोषक तत्व जांच रहे हैं...",
       yield_prediction_tool: "फसल उपज का अनुमान लगा रहे हैं...",
       economics_tool: "खेती की लागत और लाभ जोड़ रहे हैं...",
+      district_surveillance_tool: "जिले की फसल-स्वास्थ्य स्थिति जांच रहे हैं...",
       default: "खेती की जानकारी जांच रहे हैं..."
     },
 
@@ -767,6 +780,11 @@ export const translations = {
     weatherRiskTitle: "मौसम और छिड़काव जोखिम सलाह",
     signInToSubmitReview: "विशेषज्ञ समीक्षा कतार में भेजने के लिए कृपया पहले साइन इन करें।",
     signInToSubmitFeedback: "अपना फीडबैक सहेजने के लिए कृपया साइन इन करें।",
-    expertQueueNotice: "पीकवैद्य विशेषज्ञ समीक्षा कतार में सहेजा जाएगा। उपलब्ध कृषि विशेषज्ञों के अनुसार समीक्षा में समय लग सकता है।"
+    expertQueueNotice: "पीकवैद्य विशेषज्ञ समीक्षा कतार में सहेजा जाएगा। उपलब्ध कृषि विशेषज्ञों के अनुसार समीक्षा में समय लग सकता है।",
+    surveillanceTitle: "जिला फसल-स्वास्थ्य निगरानी",
+    confirmedLabel: "विशेषज्ञ-पुष्ट",
+    suspectedLabel: "संदिग्ध / AI",
+    activeAlertsLabel: "सक्रिय स्वीकृत चेतावनी",
+    noActiveAlerts: "अभी जिले में कोई विशेषज्ञ-स्वीकृत रोग प्रकोप चेतावनी सक्रिय नहीं है।"
   }
 };

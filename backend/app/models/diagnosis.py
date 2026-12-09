@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
-from sqlalchemy import String, Float, Text, DateTime, ForeignKey, Enum, func
+from sqlalchemy import Boolean, String, Float, Text, DateTime, ForeignKey, Enum, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -80,6 +80,10 @@ class Diagnosis(Base):
     treatment_applied: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     health_trend: Mapped[str] = mapped_column(String(32), default="not_evaluated", nullable=False)
     follow_up_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    verification_tier: Mapped[str] = mapped_column(String(32), default="ai_predicted", nullable=False, index=True)
+    lab_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    lab_report_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    lab_institution: Mapped[Optional[str]] = mapped_column(String(180), nullable=True)
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(

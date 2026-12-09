@@ -749,6 +749,52 @@ class LLMToolOrchestrator:
     # ------------------------------------------------------------------
     # Tool 2: Microclimate, In-Situ IoT & Spray Window Risk
     # ------------------------------------------------------------------
+    def execute_district_surveillance_tool(
+        self,
+        district: Optional[str],
+        crop: Optional[str],
+        db: Session,
+    ) -> Tuple[Dict[str, Any], ToolExecutionTrace]:
+        """Retrieves k-anonymized district surveillance & active approved alerts without PII."""
+        t0 = time.perf_counter()
+        from app.services.surveillance_service import surveillance_service
+        eff_dist = (district or "pune").strip().title()
+        agg = surveillance_service.aggregate_surveillance(
+            db,
+            district=eff_dist,
+            crop=crop if crop and crop != "auto" else None,
+            days=30,
+            min_farmers=3,
+            granularity="district",
+        )
+        alerts = surveillance_service.get_alerts_summary(
+            db,
+            district=eff_dist,
+            crop=crop if crop and crop != "auto" else None,
+            active_only=True,
+        )
+        confirmed_total = sum(r["confirmed_cases"] for r in agg["records"])
+        suspected_total = sum(r["suspected_cases"] + r["ai_predicted_cases"] for r in agg["records"])
+        payload = {
+            "district": eff_dist,
+            "crop": crop,
+            "confirmed_cases": confirmed_total,
+            "suspected_cases": suspected_total,
+            "active_alerts": alerts["alerts"],
+            "records": agg["records"][:5],
+            "data_freshness": agg["data_freshness"],
+            "coverage_notice": agg["coverage_notice"],
+            "source": "PikVaidya District Surveillance Engine (Expert-Verified & K-Anonymized)",
+        }
+        latency = round((time.perf_counter() - t0) * 1000.0, 2)
+        trace = ToolExecutionTrace(
+            tool_name="district_surveillance_tool",
+            status="success",
+            latency_ms=latency,
+            summary=f"{eff_dist}: {confirmed_total} confirmed, {suspected_total} suspected, {len(alerts['alerts'])} active alerts",
+        )
+        return payload, trace
+
     async def execute_weather_risk_tool(
         self,
         crop: Optional[str],
@@ -1537,6 +1583,7 @@ class LLMToolOrchestrator:
         yield_result: Optional[Dict[str, Any]],
         economics_result: Optional[Dict[str, Any]],
         weather_result: Optional[Dict[str, Any]],
+        surveillance_result: Optional[Dict[str, Any]],
         weather_limitation: Optional[str],
         expert_result: Optional[Dict[str, Any]],
         clarification_needed: Optional[str],
@@ -1750,6 +1797,46 @@ class LLMToolOrchestrator:
                 weather_note += f"\n- ⚠️ {weather_limitation}"
             sections.append(weather_note)
 
+        # 6b. District Surveillance & Confirmed vs. Suspected Warnings
+        if surveillance_result:
+            s_dist = surveillance_result.get("district", "District")
+            s_conf = surveillance_result.get("confirmed_cases", 0)
+            s_susp = surveillance_result.get("suspected_cases", 0)
+            s_alerts = surveillance_result.get("active_alerts") or []
+            if lang == "mr":
+                s_lines = [
+                    f"🗺️ **जिल्हा पीक-आरोग्य स्थिती ({s_dist}):** तज्ज्ञ-पडताळणी झालेली प्रकरणे: **{s_conf}** | संशयित / AI प्रकरणे: **{s_susp}**.",
+                ]
+                if s_alerts:
+                    for al in s_alerts[:2]:
+                        s_lines.append(f"- 🚨 **सक्रिय इशारा ({al['crop']} - {al['disease_name']}):** {al['confirmed_cases_count']} निश्चित प्रकरणे.")
+                else:
+                    s_lines.append("- सध्या जिल्ह्यात कोणताही तज्ज्ञ-मंजूर रोगराईचा इशारा सक्रिय नाही.")
+                s_lines.append("- *टीप: अहवाल नसणे म्हणजे परिसर पूर्णपणे रोगमुक्त आहे असे नाही.* (स्रोत: PikVaidya District Surveillance)")
+                sections.append("\n".join(s_lines))
+            elif lang == "hi":
+                s_lines = [
+                    f"🗺️ **जिला फसल-स्वास्थ्य स्थिति ({s_dist}):** विशेषज्ञ-पुष्ट मामले: **{s_conf}** | संदिग्ध / AI मामले: **{s_susp}**.",
+                ]
+                if s_alerts:
+                    for al in s_alerts[:2]:
+                        s_lines.append(f"- 🚨 **सक्रिय चेतावनी ({al['crop']} - {al['disease_name']}):** {al['confirmed_cases_count']} पुष्ट मामले।")
+                else:
+                    s_lines.append("- अभी जिले में कोई विशेषज्ञ-स्वीकृत रोग प्रकोप चेतावनी सक्रिय नहीं है।")
+                s_lines.append("- *नोट: रिपोर्ट न होने का अर्थ यह नहीं है कि क्षेत्र पूरी तरह रोगमुक्त है।* (स्रोत: PikVaidya District Surveillance)")
+                sections.append("\n".join(s_lines))
+            else:
+                s_lines = [
+                    f"🗺️ **District Surveillance ({s_dist}):** Expert-Confirmed cases: **{s_conf}** | Suspected / AI-predicted cases: **{s_susp}**.",
+                ]
+                if s_alerts:
+                    for al in s_alerts[:2]:
+                        s_lines.append(f"- 🚨 **Active Approved Alert ({al['crop']} - {al['disease_name']}):** {al['confirmed_cases_count']} confirmed cases.")
+                else:
+                    s_lines.append("- No expert-approved district outbreak alerts are currently active.")
+                s_lines.append(f"- *{surveillance_result.get('coverage_notice')}* (Source: PikVaidya District Surveillance)")
+                sections.append("\n".join(s_lines))
+
         # 7. Expert Referral Guidance
         if expert_result and expert_result.get("guidance"):
             sections.append(f"👨‍🌾 **KVK / Expert Guidance:** {expert_result['guidance']}")
@@ -1857,6 +1944,7 @@ class LLMToolOrchestrator:
         diag_results: List[Dict[str, Any]] = []
         diag_errors: List[str] = []
         weather_result: Optional[Dict[str, Any]] = None
+        surveillance_result: Optional[Dict[str, Any]] = None
         soil_result: Optional[Dict[str, Any]] = None
         yield_result: Optional[Dict[str, Any]] = None
         economics_result: Optional[Dict[str, Any]] = None
@@ -2014,6 +2102,23 @@ class LLMToolOrchestrator:
                     weather_limitation = notice.get(detected_lang) or notice.get("en")
 
         # ------------------------------------------------------------------
+        # Tool 2b: District Surveillance & Early Warning Tool
+        # ------------------------------------------------------------------
+        SURVEILLANCE_KEYWORDS = (
+            "warning", "outbreak", "nearby", "similar", "surveillance", "alert", "district",
+            "रोगराई", "इशारा", "जिल्ह्यात", "जिल्हा", "शेजारी", "चेतावनी", "जिले", "प्रकोप", "आसपास"
+        )
+        if any(kw in msg_lower for kw in SURVEILLANCE_KEYWORDS):
+            surv_data, surv_trace = self.execute_district_surveillance_tool(
+                district=eff_district,
+                crop=resolved_crop,
+                db=db,
+            )
+            tools_invoked.append(surv_trace)
+            yield ("tool", surv_trace.model_dump())
+            surveillance_result = surv_data
+
+        # ------------------------------------------------------------------
         # Tool 3: Soil & Nutrient Intelligence Tool
         # ------------------------------------------------------------------
         needs_soil = bool(
@@ -2149,6 +2254,7 @@ class LLMToolOrchestrator:
             "diagnostic_result": diag_result,
             "diag_errors": diag_errors,
             "weather_result": weather_result,
+            "surveillance_result": surveillance_result,
             "weather_limitation": weather_limitation,
             "soil_result": soil_result,
             "yield_result": yield_result,
@@ -2173,6 +2279,7 @@ class LLMToolOrchestrator:
             yield_result=yield_result,
             economics_result=economics_result,
             weather_result=weather_result,
+            surveillance_result=surveillance_result,
             weather_limitation=weather_limitation,
             expert_result=expert_result,
             clarification_needed=clarification_needed,
@@ -2219,6 +2326,7 @@ class LLMToolOrchestrator:
             structured_data_json={
                 "diagnostic_result": diag_result,
                 "weather_result": weather_result,
+                "surveillance_result": surveillance_result,
                 "soil_result": soil_result,
                 "yield_result": yield_result,
                 "economics_result": economics_result,
@@ -2247,6 +2355,7 @@ class LLMToolOrchestrator:
             diagnostic_result=diag_result,
             diagnostic_results=diag_results,
             weather_result=weather_result,
+            surveillance_result=surveillance_result,
             soil_result=soil_result,
             yield_result=yield_result,
             economics_result=economics_result,

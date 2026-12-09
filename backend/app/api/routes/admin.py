@@ -219,7 +219,9 @@ def get_pilot_analytics(
         if not d_name and f.location_consent and f.latitude is not None and f.longitude is not None:
             best_dist = float("inf")
             for key, coords in MAHARASHTRA_DISTRICTS.items():
-                dist_sq = (f.latitude - coords[0]) ** 2 + (f.longitude - coords[1]) ** 2
+                d_lat = coords.get("latitude") if isinstance(coords, dict) else coords[0]
+                d_lon = coords.get("longitude") if isinstance(coords, dict) else coords[1]
+                dist_sq = (f.latitude - d_lat) ** 2 + (f.longitude - d_lon) ** 2
                 if dist_sq < best_dist:
                     best_dist = dist_sq
                     d_name = key.title()
@@ -431,3 +433,103 @@ def list_farmer_feedback(
             for r in rows
         ],
     }
+
+
+class AlertDismissRequest(BaseModel):
+    reason: str = "False alert dismissed after verification"
+
+
+@router.get("/surveillance", summary="Authorized district surveillance, 4-tier verification, and alerts")
+def get_admin_surveillance(
+    district: Optional[str] = Query(None),
+    taluka: Optional[str] = Query(None),
+    crop: Optional[str] = Query(None),
+    growth_stage: Optional[str] = Query(None),
+    days: int = Query(30, ge=1, le=365),
+    granularity: str = Query("district", pattern="^(district|taluka|village)$"),
+    min_farmers: int = Query(3, ge=1, le=50),
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    from app.services.surveillance_service import surveillance_service
+    agg = surveillance_service.aggregate_surveillance(
+        db,
+        district=district,
+        taluka=taluka,
+        crop=crop,
+        growth_stage=growth_stage,
+        days=days,
+        min_farmers=min_farmers,
+        granularity=granularity,
+    )
+    alerts = surveillance_service.get_alerts_summary(db, district=district, crop=crop, active_only=False)
+    return {
+        **agg,
+        "alert_summary": alerts,
+    }
+
+
+@router.post("/alerts/evaluate", summary="Evaluate confirmed disease trends and generate duplicate-suppressed alerts")
+def evaluate_surveillance_alerts(
+    district: Optional[str] = Query(None),
+    min_confirmed: int = Query(3, ge=1, le=50),
+    ttl_hours: int = Query(72, ge=1, le=720),
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    from app.services.surveillance_service import surveillance_service
+    res = surveillance_service.evaluate_and_generate_alerts(
+        db, district=district, min_confirmed=min_confirmed, ttl_hours=ttl_hours
+    )
+    db.add(AuditLog(
+        user_id=admin_user.id,
+        action="SURVEILLANCE_ALERTS_EVALUATED",
+        target_type="SURVEILLANCE",
+        target_id=district or "ALL",
+        details=f"Created {res['created_count']} alerts, suppressed {res['suppressed_duplicates']} duplicates.",
+    ))
+    db.commit()
+    return res
+
+
+@router.post("/alerts/{alert_id}/approve", summary="Approve a pending surveillance alert for farmer visibility")
+def approve_surveillance_alert(
+    alert_id: int,
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    from app.services.surveillance_service import surveillance_service
+    alert = surveillance_service.approve_alert(db, alert_id, admin_user.id)
+    if not alert:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Surveillance alert not found")
+    db.add(AuditLog(
+        user_id=admin_user.id,
+        action="SURVEILLANCE_ALERT_APPROVED",
+        target_type="SURVEILLANCE_ALERT",
+        target_id=str(alert_id),
+        details=f"Approved {alert.alert_type.value} alert for {alert.district} ({alert.crop}/{alert.disease_name}).",
+    ))
+    db.commit()
+    return {"id": alert.id, "status": alert.status.value}
+
+
+@router.post("/alerts/{alert_id}/dismiss", summary="Dismiss a surveillance alert as a false alert")
+def dismiss_surveillance_alert(
+    alert_id: int,
+    payload: AlertDismissRequest,
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    from app.services.surveillance_service import surveillance_service
+    alert = surveillance_service.dismiss_false_alert(db, alert_id, admin_user.id, payload.reason)
+    if not alert:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Surveillance alert not found")
+    db.add(AuditLog(
+        user_id=admin_user.id,
+        action="SURVEILLANCE_FALSE_ALERT_DISMISSED",
+        target_type="SURVEILLANCE_ALERT",
+        target_id=str(alert_id),
+        details=f"Dismissed alert {alert_id}: {payload.reason}",
+    ))
+    db.commit()
+    return {"id": alert.id, "status": alert.status.value, "false_alert_reason": alert.false_alert_reason}

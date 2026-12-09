@@ -49,6 +49,18 @@ async def lifespan(app: FastAPI):
                 for col_name, ddl in migrations.items():
                     if col_name not in existing_cols:
                         conn.execute(text(ddl))
+        if "diagnoses" in inspector.get_table_names():
+            diag_cols = {c["name"] for c in inspector.get_columns("diagnoses")}
+            diag_migrations = {
+                "verification_tier": "ALTER TABLE diagnoses ADD COLUMN verification_tier VARCHAR(32) NOT NULL DEFAULT 'ai_predicted'",
+                "lab_confirmed": "ALTER TABLE diagnoses ADD COLUMN lab_confirmed BOOLEAN NOT NULL DEFAULT FALSE",
+                "lab_report_id": "ALTER TABLE diagnoses ADD COLUMN lab_report_id VARCHAR(120)",
+                "lab_institution": "ALTER TABLE diagnoses ADD COLUMN lab_institution VARCHAR(180)",
+            }
+            with engine.begin() as conn:
+                for col_name, ddl in diag_migrations.items():
+                    if col_name not in diag_cols:
+                        conn.execute(text(ddl))
         logger.info("Database schema verified/created successfully.")
     except Exception as e:
         logger.warning(f"Could not verify database schema at startup: {e}")

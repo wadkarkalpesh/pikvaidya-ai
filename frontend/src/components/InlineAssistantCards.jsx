@@ -437,3 +437,40 @@ export function InlineWeatherCard({ weather, t, lang }) {
     </div>
   );
 }
+
+export function InlineSurveillanceCard({ surveillance, t }) {
+  if (!surveillance) return null;
+  const alerts = Array.isArray(surveillance.active_alerts) ? surveillance.active_alerts : [];
+  return (
+    <div className="inline-card inline-surveillance-card">
+      <div className="inline-card-header">
+        <div className="inline-diag-title-group">
+          <AlertTriangle size={16} color={alerts.length > 0 ? 'var(--accent-terracotta)' : 'var(--accent-green)'} />
+          <span className="inline-diag-title">{t.surveillanceTitle} ({surveillance.district})</span>
+        </div>
+        <span className={`inline-conf-pill ${alerts.length > 0 ? 'warn' : 'ok'}`}>
+          {t.confirmedLabel}: {surveillance.confirmed_cases ?? 0} | {t.suspectedLabel}: {surveillance.suspected_cases ?? 0}
+        </span>
+      </div>
+      {alerts.length > 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginTop: '0.35rem' }}>
+          <strong style={{ fontSize: '0.8rem' }}>{t.activeAlertsLabel}:</strong>
+          {alerts.slice(0, 3).map((al) => (
+            <div key={al.id} style={{ fontSize: '0.8rem', padding: '0.35rem 0.5rem', borderRadius: '8px', background: 'rgba(217, 119, 6, 0.08)' }}>
+              <strong>{al.crop} — {al.disease_name}</strong> ({al.severity}) · {al.confirmed_cases_count} {t.confirmedLabel}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0 0' }}>
+          {t.noActiveAlerts}
+        </p>
+      )}
+      {surveillance.coverage_notice && (
+        <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '0.35rem 0 0 0' }}>
+          {surveillance.coverage_notice}
+        </p>
+      )}
+    </div>
+  );
+}
