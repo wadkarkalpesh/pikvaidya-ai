@@ -65,7 +65,7 @@ async def generate_proactive_advisories(
 
     farms = db.query(Farm).filter(Farm.user_id == user.id).all()
     memory = db.query(FarmerMemory).filter(FarmerMemory.user_id == user.id).first()
-    location_consented = bool(memory.location_consent) if memory is not None else True
+    location_consented = bool(memory.consent_granted) if memory is not None else True
 
     # 1. Crop Reminders (active crop cycles across all farmer's farms)
     if prefs.crop_reminders_enabled and farms:
@@ -162,7 +162,7 @@ async def generate_proactive_advisories(
         if lat is None and memory and memory.district:
             loc = resolve_location(memory.district)
             if loc:
-                lat, lon, loc_label = loc["latitude"], loc["longitude"], loc["name"]
+                lat, lon, loc_label = loc[0], loc[1], loc[2]
 
         if lat is not None and lon is not None:
             try:

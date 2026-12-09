@@ -38,14 +38,35 @@ def backup_postgres(database_url: str, out_path: Path) -> Path:
     return out_path
 
 
+def restore_postgres(database_url: str, backup_path: Path) -> None:
+    pg_restore = shutil.which("pg_restore")
+    if not pg_restore:
+        raise RuntimeError("pg_restore executable not found on PATH.")
+    clean_url = database_url.replace("postgresql+psycopg://", "postgresql://")
+    subprocess.run([pg_restore, "--clean", "--if-exists", "-d", clean_url, str(backup_path)], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="PikVaidya AI DB Backup & Restore")
     parser.add_argument("action", choices=["backup", "restore"])
     parser.add_argument("--sqlite-path", type=Path, default=Path("pikvaidya.db"))
+    parser.add_argument("--database-url", type=str, default=None)
     parser.add_argument("--file", type=Path, required=False)
     args = parser.parse_args()
 
     ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    if args.database_url and args.database_url.startswith("postgresql"):
+        backup_file = args.file or Path("backups") / f"pikvaidya_{ts}.dump"
+        if args.action == "backup":
+            res = backup_postgres(args.database_url, backup_file)
+            print(f"PostgreSQL backup written: {res} ({res.stat().st_size} bytes)")
+        else:
+            if not args.file or not args.file.exists():
+                raise SystemExit("Provide an existing --file to restore.")
+            restore_postgres(args.database_url, args.file)
+            print("PostgreSQL database restored.")
+        return
+
     backup_file = args.file or Path("backups") / f"pikvaidya_{ts}.sqlite"
 
     if args.action == "backup":

@@ -3,6 +3,7 @@ import { translations } from './i18n/translations';
 import Sidebar from './components/Sidebar';
 import InputBar from './components/InputBar';
 import FarmMemoryModal from './components/FarmMemoryModal';
+import OnboardingModal from './components/OnboardingModal';
 import KvkModal from './components/KvkModal';
 import PortalAuthModal from './components/PortalAuthModal';
 import RemindersPopover from './components/RemindersPopover';
@@ -11,7 +12,8 @@ import {
   InlineCitations,
   InlineSoilCard,
   InlineYieldCard,
-  InlineEconomicsCard
+  InlineEconomicsCard,
+  InlineWeatherCard
 } from './components/InlineAssistantCards';
 import { MarkdownLite } from './utils/markdownLite';
 import {
@@ -22,7 +24,9 @@ import {
 import {
   DEFAULT_MEMORY,
   authHeaders,
+  getAuthToken,
   fileToBase64,
+  compressImageFile,
   listThreads,
   loadThreadMessages,
   saveThreadLocally,
@@ -107,6 +111,8 @@ export default function App() {
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
   const [showMemoryModal, setShowMemoryModal] = useState(false);
+  const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [showReminders, setShowReminders] = useState(false);
   const [unreadReminders, setUnreadReminders] = useState(0);
   const [activeFarmId, setActiveFarmId] = useState(null);
@@ -153,6 +159,20 @@ export default function App() {
       if (mem.primary_crop) setCrop(mem.primary_crop);
       setThreads(threadList);
 
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        syncManager.refreshOfflineCaches(lang, mem.district || district).catch(() => {});
+        if (getAuthToken()) {
+          fetch('/api/v1/notifications/unread-count', { headers: authHeaders() })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (mounted && d && typeof d.unread_count === 'number') {
+                setUnreadReminders(d.unread_count);
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
       try {
         const res = await fetch('/api/v1/weather/locations');
         if (res.ok) {
@@ -197,12 +217,20 @@ export default function App() {
     };
   }, []);
 
-  // Network Listener
+  // Network & Offline Sync Listener
   useEffect(() => {
-    const unsub = syncManager.addNetworkListener((online) => {
+    const unsubNet = syncManager.addNetworkListener((online) => {
       setIsOnline(online);
     });
-    return () => unsub();
+    const unsubSync = syncManager.addSyncListener((stats) => {
+      if (stats && typeof stats.pendingCount === 'number') {
+        setPendingSyncCount(stats.pendingCount);
+      }
+    });
+    return () => {
+      unsubNet();
+      unsubSync();
+    };
   }, []);
 
   // Stop speech when language changes or component unmounts
@@ -358,10 +386,11 @@ export default function App() {
 
     const encoded = await Promise.all(
       accepted.map(async (file) => {
-        const base64 = await fileToBase64(file);
+        const compressed = await compressImageFile(file);
+        const base64 = await fileToBase64(compressed);
         return {
           id: createLocalId('img'),
-          name: file.name || 'leaf_photo.jpg',
+          name: compressed.name || 'leaf_photo.jpg',
           preview: base64,
           base64
         };
@@ -907,6 +936,8 @@ export default function App() {
         onNewChat={handleNewChat}
         memory={memory}
         onOpenMemoryModal={() => setShowMemoryModal(true)}
+        onOpenOnboarding={() => setShowOnboardingModal(true)}
+        pendingSyncCount={pendingSyncCount}
         authUser={authUser}
         onOpenAuthModal={() => setShowAuthModal(true)}
         onLogout={async () => {
@@ -1126,7 +1157,10 @@ export default function App() {
                           />
                         )}
 
-                        {/* Inline Structured Summary Cards (Soil / Yield / Economics) */}
+                        {/* Inline Structured Summary Cards (Weather / Soil / Yield / Economics) */}
+                        {!msg.isStreaming && msg.weather_result && (
+                          <InlineWeatherCard weather={msg.weather_result} t={t} lang={lang} />
+                        )}
                         {!msg.isStreaming && msg.soil_result && (
                           <InlineSoilCard soil={msg.soil_result} t={t} />
                         )}
@@ -1247,6 +1281,16 @@ export default function App() {
         lang={lang}
         t={t}
         districtsList={districtsList}
+      />
+
+      <OnboardingModal
+        isOpen={showOnboardingModal}
+        onClose={() => setShowOnboardingModal(false)}
+        t={t}
+        lang={lang}
+        onLangChange={setLang}
+        memory={memory}
+        onSaveMemory={handleSaveMemory}
       />
 
       <RemindersPopover

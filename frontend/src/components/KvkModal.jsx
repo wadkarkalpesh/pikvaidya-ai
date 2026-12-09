@@ -42,30 +42,32 @@ export default function KvkModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!hasAuthAndDiagId) {
+      setErrorMsg(t.signInToSubmitReview || t.kvkGuestNotice);
+      return;
+    }
     setSubmitting(true);
     setErrorMsg('');
 
     try {
-      if (hasAuthAndDiagId) {
-        const res = await fetch('/api/v1/experts/request-review', {
-          method: 'POST',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            diagnosis_id: Number(diagResult.diagnosis_id),
-            farmer_notes: [
-              farmerName ? `Farmer: ${farmerName}` : '',
-              mobileNumber ? `Mobile: ${mobileNumber}` : '',
-              district ? `District: ${district}` : '',
-              remarks.trim()
-            ]
-              .filter(Boolean)
-              .join(' | ')
-          })
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || t.errorGeneric);
-        }
+      const res = await fetch('/api/v1/experts/request-review', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          diagnosis_id: Number(diagResult.diagnosis_id),
+          farmer_notes: [
+            farmerName ? `Farmer: ${farmerName}` : '',
+            mobileNumber ? `Mobile: ${mobileNumber}` : '',
+            district ? `District: ${district}` : '',
+            remarks.trim()
+          ]
+            .filter(Boolean)
+            .join(' | ')
+        })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || t.errorGeneric);
       }
       setSubmitted(true);
       setTimeout(() => {

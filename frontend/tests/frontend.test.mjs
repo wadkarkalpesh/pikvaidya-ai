@@ -287,9 +287,9 @@ describe('4. Frontend architecture compliance', () => {
     assert.ok(mainSrc.includes('/technical'));
     assert.ok(sidebarSrc.includes('searchQuery'));
     assert.ok(sidebarSrc.includes('savedThreads'));
-    assert.equal(translations.en.suggestions.length, 7);
-    assert.equal(translations.mr.suggestions.length, 7);
-    assert.equal(translations.hi.suggestions.length, 7);
+    assert.equal(translations.en.suggestions.length, 8);
+    assert.equal(translations.mr.suggestions.length, 8);
+    assert.equal(translations.hi.suggestions.length, 8);
     assert.ok(appSrc.includes('startLiveGpsWatch'));
     assert.ok(appSrc.includes('findNearestDistrict'));
 

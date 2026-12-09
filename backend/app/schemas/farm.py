@@ -8,6 +8,10 @@ class FarmBase(BaseModel):
     area: float = Field(..., gt=0, description="Area in acres or hectares")
     soil_type: str = Field(..., min_length=1, max_length=100)
     irrigation: str = Field(..., min_length=1, max_length=100)
+    village: Optional[str] = Field(None, max_length=120)
+    taluka: Optional[str] = Field(None, max_length=120)
+    district: Optional[str] = Field(None, max_length=120)
+    location_consent: bool = False
     latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
     longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
 
@@ -21,6 +25,10 @@ class FarmUpdate(BaseModel):
     area: Optional[float] = Field(None, gt=0)
     soil_type: Optional[str] = Field(None, min_length=1, max_length=100)
     irrigation: Optional[str] = Field(None, min_length=1, max_length=100)
+    village: Optional[str] = Field(None, max_length=120)
+    taluka: Optional[str] = Field(None, max_length=120)
+    district: Optional[str] = Field(None, max_length=120)
+    location_consent: Optional[bool] = None
     latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
     longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
 
@@ -28,6 +36,7 @@ class FarmUpdate(BaseModel):
 class FarmResponse(FarmBase):
     id: int
     user_id: int
+    location_consent_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 

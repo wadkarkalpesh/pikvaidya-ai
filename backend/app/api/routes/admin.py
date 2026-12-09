@@ -180,6 +180,132 @@ def get_platform_analytics(
     }
 
 
+@router.get("/pilot-analytics", summary="District-level Maharashtra pilot analytics and success metrics")
+def get_pilot_analytics(
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    from app.models.conversation import FarmerMemory
+    from app.models.expert_review import ReviewStatus
+    from app.models.farmer_feedback import TreatmentOutcome
+    from app.services.weather.locations import MAHARASHTRA_DISTRICTS
+
+    registered_farmers = db.query(User).filter(User.role == UserRole.FARMER).count()
+    farms = db.query(Farm).all()
+    active_farms = len(farms)
+    active_crop_cycles = db.query(CropCycle).filter(CropCycle.status == "active").count()
+
+    diagnoses = db.query(Diagnosis).all()
+    diagnosis_requests = len(diagnoses)
+    uncertain_predictions = sum(1 for d in diagnoses if (d.confidence or 0.0) < 0.65)
+    model_uncertainty_rate = round(uncertain_predictions / diagnosis_requests, 4) if diagnosis_requests else 0.0
+
+    reviews = db.query(ExpertReview).all()
+    pending_reviews = sum(1 for r in reviews if r.status in (ReviewStatus.PENDING, ReviewStatus.UNDER_REVIEW))
+    confirmed_reviews = sum(1 for r in reviews if r.status == ReviewStatus.CONFIRMED)
+    corrected_reviews = sum(1 for r in reviews if r.status == ReviewStatus.CORRECTED)
+    total_reviewed = confirmed_reviews + corrected_reviews
+
+    feedback_rows = db.query(FarmerFeedback).all()
+    feedback_total = len(feedback_rows)
+    avg_rating = round(sum(f.rating for f in feedback_rows) / feedback_total, 2) if feedback_total else None
+    improved_count = sum(1 for f in feedback_rows if f.treatment_outcome == TreatmentOutcome.IMPROVED)
+
+    # Privacy-preserving district aggregation (no farmer PII or exact lat/lon)
+    memories = db.query(FarmerMemory).filter(FarmerMemory.consent_granted.is_(True)).all()
+    user_district: Dict[int, str] = {}
+    for f in farms:
+        d_name = (f.district or "").strip().title()
+        if not d_name and f.location_consent and f.latitude is not None and f.longitude is not None:
+            best_dist = float("inf")
+            for key, coords in MAHARASHTRA_DISTRICTS.items():
+                dist_sq = (f.latitude - coords[0]) ** 2 + (f.longitude - coords[1]) ** 2
+                if dist_sq < best_dist:
+                    best_dist = dist_sq
+                    d_name = key.title()
+        if d_name:
+            user_district[f.user_id] = d_name
+    for m in memories:
+        if m.user_id and m.district and m.user_id not in user_district:
+            user_district[m.user_id] = m.district.strip().title()
+
+    reviewed_diag_ids = {
+        r.diagnosis_id for r in reviews if r.status in (ReviewStatus.CONFIRMED, ReviewStatus.CORRECTED)
+    }
+
+    district_buckets: Dict[str, Dict[str, Any]] = {}
+    for uid, d_name in user_district.items():
+        b = district_buckets.setdefault(
+            d_name,
+            {"district": d_name, "farmers_count": 0, "farms_count": 0, "suspected_cases": 0, "confirmed_cases": 0, "crops": {}},
+        )
+        b["farmers_count"] += 1
+    for f in farms:
+        d_name = (f.district or "").strip().title() or user_district.get(f.user_id)
+        if d_name and d_name in district_buckets:
+            district_buckets[d_name]["farms_count"] += 1
+    for diag in diagnoses:
+        d_name = user_district.get(diag.user_id, "Unspecified")
+        b = district_buckets.setdefault(
+            d_name,
+            {"district": d_name, "farmers_count": 0, "farms_count": 0, "suspected_cases": 0, "confirmed_cases": 0, "crops": {}},
+        )
+        crop_key = (diag.crop_name or "unknown").lower()
+        b["crops"][crop_key] = b["crops"].get(crop_key, 0) + 1
+        if diag.id in reviewed_diag_ids:
+            b["confirmed_cases"] += 1
+        elif diag.disease_name_en and "healthy" not in diag.disease_name_en.lower():
+            b["suspected_cases"] += 1
+
+    supported_crops = []
+    for crop_name, info in model_service.CROP_REGISTRY.items():
+        supported_crops.append(
+            {
+                "crop": crop_name,
+                "model_available": True,
+                "auto_detect_supported": crop_name in ("sugarcane", "tomato", "onion"),
+                "requires_manual_selection": crop_name == "soybean",
+                "classes_count": info.get("num_classes"),
+                "field_validation_status": "FIELD_EVALUATION_ACTIVE" if total_reviewed > 0 else "PENDING_FIELD_COLLECTION",
+            }
+        )
+
+    return {
+        "pilot_status": "ACTIVE_DATA_COLLECTION" if diagnosis_requests > 0 else "PRE_PILOT_READY",
+        "registered_farmers": registered_farmers,
+        "active_farms": active_farms,
+        "active_crop_cycles": active_crop_cycles,
+        "supported_crops": supported_crops,
+        "diagnosis_requests": diagnosis_requests,
+        "uncertain_predictions": uncertain_predictions,
+        "model_uncertainty_rate": model_uncertainty_rate,
+        "expert_reviews": {
+            "pending": pending_reviews,
+            "confirmed": confirmed_reviews,
+            "corrected": corrected_reviews,
+            "total_reviewed": total_reviewed,
+        },
+        "farmer_feedback": {
+            "total": feedback_total,
+            "average_rating": avg_rating,
+            "improved_outcomes": improved_count,
+        },
+        "district_trends": sorted(district_buckets.values(), key=lambda x: -(x["confirmed_cases"] + x["suspected_cases"] + x["farms_count"])),
+        "success_metrics": {
+            "expert_review_rate": round(total_reviewed / diagnosis_requests, 4) if diagnosis_requests else 0.0,
+            "uncertain_prediction_rate": model_uncertainty_rate,
+            "farmer_satisfaction_avg": avg_rating,
+            "targets": {
+                "onboarding_completion_target": 0.80,
+                "diagnosis_completion_target": 0.90,
+                "uncertain_prediction_max": 0.20,
+                "farmer_satisfaction_target": 4.0,
+                "offline_sync_success_target": 0.95,
+            },
+        },
+    }
+
+
 @router.get("/audit-logs", response_model=List[AuditLogResponse], summary="List security and admin audit logs")
 def get_audit_logs(
     limit: int = Query(50, ge=1, le=200),
@@ -297,8 +423,8 @@ def list_farmer_feedback(
             {
                 "id": r.id,
                 "diagnosis_id": r.diagnosis_id,
-                "outcome": r.outcome.value if hasattr(r.outcome, "value") else str(r.outcome),
-                "notes": r.farmer_notes,
+                "outcome": r.treatment_outcome.value if hasattr(r.treatment_outcome, "value") else str(r.treatment_outcome),
+                "notes": r.feedback_text,
                 "is_verified_by_expert": r.is_verified_by_expert,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }

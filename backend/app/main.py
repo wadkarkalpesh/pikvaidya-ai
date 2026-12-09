@@ -34,6 +34,21 @@ async def lifespan(app: FastAPI):
     """Lifecycle manager: Pre-loads the primary ML model and verifies database schema at startup."""
     try:
         Base.metadata.create_all(bind=engine)
+        from sqlalchemy import inspect as sa_inspect
+        inspector = sa_inspect(engine)
+        if "farms" in inspector.get_table_names():
+            existing_cols = {c["name"] for c in inspector.get_columns("farms")}
+            migrations = {
+                "village": "ALTER TABLE farms ADD COLUMN village VARCHAR(120)",
+                "taluka": "ALTER TABLE farms ADD COLUMN taluka VARCHAR(120)",
+                "district": "ALTER TABLE farms ADD COLUMN district VARCHAR(120)",
+                "location_consent": "ALTER TABLE farms ADD COLUMN location_consent BOOLEAN NOT NULL DEFAULT FALSE",
+                "location_consent_at": "ALTER TABLE farms ADD COLUMN location_consent_at TIMESTAMP",
+            }
+            with engine.begin() as conn:
+                for col_name, ddl in migrations.items():
+                    if col_name not in existing_cols:
+                        conn.execute(text(ddl))
         logger.info("Database schema verified/created successfully.")
     except Exception as e:
         logger.warning(f"Could not verify database schema at startup: {e}")

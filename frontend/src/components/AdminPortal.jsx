@@ -14,6 +14,7 @@ export default function AdminPortal() {
   const [summary, setSummary] = useState(null);
   const [telemetry, setTelemetry] = useState(null);
   const [analytics, setAnalytics] = useState(null);
+  const [pilotAnalytics, setPilotAnalytics] = useState(null);
   const [usersList, setUsersList] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -38,10 +39,11 @@ export default function AdminPortal() {
     }
     setUser(me);
 
-    const [sumRes, telRes, anaRes, usrRes, knRes, fbRes, logRes] = await Promise.all([
+    const [sumRes, telRes, anaRes, pilotRes, usrRes, knRes, fbRes, logRes] = await Promise.all([
       fetch('/api/v1/admin/summary', { headers: h }),
       fetch('/api/v1/admin/telemetry', { headers: h }),
       fetch('/api/v1/admin/analytics', { headers: h }),
+      fetch('/api/v1/admin/pilot-analytics', { headers: h }),
       fetch('/api/v1/admin/users?limit=50', { headers: h }),
       fetch('/api/v1/admin/knowledge', { headers: h }),
       fetch('/api/v1/admin/feedback?limit=50', { headers: h }),
@@ -51,6 +53,7 @@ export default function AdminPortal() {
     if (sumRes.ok) setSummary(await sumRes.json());
     if (telRes.ok) setTelemetry(await telRes.json());
     if (anaRes.ok) setAnalytics(await anaRes.json());
+    if (pilotRes.ok) setPilotAnalytics(await pilotRes.json());
     if (usrRes.ok) setUsersList(await usrRes.json());
     if (knRes.ok) setKnowledge((await knRes.json()).documents || []);
     if (fbRes.ok) setFeedback((await fbRes.json()).items || []);
@@ -165,15 +168,69 @@ export default function AdminPortal() {
         {tab === 'overview' && summary && (
           <div className="pv-portal-grid">
             <div className="pv-stat-card"><span>Farmers</span><strong>{summary.farmers}</strong></div>
-            <div className="pv-stat-card"><span>Experts</span><strong>{summary.experts}</strong></div>
+            <div className="pv-stat-card"><span>Active Farms</span><strong>{summary.farms ?? pilotAnalytics?.active_farms ?? 0}</strong></div>
             <div className="pv-stat-card"><span>Diagnoses</span><strong>{summary.diagnoses_total}</strong></div>
-            <div className="pv-stat-card"><span>Chat Threads</span><strong>{summary.threads_total}</strong></div>
+            <div className="pv-stat-card"><span>Uncertainty Rate</span><strong>{pilotAnalytics ? `${(pilotAnalytics.model_uncertainty_rate * 100).toFixed(1)}%` : '0.0%'}</strong></div>
             <div className="pv-stat-card"><span>Pending Reviews</span><strong>{summary.expert_reviews_pending}</strong></div>
             <div className="pv-stat-card"><span>Uploads Storage</span><strong>{telemetry?.runtime?.uploads_storage_mb ?? 0} MB</strong></div>
+            {pilotAnalytics && (
+              <>
+                <div className="pv-panel-box" style={{ gridColumn: '1 / -1' }}>
+                  <h3>District-Level Pilot Trends (Anonymized — Suspected vs. Confirmed)</h3>
+                  <div className="pv-table-wrap">
+                    <table className="pv-table">
+                      <thead>
+                        <tr><th>District</th><th>Farmers</th><th>Farms</th><th>Suspected Cases</th><th>Confirmed Cases</th><th>Crops</th></tr>
+                      </thead>
+                      <tbody>
+                        {(pilotAnalytics.district_trends || []).length === 0 ? (
+                          <tr><td colSpan={6}>No district pilot activity recorded yet (PRE_PILOT_READY).</td></tr>
+                        ) : (
+                          pilotAnalytics.district_trends.map((d) => (
+                            <tr key={d.district}>
+                              <td>{d.district}</td>
+                              <td>{d.farmers_count}</td>
+                              <td>{d.farms_count}</td>
+                              <td>{d.suspected_cases}</td>
+                              <td>{d.confirmed_cases}</td>
+                              <td>{Object.entries(d.crops || {}).map(([c, n]) => `${c}:${n}`).join(', ') || '—'}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="pv-panel-box" style={{ gridColumn: '1 / -1' }}>
+                  <h3>Supported Crops &amp; Verification Status</h3>
+                  <div className="pv-table-wrap">
+                    <table className="pv-table">
+                      <thead>
+                        <tr><th>Crop</th><th>Auto-Detect</th><th>Classes</th><th>Field Validation Status</th></tr>
+                      </thead>
+                      <tbody>
+                        {(pilotAnalytics.supported_crops || []).map((c) => (
+                          <tr key={c.crop}>
+                            <td style={{ textTransform: 'capitalize' }}>{c.crop}</td>
+                            <td>{c.auto_detect_supported ? 'Yes' : 'Manual selection'}</td>
+                            <td>{c.classes_count}</td>
+                            <td>{c.field_validation_status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
             {analytics && (
               <div className="pv-panel-box" style={{ gridColumn: '1 / -1' }}>
-                <h3>Crop-Wise Diagnosis Distribution</h3>
-                <pre>{JSON.stringify(analytics, null, 2)}</pre>
+                <h3>Language &amp; Crop Usage</h3>
+                <p style={{ fontSize: '0.85rem', margin: 0 }}>
+                  <strong>Languages:</strong> {Object.entries(analytics.users_by_language || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || '—'} |{' '}
+                  <strong>Diagnoses by Crop:</strong> {Object.entries(analytics.crop_wise_diagnoses || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || '—'}
+                </p>
               </div>
             )}
           </div>

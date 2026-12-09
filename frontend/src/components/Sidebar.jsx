@@ -34,6 +34,8 @@ export default function Sidebar({
   onNewChat,
   memory,
   onOpenMemoryModal,
+  onOpenOnboarding,
+  pendingSyncCount = 0,
   authUser,
   onOpenAuthModal,
   onLogout,
@@ -276,6 +278,23 @@ export default function Sidebar({
           <SlidersHorizontal size={15} className="memory-gear" />
         </button>
 
+        {/* Maharashtra Farmer Onboarding Quick Button & Sync Status */}
+        {pendingSyncCount > 0 && (
+          <div style={{ fontSize: '0.75rem', padding: '0.3rem 0.5rem', color: 'var(--accent-terracotta)', fontWeight: 600 }}>
+            ⏳ {t.pendingSyncLabel}: {pendingSyncCount}
+          </div>
+        )}
+        {onOpenOnboarding && (
+          <button
+            type="button"
+            className="topbar-btn"
+            style={{ width: '100%', justifyContent: 'flex-start', marginBottom: '0.35rem', padding: '0.4rem 0.6rem', fontSize: '0.8rem' }}
+            onClick={() => handleAfterClick(onOpenOnboarding)}
+          >
+            <span>🌱 {t.startOnboarding}</span>
+          </button>
+        )}
+
         {/* Farmer Account Sign-In / Logout */}
         {authUser ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
@@ -284,11 +303,11 @@ export default function Sidebar({
               className="topbar-btn"
               style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '175px', justifyContent: 'flex-start', padding: '0.2rem 0.35rem' }}
               onClick={() => handleAfterClick(onOpenAuthModal)}
-              title="Account & Connected Google Sign-In"
+              title={t.accountGoogleLink}
             >
               👤 {authUser.name || authUser.email}
             </button>
-            <button type="button" className="topbar-btn" onClick={onLogout} title="Logout" aria-label="Logout">
+            <button type="button" className="topbar-btn" onClick={onLogout} title={t.logoutLabel} aria-label={t.logoutLabel}>
               <LogOut size={13} />
             </button>
           </div>
@@ -297,7 +316,7 @@ export default function Sidebar({
             <button type="button" className="new-chat-btn" style={{ marginBottom: '0.4rem' }} onClick={() => handleAfterClick(onOpenAuthModal)}>
               <div className="new-chat-left">
                 <LogIn size={15} />
-                <span>Sign In / Register</span>
+                <span>{t.signInRegister}</span>
               </div>
             </button>
           )

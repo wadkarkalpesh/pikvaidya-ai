@@ -12,7 +12,8 @@ import {
   CheckCircle2,
   FlaskConical,
   TrendingUp,
-  IndianRupee
+  IndianRupee,
+  CloudRain
 } from 'lucide-react';
 import { normalizeAssetUrl, authHeaders, getAuthToken } from '../utils/chatStorage';
 
@@ -49,28 +50,34 @@ export function InlineDiagnosisCard({
 
   const handleFeedback = async (isPositive) => {
     if (submittingFeedback || feedbackState) return;
+    const token = getAuthToken();
+    if (!token) {
+      setFeedbackState('signin_required');
+      return;
+    }
     setSubmittingFeedback(true);
     const chosen = isPositive ? 'up' : 'down';
 
     try {
-      const token = getAuthToken();
-      if (token) {
-        await fetch('/api/v1/experts/feedback', {
-          method: 'POST',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            diagnosis_id: diag.diagnosis_id || null,
-            session_id: sessionId || null,
-            crop_name: cropKey,
-            rating: isPositive ? 5 : 2,
-            treatment_outcome: isPositive ? 'IMPROVED' : 'NO_CHANGE',
-            feedback_text: isPositive ? 'Farmer marked helpful in chat' : 'Farmer requested better clarity'
-          })
-        });
+      const res = await fetch('/api/v1/experts/feedback', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          diagnosis_id: diag.diagnosis_id || null,
+          session_id: sessionId || null,
+          crop_name: cropKey,
+          rating: isPositive ? 5 : 2,
+          treatment_outcome: isPositive ? 'IMPROVED' : 'NO_CHANGE',
+          feedback_text: isPositive ? 'Farmer marked helpful in chat' : 'Farmer requested better clarity'
+        })
+      });
+      if (!res.ok) {
+        setFeedbackState(null);
+      } else {
+        setFeedbackState(chosen);
       }
-      setFeedbackState(chosen);
     } catch (_e) {
-      setFeedbackState(chosen);
+      setFeedbackState(null);
     } finally {
       setSubmittingFeedback(false);
     }
@@ -154,7 +161,9 @@ export function InlineDiagnosisCard({
 
         <div className="inline-feedback-group">
           {feedbackState ? (
-            <span className="inline-feedback-thanks">{t.feedbackThanks}</span>
+            <span className="inline-feedback-thanks">
+              {feedbackState === 'signin_required' ? t.signInToSubmitFeedback : t.feedbackThanks}
+            </span>
           ) : (
             <>
               <button
@@ -380,6 +389,49 @@ export function InlineEconomicsCard({ economics, t }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function InlineWeatherCard({ weather, t, lang }) {
+  if (!weather) return null;
+  const riskTier = String(weather.overall_risk_tier || weather.risk_level || 'LOW').toUpperCase();
+  const topRisks = Array.isArray(weather.disease_conduciveness)
+    ? weather.disease_conduciveness.filter((d) => String(d.pathogen_type || '') !== 'none').slice(0, 3)
+    : [];
+  const spray = weather.spray_window || null;
+  const summary =
+    (weather.stress_indices?.stress_summary &&
+      (weather.stress_indices.stress_summary[lang] || weather.stress_indices.stress_summary.en)) ||
+    weather.advisory_summary ||
+    '';
+
+  return (
+    <div className="inline-card inline-weather-card">
+      <div className="inline-card-header">
+        <div className="inline-diag-title-group">
+          <CloudRain size={16} color="var(--accent-green)" />
+          <span className="inline-diag-title">{t.weatherRiskTitle}</span>
+        </div>
+        <span className={`inline-conf-pill ${riskTier === 'HIGH' || riskTier === 'CRITICAL' ? 'warn' : 'ok'}`}>
+          {riskTier}
+        </span>
+      </div>
+      {summary && <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.35rem 0' }}>{summary}</p>}
+      {spray && (
+        <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+          <strong>Spray Window:</strong> {spray.is_safe ? 'Safe' : 'Hold spraying'} {spray.reason ? `— ${spray.reason}` : ''}
+        </div>
+      )}
+      {topRisks.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.25rem' }}>
+          {topRisks.map((r, i) => (
+            <span key={i} className="inline-conf-pill" style={{ fontSize: '0.75rem' }}>
+              {(lang === 'mr' && r.disease_name_mr) || r.disease_name_en || r.disease_id}: {r.risk_tier}
+            </span>
+          ))}
         </div>
       )}
     </div>

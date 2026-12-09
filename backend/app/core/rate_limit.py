@@ -44,7 +44,11 @@ class SlidingWindowRateLimiter:
 
     def check(self, request: Request):
         """FastAPI dependency to enforce rate limit."""
-        client_ip = request.client.host if request.client else "127.0.0.1"
+        forwarded_for = request.headers.get("X-Forwarded-For")
+        if forwarded_for:
+            client_ip = forwarded_for.split(",")[0].strip() or "127.0.0.1"
+        else:
+            client_ip = request.client.host if request.client else "127.0.0.1"
 
         # Allow test client bypass strictly in testing environment
         if (

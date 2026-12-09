@@ -2622,6 +2622,18 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/admin/pilot-analytics",
+      "name": "get_pilot_analytics",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "System Administration & Telemetry"
+      ],
+      "summary": "District-level Maharashtra pilot analytics and success metrics",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/admin/audit-logs",
       "name": "get_audit_logs",
       "methods": [

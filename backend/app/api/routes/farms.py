@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -17,14 +18,20 @@ def create_farm(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a new farm for the authenticated user."""
+    consented = bool(farm_in.location_consent)
     farm = Farm(
         user_id=current_user.id,
         name=farm_in.name,
         area=farm_in.area,
         soil_type=farm_in.soil_type,
         irrigation=farm_in.irrigation,
-        latitude=farm_in.latitude,
-        longitude=farm_in.longitude,
+        village=farm_in.village,
+        taluka=farm_in.taluka,
+        district=farm_in.district,
+        location_consent=consented,
+        location_consent_at=datetime.now(timezone.utc) if consented else None,
+        latitude=farm_in.latitude if consented else None,
+        longitude=farm_in.longitude if consented else None,
     )
     db.add(farm)
     db.commit()
@@ -84,6 +91,12 @@ def update_farm(
         )
 
     update_data = farm_in.model_dump(exclude_unset=True)
+    if "location_consent" in update_data:
+        consented = bool(update_data["location_consent"])
+        farm.location_consent_at = datetime.now(timezone.utc) if consented else None
+        if not consented:
+            update_data["latitude"] = None
+            update_data["longitude"] = None
     for field, value in update_data.items():
         setattr(farm, field, value)
 

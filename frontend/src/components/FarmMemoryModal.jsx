@@ -207,6 +207,12 @@ export default function FarmMemoryModal({
                         <option value="onion">{t.onion}</option>
                         <option value="soybean">{t.soybean}</option>
                       </select>
+                      <select value={newCrop.growth_stage} onChange={(e) => setNewCrop({ ...newCrop, growth_stage: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.25rem' }}>
+                        <option value="germination">{t.stageGermination}</option>
+                        <option value="vegetative">{t.stageVegetative}</option>
+                        <option value="flowering">{t.stageFlowering}</option>
+                        <option value="fruiting">{t.stageFruiting}</option>
+                      </select>
                       <input type="date" title={t.sowingDateLabel} value={newCrop.sowing_date} onChange={(e) => setNewCrop({ ...newCrop, sowing_date: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.2rem' }} />
                       <input type="date" title="Expected Harvest" value={newCrop.expected_harvest_date} onChange={(e) => setNewCrop({ ...newCrop, expected_harvest_date: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.2rem' }} />
                       <button type="button" className="topbar-btn" onClick={() => handleAddCrop(f.id)}>{t.addCrop}</button>
@@ -239,6 +245,27 @@ export default function FarmMemoryModal({
                     value={form.mobile || ''}
                     onChange={(e) => setForm({ ...form, mobile: e.target.value })}
                     placeholder="98220XXXXX"
+                  />
+                </div>
+              </div>
+
+              <div className="memory-grid-2">
+                <div className="memory-field">
+                  <label>{t.villageLabel}</label>
+                  <input
+                    type="text"
+                    value={form.village || ''}
+                    onChange={(e) => setForm({ ...form, village: e.target.value })}
+                    placeholder={t.villagePlaceholder}
+                  />
+                </div>
+                <div className="memory-field">
+                  <label>{t.talukaLabel}</label>
+                  <input
+                    type="text"
+                    value={form.taluka || ''}
+                    onChange={(e) => setForm({ ...form, taluka: e.target.value })}
+                    placeholder={t.talukaPlaceholder}
                   />
                 </div>
               </div>

@@ -488,7 +488,6 @@ def export_my_data(
                 "district": m.district,
                 "active_crop": m.active_crop,
                 "consent_granted": m.consent_granted,
-                "location_consent": m.location_consent,
             }
             for m in memories
         ],
@@ -502,8 +501,22 @@ def delete_my_account(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Deletes the authenticated user account and cascaded farm/crop/diagnosis/token data."""
+    """Deletes the authenticated user account, uploaded diagnosis images, and cascaded records."""
+    import os
+    from app.models.diagnosis import Diagnosis
+    from app.models.notification import Notification, NotificationPreference
+    from app.models.conversation import FarmerMemory
     uid = current_user.id
+    user_diags = db.query(Diagnosis).filter(Diagnosis.user_id == uid).all()
+    for d in user_diags:
+        if d.image_path and os.path.isfile(d.image_path):
+            try:
+                os.remove(d.image_path)
+            except OSError:
+                pass
+    db.query(Notification).filter(Notification.user_id == uid).delete(synchronize_session=False)
+    db.query(NotificationPreference).filter(NotificationPreference.user_id == uid).delete(synchronize_session=False)
+    db.query(FarmerMemory).filter(FarmerMemory.user_id == uid).delete(synchronize_session=False)
     _record_auth_audit(
         db,
         uid,

@@ -201,8 +201,92 @@ class WeatherCropHealthRiskEngine:
             return self._compute_tomato_conduciveness(profile)
         elif crop == "onion":
             return self._compute_onion_conduciveness(profile)
+        elif crop == "soybean":
+            return self._compute_soybean_conduciveness(profile)
         else:  # sugarcane (default)
             return self._compute_sugarcane_conduciveness(profile)
+
+    def _compute_soybean_conduciveness(self, profile: HistoricalWeatherProfile) -> List[DiseaseConducivenessScore]:
+        w7 = profile.window_7d
+        scores: List[DiseaseConducivenessScore] = []
+
+        # 1. Defoliator Caterpillar Risk (Spodoptera / Helicoverpa)
+        cat_score = 0.15
+        cat_conds = []
+        if 24.0 <= w7.temp_avg_c <= 33.0:
+            cat_score += 0.35
+            cat_conds.append(f"Warm temperature ({w7.temp_avg_c:.1f}°C) favors lepidopteran caterpillar feeding")
+        if 55.0 <= w7.humidity_avg_pct <= 82.0:
+            cat_score += 0.25
+            cat_conds.append("Moderate-to-high humidity supports egg hatch and larval survival")
+        if w7.rainfall_total_mm < 25.0:
+            cat_score += 0.15
+            cat_conds.append("Dry spells between showers prevent natural larval wash-off")
+        cat_score = min(1.0, cat_score)
+
+        scores.append(
+            DiseaseConducivenessScore(
+                disease_id="Caterpillar",
+                disease_name_en="Soybean Defoliator Caterpillar",
+                disease_name_mr="सोयाबीनवरील पाने खाणारी अळी",
+                pathogen_type="insect_pest",
+                conduciveness_score=round(cat_score, 3),
+                risk_tier=self._score_to_tier(cat_score),
+                favourable_conditions_met=cat_conds,
+                epidemiological_rationale={
+                    "en": "Warm temperatures and intermittent dry spells favor leaf-eating caterpillar outbreaks in soybean.",
+                    "mr": "उबदार तापमान व पावसातील खंड यामुळे सोयाबीनवर पाने खाणाऱ्या अळीचा प्रादुर्भाव वाढतो.",
+                    "hi": "गर्म तापमान और बारिश के बीच सूखे अंतराल से सोयाबीन में पत्ती खाने वाली इल्ली का प्रकोप बढ़ता है।"
+                }
+            )
+        )
+
+        # 2. Leaf Beetle / Diabrotica Defoliation Risk
+        dia_score = 0.12
+        dia_conds = []
+        if 22.0 <= w7.temp_avg_c <= 31.0:
+            dia_score += 0.30
+            dia_conds.append(f"Mean temperature ({w7.temp_avg_c:.1f}°C) supports adult beetle activity")
+        if w7.humidity_avg_pct >= 65.0:
+            dia_score += 0.25
+            dia_conds.append("Humid canopy supports foliar feeding")
+        dia_score = min(1.0, dia_score)
+
+        scores.append(
+            DiseaseConducivenessScore(
+                disease_id="Diabrotica_speciosa",
+                disease_name_en="Soybean Leaf Beetle Damage",
+                disease_name_mr="सोयाबीनवरील पाने कुरतडणारे भुंगेरे",
+                pathogen_type="insect_pest",
+                conduciveness_score=round(dia_score, 3),
+                risk_tier=self._score_to_tier(dia_score),
+                favourable_conditions_met=dia_conds,
+                epidemiological_rationale={
+                    "en": "Warm, humid canopy conditions favor leaf-chewing beetles.",
+                    "mr": "उबदार व दमट हवामानात पानांवर छिद्रे पाडणाऱ्या भुंगेऱ्यांचा प्रादुर्भाव वाढू शकतो.",
+                    "hi": "गर्म और नम मौसम में पत्ती कुतरने वाले भृंगों का प्रकोप बढ़ सकता है।"
+                }
+            )
+        )
+
+        healthy_score = max(0.1, 1.0 - max(cat_score, dia_score))
+        scores.append(
+            DiseaseConducivenessScore(
+                disease_id="Healthy",
+                disease_name_en="Healthy Soybean Foliage Condition",
+                disease_name_mr="निरोगी सोयाबीन पीक स्थिती",
+                pathogen_type="none",
+                conduciveness_score=round(healthy_score, 3),
+                risk_tier=self._score_to_tier(1.0 - healthy_score),
+                favourable_conditions_met=[],
+                epidemiological_rationale={
+                    "en": "Current weather shows low pest conduciveness for soybean.",
+                    "mr": "सध्याचे हवामान सोयाबीन पिकासाठी तुलनेने सुरक्षित आहे.",
+                    "hi": "वर्तमान मौसम सोयाबीन की फसल के लिए अपेक्षाकृत सुरक्षित है।"
+                }
+            )
+        )
+        return scores
 
     def _compute_tomato_conduciveness(self, profile: HistoricalWeatherProfile) -> List[DiseaseConducivenessScore]:
         w7 = profile.window_7d

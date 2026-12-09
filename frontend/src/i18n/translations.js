@@ -131,6 +131,13 @@ export const translations = {
         title: "My Farm",
         desc: "Save crop, land area & planting date",
         prompt: "Show or update my farm profile details."
+      },
+      {
+        icon: "📊",
+        crop: "auto",
+        title: "Yield & Costs",
+        desc: "Estimate production & farming expenses",
+        prompt: "Estimate my expected crop production and cultivation costs for this season."
       }
     ],
 
@@ -220,7 +227,33 @@ export const translations = {
     kvkSubmitBtn: "Send to KVK Expert",
     cropLabel: "Crop",
     conditionLabel: "Observed Condition",
-    errorGeneric: "Could not complete your request right now. Please try again."
+    errorGeneric: "Could not complete your request right now. Please try again.",
+    // Pilot Onboarding, Auth, Weather Card & Sync Labels
+    signInRegister: "Sign In / Register",
+    accountGoogleLink: "Account & Google Sign-In",
+    logoutLabel: "Logout",
+    pendingSyncLabel: "Pending Sync",
+    startOnboarding: "Setup My Farm",
+    onboardingTitle: "Maharashtra Farmer Setup",
+    onboardingSubtitle: "Quick 3-step setup so PikVaidya AI gives advice tailored to your village, soil, and crop.",
+    villageLabel: "Village",
+    villagePlaceholder: "e.g. Baramati",
+    talukaLabel: "Taluka",
+    talukaPlaceholder: "e.g. Baramati",
+    growthStageLabel: "Crop Growth Stage",
+    stageGermination: "Germination / Seedling",
+    stageVegetative: "Vegetative / Leaf Growth",
+    stageFlowering: "Flowering / Tillering",
+    stageFruiting: "Fruiting / Maturity",
+    locationConsentLabel: "I consent to use my village/district and farm coordinates for local weather & crop advisories.",
+    finishOnboarding: "Save & Start Chatting",
+    skipForNow: "Skip for now",
+    nextStep: "Next",
+    backStep: "Back",
+    weatherRiskTitle: "Weather & Spray Risk Advisory",
+    signInToSubmitReview: "Please sign in first to submit this photo to the Expert Review Queue.",
+    signInToSubmitFeedback: "Please sign in to save your feedback.",
+    expertQueueNotice: "Saved to the PikVaidya Expert Review Queue. Review turnaround depends on assigned agricultural experts."
   },
 
   mr: {
@@ -355,6 +388,13 @@ export const translations = {
         title: "माझी शेती (My Farm)",
         desc: "पीक, क्षेत्र व लागवड तारीख जतन करा",
         prompt: "माझ्या शेतीची माहिती पहा किंवा अद्ययावत करा."
+      },
+      {
+        icon: "📊",
+        crop: "auto",
+        title: "उत्पादन व खर्च",
+        desc: "अपेक्षित उत्पादन व लागवड खर्चाचा अंदाज",
+        prompt: "या हंगामातील माझ्या पिकाचे अपेक्षित उत्पादन आणि लागवड खर्चाचा अंदाज द्या."
       }
     ],
 
@@ -444,7 +484,33 @@ export const translations = {
     kvkSubmitBtn: "KVK तज्ज्ञांकडे पाठवा",
     cropLabel: "पीक",
     conditionLabel: "आढळलेली लक्षणे",
-    errorGeneric: "सध्या ही विनंती पूर्ण होऊ शकली नाही. कृपया पुन्हा प्रयत्न करा."
+    errorGeneric: "सध्या ही विनंती पूर्ण होऊ शकली नाही. कृपया पुन्हा प्रयत्न करा.",
+    // Pilot Onboarding, Auth, Weather Card & Sync Labels
+    signInRegister: "साइन इन / नोंदणी",
+    accountGoogleLink: "खाते व Google साइन-इन",
+    logoutLabel: "लॉग आउट",
+    pendingSyncLabel: "सिंक प्रलंबित",
+    startOnboarding: "माझी शेती सेटअप",
+    onboardingTitle: "महाराष्ट्र शेतकरी सेटअप",
+    onboardingSubtitle: "तुमचे गाव, माती आणि पिकानुसार अचूक सल्ला मिळवण्यासाठी ३ सोप्या पायऱ्या.",
+    villageLabel: "गाव",
+    villagePlaceholder: "उदा. बारामती",
+    talukaLabel: "तालुका",
+    talukaPlaceholder: "उदा. बारामती",
+    growthStageLabel: "पिकाची वाढीची अवस्था",
+    stageGermination: "उगवण / रोप अवस्था",
+    stageVegetative: "शाकीय वाढ / पानांची वाढ",
+    stageFlowering: "फुलोरा / फुटवे अवस्था",
+    stageFruiting: "फळधारणा / पक्वता अवस्था",
+    locationConsentLabel: "स्थानिक हवामान व पीक सल्ल्यासाठी माझे गाव/जिल्हा व शेताची माहिती वापरण्यास माझी संमती आहे.",
+    finishOnboarding: "जतन करा आणि संवाद सुरू करा",
+    skipForNow: "सध्या वगळा",
+    nextStep: "पुढे",
+    backStep: "मागे",
+    weatherRiskTitle: "हवामान व फवारणी धोका सल्ला",
+    signInToSubmitReview: "तज्ज्ञ तपासणी रांगेत पाठवण्यासाठी कृपया आधी साइन इन करा.",
+    signInToSubmitFeedback: "तुमचा अभिप्राय जतन करण्यासाठी कृपया साइन इन करा.",
+    expertQueueNotice: "पीकवैद्य तज्ज्ञ तपासणी रांगेत जतन केले जाईल. उपलब्ध कृषी तज्ज्ञांनुसार तपासणी वेळ लागू शकतो."
   },
 
   hi: {
@@ -579,6 +645,13 @@ export const translations = {
         title: "मेरा खेत (My Farm)",
         desc: "फसल, रकबा और बुवाई की तारीख सहेजें",
         prompt: "मेरे खेत की जानकारी दिखाएं या अपडेट करें।"
+      },
+      {
+        icon: "📊",
+        crop: "auto",
+        title: "उपज और खर्च",
+        desc: "अनुमानित उत्पादन और खेती का खर्च",
+        prompt: "इस मौसम में मेरी फसल की अनुमानित उपज और खेती के खर्च का अनुमान बताएं।"
       }
     ],
 
@@ -668,6 +741,32 @@ export const translations = {
     kvkSubmitBtn: "KVK विशेषज्ञ को भेजें",
     cropLabel: "फसल",
     conditionLabel: "पाए गए लक्षण",
-    errorGeneric: "अभी आपका अनुरोध पूरा नहीं हो सका। कृपया फिर से प्रयास करें।"
+    errorGeneric: "अभी आपका अनुरोध पूरा नहीं हो सका। कृपया फिर से प्रयास करें।",
+    // Pilot Onboarding, Auth, Weather Card & Sync Labels
+    signInRegister: "साइन इन / पंजीकरण",
+    accountGoogleLink: "खाता और Google साइन-इन",
+    logoutLabel: "लॉग आउट",
+    pendingSyncLabel: "सिंक लंबित",
+    startOnboarding: "खेत सेटअप करें",
+    onboardingTitle: "महाराष्ट्र किसान सेटअप",
+    onboardingSubtitle: "आपके गांव, मिट्टी और फसल के अनुसार सही सलाह के लिए 3 आसान चरण।",
+    villageLabel: "गांव",
+    villagePlaceholder: "उदा. बारामती",
+    talukaLabel: "तालुका / तहसील",
+    talukaPlaceholder: "उदा. बारामती",
+    growthStageLabel: "फसल की वृद्धि अवस्था",
+    stageGermination: "अंकुरण / पौध अवस्था",
+    stageVegetative: "वानस्पतिक / पत्तियों की वृद्धि",
+    stageFlowering: "फूल / कल्ले निकलने की अवस्था",
+    stageFruiting: "फल / पकने की अवस्था",
+    locationConsentLabel: "स्थानीय मौसम और फसल सलाह के लिए मेरे गांव/जिले और खेत की जानकारी उपयोग करने की मेरी सहमति है।",
+    finishOnboarding: "सहेजें और बातचीत शुरू करें",
+    skipForNow: "अभी छोड़ें",
+    nextStep: "आगे",
+    backStep: "पीछे",
+    weatherRiskTitle: "मौसम और छिड़काव जोखिम सलाह",
+    signInToSubmitReview: "विशेषज्ञ समीक्षा कतार में भेजने के लिए कृपया पहले साइन इन करें।",
+    signInToSubmitFeedback: "अपना फीडबैक सहेजने के लिए कृपया साइन इन करें।",
+    expertQueueNotice: "पीकवैद्य विशेषज्ञ समीक्षा कतार में सहेजा जाएगा। उपलब्ध कृषि विशेषज्ञों के अनुसार समीक्षा में समय लग सकता है।"
   }
 };

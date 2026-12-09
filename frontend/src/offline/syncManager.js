@@ -23,6 +23,7 @@ import {
   cacheKnowledgeChunks,
   cacheWeather
 } from './db.js';
+import { authHeaders } from '../utils/chatStorage.js';
 
 class BackgroundSyncManager {
   constructor() {
@@ -220,6 +221,7 @@ class BackgroundSyncManager {
 
     const response = await fetch('/api/crop-health/predict', {
       method: 'POST',
+      headers: authHeaders(),
       body: formData
     });
 

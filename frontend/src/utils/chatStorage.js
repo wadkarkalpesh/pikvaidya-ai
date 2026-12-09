@@ -75,6 +75,39 @@ export function fileToBase64(file) {
   });
 }
 
+export async function compressImageFile(file, maxDimension = 1024, quality = 0.78) {
+  if (!file || typeof document === 'undefined' || typeof Image === 'undefined') {
+    return file;
+  }
+  if (!String(file.type || '').startsWith('image/') || file.size <= 180 * 1024) {
+    return file;
+  }
+  try {
+    const dataUrl = await fileToBase64(file);
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image decode failed'));
+      el.src = dataUrl;
+    });
+    const ratio = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round((img.width || 1) * ratio));
+    const height = Math.max(1, Math.round((img.height || 1) * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (!blob || blob.size >= file.size) return file;
+    const cleanName = (file.name || 'crop.jpg').replace(/\.[^.]+$/, '') + '.jpg';
+    return new File([blob], cleanName, { type: 'image/jpeg', lastModified: Date.now() });
+  } catch (_e) {
+    return file;
+  }
+}
+
 function readLocalThreads() {
   try {
     const raw = localStorage.getItem(THREADS_KEY);

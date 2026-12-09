@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
-from sqlalchemy import String, Float, DateTime, ForeignKey, func
+from sqlalchemy import Boolean, String, Float, DateTime, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -18,6 +18,11 @@ class Farm(Base):
     area: Mapped[float] = mapped_column(Float, nullable=False)
     soil_type: Mapped[str] = mapped_column(String(100), nullable=False)
     irrigation: Mapped[str] = mapped_column(String(100), nullable=False)
+    village: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    taluka: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    district: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
+    location_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    location_consent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

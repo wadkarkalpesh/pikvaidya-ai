@@ -137,7 +137,7 @@ export async function getInferenceSession(crop) {
 
   const config = MODEL_CONFIG[cropKey];
   if (!config) {
-    throw new Error(`Unknown crop: ${crop}. Supported crops: sugarcane, tomato, onion.`);
+    throw new Error(`Unknown crop: ${crop}. Supported crops: sugarcane, tomato, onion, soybean.`);
   }
 
   let modelBuffer = null;
