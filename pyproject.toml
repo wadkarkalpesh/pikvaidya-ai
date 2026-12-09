@@ -1,0 +1,18 @@
+[project]
+name = "pikvaidya-ai"
+version = "1.0.0"
+description = "Explainable Multimodal Agricultural AI Platform (Python FastAPI + PyTorch/ONNX + Offline PWA)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+exclude = ["backend/venv", "frontend/node_modules", "frontend/dist", "data", "models"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
