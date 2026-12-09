@@ -2,8 +2,8 @@
 ## An Explainable Multimodal AI Framework for Crop Disease Diagnosis, Soil & Farm Economics, and Context-Aware Smart Farming
 
 [![Stage](https://img.shields.io/badge/stage-Pre--Field_Staging-B45309?style=for-the-badge)](PRODUCTION_READINESS_REPORT.md)
-[![Tests](https://img.shields.io/badge/Tests-317_Backend_%7C_9_Frontend-15803D?style=for-the-badge)](FINAL_TEST_REPORT.md)
-[![Audit Evidence](https://img.shields.io/badge/Audit-124_Routes_%7C_20_DB_Tables-15803D?style=for-the-badge)](scripts/audit_evidence_dump.json)
+[![Tests](https://img.shields.io/badge/Tests-361_Backend_%7C_9_Frontend-15803D?style=for-the-badge)](FINAL_TEST_REPORT.md)
+[![Audit Evidence](https://img.shields.io/badge/Audit-179_Routes_%7C_26_DB_Tables-15803D?style=for-the-badge)](scripts/audit_evidence_dump.json)
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -25,8 +25,10 @@ The platform integrates **three role-isolated portals** (`/` Farmer Portal, `/ad
 - 🧠 **[`AI_CURRENT_STATE_AUDIT.md`](AI_CURRENT_STATE_AUDIT.md)** & **[`AI_MODEL_DEVELOPMENT_ROADMAP.md`](AI_MODEL_DEVELOPMENT_ROADMAP.md)** — Comprehensive AI/ML system audit & prioritized development roadmap.
 - 🔬 **[`AI_MODEL_VERIFICATION_REPORT.md`](AI_MODEL_VERIFICATION_REPORT.md)** — Empirical model metrics, calibration (`T*`, ECE), ONNX parity, and dataset provenance.
 - 📜 **[`IMPLEMENTATION_LOG.md`](IMPLEMENTATION_LOG.md)** — Chronological engineering log covering Phase 11–16 milestones and the Master Prompt transformation.
-- 🔍 **[`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)** — Machine-generated empirical repository snapshot (`124` FastAPI `APIRoute` entries across `95` OpenAPI paths + `4` mounts, `20` SQLAlchemy tables, model checkpoints, and dataset counts).
-- 🧪 **[`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md)** — Verified test suite report (`317` backend `pytest` + `9` frontend `npm test`, `0` failures) & concurrent load benchmark (`scripts/load_benchmark.py`).
+- 🎓 **[`PROJECT_FINAL_REPORT.md`](PROJECT_FINAL_REPORT.md)** — Complete academic evaluation report (16 sections) with 7 verified Mermaid architecture, ER, DFD, use-case, AI, and deployment diagrams.
+- 🎬 **[`DEMONSTRATION_GUIDE.md`](DEMONSTRATION_GUIDE.md)** — Reproducible 11-step live demonstration script covering farmer login, multilingual chat, image diagnosis, Grad-CAM, weather, and history.
+- 🔍 **[`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)** — Machine-generated empirical repository snapshot (`179` FastAPI `APIRoute` entries across `145` OpenAPI paths + `4` mounts, `26` SQLAlchemy tables, model checkpoints, and dataset counts).
+- 🧪 **[`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md)** — Verified test suite report (`361` backend `pytest` + `9` frontend `npm test`, `0` failures) & concurrent load benchmark (`scripts/load_benchmark.py`).
 - 🏛️ **[`BACKEND_ARCHITECTURE.md`](BACKEND_ARCHITECTURE.md)**, **[`BACKEND_API_INVENTORY.md`](BACKEND_API_INVENTORY.md)**, **[`DATABASE_AUDIT.md`](DATABASE_AUDIT.md)**, **[`AI_MODEL_INTEGRATION_AUDIT.md`](AI_MODEL_INTEGRATION_AUDIT.md)**, **[`SECURITY_AUDIT.md`](SECURITY_AUDIT.md)**, **[`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)** — Supporting architecture and operations documents.
 
 ---
@@ -107,9 +109,9 @@ Additional root-level INT8 ONNX exports present in `models/`: `onion_mobilenetv3
 
 ---
 
-## 📡 Verified Backend API Surface (`104` APIRoutes, `78` OpenAPI Paths, `4` Mounts)
+## 📡 Verified Backend API Surface (`179` APIRoutes, `145` OpenAPI Paths, `4` Mounts)
 
-The FastAPI backend exposes `104` verified `APIRoute` entries and `4` static/asset mounts (`/uploads`, `/models`, `/assets`, `/dashboard`) across `17` SQLAlchemy tables (full list in [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)):
+The FastAPI backend exposes `179` verified `APIRoute` entries and `4` static/asset mounts (`/uploads`, `/models`, `/assets`, `/dashboard`) across `26` SQLAlchemy tables (full list in [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json)):
 
 - **Authentication & Profile:** `/api/v1/auth/{register,login,me}`, `/api/v1/farmer/profile`
 - **Farms & Crop Cycles:** `/api/v1/farms*`, `/api/v1/farms/{farm_id}/crops`, `/api/v1/crops/{crop_id}`
@@ -178,7 +180,7 @@ Run the automated repository audit collector and `pytest` suites directly in you
 .\backend\venv\Scripts\python.exe -m pytest tests/ -v
 ```
 
-- Empirical model metrics, database table inventory (`17` tables), and route inventory (`105` FastAPI `APIRoute` entries) are tracked in [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json).
+- Empirical model metrics, database table inventory (`26` tables), and route inventory (`179` FastAPI `APIRoute` entries) are tracked in [`scripts/audit_evidence_dump.json`](scripts/audit_evidence_dump.json).
 - Verified test suite results are documented in [`FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md).
 
 ---
