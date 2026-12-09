@@ -16,6 +16,8 @@ from app.models.farmer_feedback import FarmerFeedback, TreatmentOutcome
 from app.models.conversation import ConversationThread, ConversationMessage, FarmerMemory
 from app.models.auth_tokens import RefreshToken, PasswordResetToken, BackgroundJob, OAuthStateToken
 from app.models.surveillance_alert import SurveillanceAlert, AlertType, AlertSeverity, AlertStatus
+from app.models.lab_referral import LabReferral, ReferralType, ReferralStatus
+from app.models.knowledge_contribution import KnowledgeContribution, KnowledgeStatus
 
 __all__ = [
     "Base",
@@ -48,6 +50,11 @@ __all__ = [
     "AlertType",
     "AlertSeverity",
     "AlertStatus",
+    "LabReferral",
+    "ReferralType",
+    "ReferralStatus",
+    "KnowledgeContribution",
+    "KnowledgeStatus",
     "RefreshToken",
     "PasswordResetToken",
     "BackgroundJob",

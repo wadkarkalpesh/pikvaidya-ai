@@ -15,7 +15,8 @@ import {
   InlineEconomicsCard,
   InlineWeatherCard,
   InlineSurveillanceCard,
-  InlineIrrigationCard
+  InlineIrrigationCard,
+  InlineEcosystemCard
 } from './components/InlineAssistantCards';
 import { MarkdownLite } from './utils/markdownLite';
 import {
@@ -750,6 +751,7 @@ export default function App() {
             weather_result: parsed?.weather_result || null,
             surveillance_result: parsed?.surveillance_result || null,
             irrigation_result: parsed?.irrigation_result || null,
+            ecosystem_result: parsed?.ecosystem_result || null,
             soil_result: parsed?.soil_result || null,
             yield_result: parsed?.yield_result || null,
             economics_result: parsed?.economics_result || null,
@@ -1170,6 +1172,9 @@ export default function App() {
                         )}
                         {!msg.isStreaming && msg.irrigation_result && (
                           <InlineIrrigationCard irrigation={msg.irrigation_result} t={t} />
+                        )}
+                        {!msg.isStreaming && msg.ecosystem_result && (
+                          <InlineEcosystemCard ecosystem={msg.ecosystem_result} t={t} />
                         )}
                         {!msg.isStreaming && msg.soil_result && (
                           <InlineSoilCard soil={msg.soil_result} t={t} />

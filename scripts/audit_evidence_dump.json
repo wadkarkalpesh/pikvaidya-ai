@@ -3054,6 +3054,138 @@
       "include_in_schema": true
     },
     {
+      "path": "/api/v1/ecosystem/institutions",
+      "name": "list_institutions",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Directory of ICAR, SAU & KVK institutions",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/laboratories",
+      "name": "list_laboratories",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Directory of soil testing & plant pathology laboratories",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/services",
+      "name": "list_agri_services",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Directory of verified agricultural services & portals",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/referrals",
+      "name": "create_lab_referral",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Register a consent-gated soil or disease lab referral",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/referrals",
+      "name": "list_lab_referrals",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "List soil/disease lab referrals (RBAC-isolated)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/referrals/{referral_id}/verify",
+      "name": "verify_lab_referral",
+      "methods": [
+        "PATCH"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Verify lab result and update Diagnosis if lab-confirmed",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/knowledge/submit",
+      "name": "submit_knowledge_contribution",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Submit expert knowledge contribution (pending approval)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/knowledge/{contribution_id}/approve",
+      "name": "approve_knowledge_contribution",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "Approve a pending knowledge contribution",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/knowledge",
+      "name": "list_approved_knowledge",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "List approved expert knowledge contributions",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/partners/status",
+      "name": "get_partner_integration_status",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "External partner API integration status",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/ecosystem/partners/webhook",
+      "name": "receive_partner_webhook",
+      "methods": [
+        "POST"
+      ],
+      "tags": [
+        "Agricultural Ecosystem Network"
+      ],
+      "summary": "HMAC-SHA256 authenticated partner webhook receiver",
+      "include_in_schema": true
+    },
+    {
       "path": "/api/v1/sync/push",
       "name": "push_offline_records",
       "methods": [
@@ -3372,6 +3504,7 @@
     "background_jobs",
     "farmer_memories",
     "farms",
+    "knowledge_contributions",
     "notification_preferences",
     "oauth_state_tokens",
     "password_reset_tokens",
@@ -3387,6 +3520,7 @@
     "iot_telemetry",
     "expert_reviews",
     "farmer_feedback",
+    "lab_referrals",
     "notifications"
   ],
   "datasets": {

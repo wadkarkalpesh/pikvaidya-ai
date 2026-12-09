@@ -77,6 +77,7 @@ class MultimodalChatResponse(BaseModel):
     weather_result: Optional[Dict[str, Any]] = None
     surveillance_result: Optional[Dict[str, Any]] = None
     irrigation_result: Optional[Dict[str, Any]] = None
+    ecosystem_result: Optional[Dict[str, Any]] = None
     soil_result: Optional[Dict[str, Any]] = None
     yield_result: Optional[Dict[str, Any]] = None
     economics_result: Optional[Dict[str, Any]] = None

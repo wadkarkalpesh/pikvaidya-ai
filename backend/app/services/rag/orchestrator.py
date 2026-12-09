@@ -749,6 +749,39 @@ class LLMToolOrchestrator:
     # ------------------------------------------------------------------
     # Tool 2: Microclimate, In-Situ IoT & Spray Window Risk
     # ------------------------------------------------------------------
+    def execute_ecosystem_directory_tool(
+        self,
+        state: Optional[str],
+        district: Optional[str],
+        crop: Optional[str],
+    ) -> Tuple[Dict[str, Any], ToolExecutionTrace]:
+        """Retrieves reference labs, ICAR/SAU/KVK institutions, schemes, and market benchmarks."""
+        t0 = time.perf_counter()
+        from app.services.ecosystem_directory import query_institutions, query_laboratories, AGRI_SERVICE_DIRECTORY
+        from app.services.regional_registry import get_state_profile, CENTRAL_GOVERNMENT_SCHEMES
+        eff_state = state or "Maharashtra"
+        labs = query_laboratories(state=eff_state, district=district) or query_laboratories(state=eff_state)
+        insts = query_institutions(state=eff_state, crop=crop if crop and crop != "auto" else None) or query_institutions(state=eff_state)
+        profile = get_state_profile(eff_state)
+        payload = {
+            "state": profile["name"],
+            "district": district,
+            "laboratories": labs[:3],
+            "institutions": insts[:3],
+            "services": AGRI_SERVICE_DIRECTORY[:3],
+            "schemes": CENTRAL_GOVERNMENT_SCHEMES[:2],
+            "state_agri_portal": profile["state_agri_portal"],
+            "consent_notice": "Your personal farm details are never shared with external labs or institutions without your explicit permission.",
+        }
+        latency = round((time.perf_counter() - t0) * 1000.0, 2)
+        trace = ToolExecutionTrace(
+            tool_name="ecosystem_directory_tool",
+            status="success",
+            latency_ms=latency,
+            summary=f"{profile['name']}: {len(labs)} labs, {len(insts)} institutions",
+        )
+        return payload, trace
+
     def execute_irrigation_tool(
         self,
         crop: Optional[str],
@@ -1618,6 +1651,7 @@ class LLMToolOrchestrator:
         weather_result: Optional[Dict[str, Any]],
         surveillance_result: Optional[Dict[str, Any]],
         irrigation_result: Optional[Dict[str, Any]],
+        ecosystem_result: Optional[Dict[str, Any]],
         weather_limitation: Optional[str],
         expert_result: Optional[Dict[str, Any]],
         clarification_needed: Optional[str],
@@ -1893,6 +1927,34 @@ class LLMToolOrchestrator:
                 irr_line += f"\n- *{irr_unc}*"
             sections.append(irr_line)
 
+        # 6d. Ecosystem Directory (Labs, KVKs, Government Services)
+        if ecosystem_result:
+            labs = ecosystem_result.get("laboratories") or []
+            insts = ecosystem_result.get("institutions") or []
+            lab_names = ", ".join(l["name"] for l in labs[:2]) or "Soil Health Card Portal"
+            inst_names = ", ".join(i["name"] for i in insts[:2]) or "ICAR / KVK"
+            if lang == "mr":
+                sections.append(
+                    f"🏛️ **कृषी सेवा व प्रयोगशाळा संदर्भ ({ecosystem_result.get('state')}):**\n"
+                    f"- **प्रयोगशाळा:** {lab_names}\n"
+                    f"- **संस्था / KVK:** {inst_names}\n"
+                    f"- *टीप: तुमच्या परवानगीशिवाय कोणतीही वैयक्तिक माहिती बाहेर पाठवली जात नाही.*"
+                )
+            elif lang == "hi":
+                sections.append(
+                    f"🏛️ **कृषि सेवा और प्रयोगशाला संदर्भ ({ecosystem_result.get('state')}):**\n"
+                    f"- **प्रयोगशाला:** {lab_names}\n"
+                    f"- **संस्थान / KVK:** {inst_names}\n"
+                    f"- *नोट: आपकी अनुमति के बिना कोई भी व्यक्तिगत जानकारी साझा नहीं की जाती।*"
+                )
+            else:
+                sections.append(
+                    f"🏛️ **Agricultural Ecosystem Directory ({ecosystem_result.get('state')}):**\n"
+                    f"- **Laboratories:** {lab_names}\n"
+                    f"- **Institutions / KVK:** {inst_names}\n"
+                    f"- *{ecosystem_result.get('consent_notice')}*"
+                )
+
         # 7. Expert Referral Guidance
         if expert_result and expert_result.get("guidance"):
             sections.append(f"👨‍🌾 **KVK / Expert Guidance:** {expert_result['guidance']}")
@@ -2002,6 +2064,7 @@ class LLMToolOrchestrator:
         weather_result: Optional[Dict[str, Any]] = None
         surveillance_result: Optional[Dict[str, Any]] = None
         irrigation_result: Optional[Dict[str, Any]] = None
+        ecosystem_result: Optional[Dict[str, Any]] = None
         soil_result: Optional[Dict[str, Any]] = None
         yield_result: Optional[Dict[str, Any]] = None
         economics_result: Optional[Dict[str, Any]] = None
@@ -2196,6 +2259,23 @@ class LLMToolOrchestrator:
             irrigation_result = irr_data
 
         # ------------------------------------------------------------------
+        # Tool 2d: Ecosystem Directory Tool (Labs, KVKs, Schemes, Mandi)
+        # ------------------------------------------------------------------
+        ECOSYSTEM_KEYWORDS = (
+            "laboratory", "lab", "kvk", "scheme", "subsidy", "insurance", "mandi", "market price",
+            "प्रयोगशाळा", "योजना", "बाजारभाव", "मंडी", "प्रयोगशाला", "बीमा"
+        )
+        if any(kw in msg_lower for kw in ECOSYSTEM_KEYWORDS):
+            eco_data, eco_trace = self.execute_ecosystem_directory_tool(
+                state=getattr(authorized_farm, "state", None) or "Maharashtra",
+                district=eff_district,
+                crop=resolved_crop,
+            )
+            tools_invoked.append(eco_trace)
+            yield ("tool", eco_trace.model_dump())
+            ecosystem_result = eco_data
+
+        # ------------------------------------------------------------------
         # Tool 3: Soil & Nutrient Intelligence Tool
         # ------------------------------------------------------------------
         needs_soil = bool(
@@ -2333,6 +2413,7 @@ class LLMToolOrchestrator:
             "weather_result": weather_result,
             "surveillance_result": surveillance_result,
             "irrigation_result": irrigation_result,
+            "ecosystem_result": ecosystem_result,
             "weather_limitation": weather_limitation,
             "soil_result": soil_result,
             "yield_result": yield_result,
@@ -2359,6 +2440,7 @@ class LLMToolOrchestrator:
             weather_result=weather_result,
             surveillance_result=surveillance_result,
             irrigation_result=irrigation_result,
+            ecosystem_result=ecosystem_result,
             weather_limitation=weather_limitation,
             expert_result=expert_result,
             clarification_needed=clarification_needed,
@@ -2407,6 +2489,7 @@ class LLMToolOrchestrator:
                 "weather_result": weather_result,
                 "surveillance_result": surveillance_result,
                 "irrigation_result": irrigation_result,
+                "ecosystem_result": ecosystem_result,
                 "soil_result": soil_result,
                 "yield_result": yield_result,
                 "economics_result": economics_result,
@@ -2437,6 +2520,7 @@ class LLMToolOrchestrator:
             weather_result=weather_result,
             surveillance_result=surveillance_result,
             irrigation_result=irrigation_result,
+            ecosystem_result=ecosystem_result,
             soil_result=soil_result,
             yield_result=yield_result,
             economics_result=economics_result,

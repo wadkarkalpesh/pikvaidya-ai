@@ -153,6 +153,7 @@ export const translations = {
       economics_tool: "Calculating farm costs & returns...",
       district_surveillance_tool: "Checking district disease surveillance...",
       irrigation_intelligence_tool: "Checking irrigation timing & moisture...",
+      ecosystem_directory_tool: "Finding labs, KVKs & government portals...",
       default: "Checking farm details..."
     },
 
@@ -262,7 +263,8 @@ export const translations = {
     suspectedLabel: "Suspected / AI",
     activeAlertsLabel: "Active Approved Alerts",
     noActiveAlerts: "No expert-approved district outbreak alerts are currently active.",
-    irrigationTitle: "Precision Irrigation Advisory"
+    irrigationTitle: "Precision Irrigation Advisory",
+    ecosystemTitle: "Agricultural Ecosystem & Labs"
   },
 
   mr: {
@@ -419,6 +421,7 @@ export const translations = {
       economics_tool: "शेती खर्च व नफा मोजत आहे...",
       district_surveillance_tool: "जिल्हा पीक-आरोग्य स्थिती तपासत आहे...",
       irrigation_intelligence_tool: "सिंचन वेळ व ओलावा तपासत आहे...",
+      ecosystem_directory_tool: "प्रयोगशाळा, KVK व योजना माहिती शोधत आहे...",
       default: "शेतीविषयक माहिती तपासत आहे..."
     },
 
@@ -528,7 +531,8 @@ export const translations = {
     suspectedLabel: "संशयित / AI",
     activeAlertsLabel: "सक्रिय मंजूर इशारे",
     noActiveAlerts: "सध्या जिल्ह्यात कोणताही तज्ज्ञ-मंजूर रोगराईचा इशारा सक्रिय नाही.",
-    irrigationTitle: "अचूक सिंचन सल्ला"
+    irrigationTitle: "अचूक सिंचन सल्ला",
+    ecosystemTitle: "कृषी सेवा व प्रयोगशाळा"
   },
 
   hi: {
@@ -685,6 +689,7 @@ export const translations = {
       economics_tool: "खेती की लागत और लाभ जोड़ रहे हैं...",
       district_surveillance_tool: "जिले की फसल-स्वास्थ्य स्थिति जांच रहे हैं...",
       irrigation_intelligence_tool: "सिंचाई समय और मिट्टी की नमी जांच रहे हैं...",
+      ecosystem_directory_tool: "प्रयोगशाला, KVK और सरकारी योजनाएं खोज रहे हैं...",
       default: "खेती की जानकारी जांच रहे हैं..."
     },
 
@@ -794,6 +799,7 @@ export const translations = {
     suspectedLabel: "संदिग्ध / AI",
     activeAlertsLabel: "सक्रिय स्वीकृत चेतावनी",
     noActiveAlerts: "अभी जिले में कोई विशेषज्ञ-स्वीकृत रोग प्रकोप चेतावनी सक्रिय नहीं है।",
-    irrigationTitle: "सटीक सिंचाई सलाह"
+    irrigationTitle: "सटीक सिंचाई सलाह",
+    ecosystemTitle: "कृषि सेवाएं और प्रयोगशालाएं"
   }
 };

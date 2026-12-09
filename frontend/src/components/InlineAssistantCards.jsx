@@ -502,3 +502,32 @@ export function InlineIrrigationCard({ irrigation, t }) {
     </div>
   );
 }
+
+export function InlineEcosystemCard({ ecosystem, t }) {
+  if (!ecosystem) return null;
+  const labs = Array.isArray(ecosystem.laboratories) ? ecosystem.laboratories : [];
+  const insts = Array.isArray(ecosystem.institutions) ? ecosystem.institutions : [];
+  return (
+    <div className="inline-card inline-ecosystem-card">
+      <div className="inline-card-header">
+        <div className="inline-diag-title-group">
+          <BookOpen size={16} color="var(--accent-green)" />
+          <span className="inline-diag-title">{t.ecosystemTitle} ({ecosystem.state})</span>
+        </div>
+      </div>
+      <div style={{ fontSize: '0.8rem', marginTop: '0.3rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+        {labs.slice(0, 2).map((l) => (
+          <div key={l.id}><strong>Lab:</strong> {l.name} ({l.district})</div>
+        ))}
+        {insts.slice(0, 2).map((i) => (
+          <div key={i.id}><strong>Institution:</strong> {i.name} — {i.contact}</div>
+        ))}
+      </div>
+      {ecosystem.consent_notice && (
+        <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', margin: '0.35rem 0 0 0' }}>
+          {ecosystem.consent_notice}
+        </p>
+      )}
+    </div>
+  );
+}
