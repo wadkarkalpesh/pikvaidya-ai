@@ -21,7 +21,7 @@ from app.models.surveillance_alert import (
     AlertSeverity,
     AlertStatus,
 )
-from app.services.weather.locations import MAHARASHTRA_DISTRICTS
+from app.services.weather.locations import INDIA_DISTRICTS
 
 
 DEFAULT_K_ANONYMITY = 3
@@ -34,7 +34,7 @@ NO_REPORTS_DISCLAIMER = (
 def _nearest_district_name(lat: float, lon: float) -> str:
     best_name = "Unspecified"
     best_dist = float("inf")
-    for key, coords in MAHARASHTRA_DISTRICTS.items():
+    for key, coords in INDIA_DISTRICTS.items():
         d_lat = coords.get("latitude") if isinstance(coords, dict) else coords[0]
         d_lon = coords.get("longitude") if isinstance(coords, dict) else coords[1]
         dist_sq = (lat - d_lat) ** 2 + (lon - d_lon) ** 2
@@ -57,6 +57,7 @@ class SurveillanceService:
         self,
         db: Session,
         *,
+        state: Optional[str] = None,
         district: Optional[str] = None,
         taluka: Optional[str] = None,
         village: Optional[str] = None,
@@ -93,6 +94,7 @@ class SurveillanceService:
         # Bucket key: (area_label, crop_name, growth_stage_label, disease_name)
         buckets: Dict[tuple, Dict[str, Any]] = defaultdict(
             lambda: {
+                "state": "Maharashtra",
                 "district": "",
                 "taluka": None,
                 "village": None,
@@ -125,10 +127,12 @@ class SurveillanceService:
             cycle = cycle_by_id.get(d.crop_cycle_id) if d.crop_cycle_id else None
             farm = farm_by_id.get(cycle.farm_id) if cycle and cycle.farm_id in farm_by_id else user_farm.get(d.user_id)
 
+            d_state = "Maharashtra"
             d_dist = None
             d_taluka = None
             d_village = None
             if farm:
+                d_state = (getattr(farm, "state", None) or "Maharashtra").strip().title()
                 d_dist = (farm.district or "").strip().title() or None
                 d_taluka = (farm.taluka or "").strip().title() or None
                 d_village = (farm.village or "").strip().title() or None
@@ -141,6 +145,8 @@ class SurveillanceService:
             d_stage = ((cycle.growth_stage if cycle else None) or "unspecified").strip().lower()
             d_disease = (d.disease_name_en or "Unknown").strip()
 
+            if state and d_state.lower() != state.strip().lower():
+                continue
             if district and d_dist.lower() != district.strip().lower():
                 continue
             if taluka and (d_taluka or "").lower() != taluka.strip().lower():
@@ -180,8 +186,9 @@ class SurveillanceService:
             elif granularity == "village" and d_village:
                 area_key = f"{d_dist}|{d_taluka or ''}|{d_village}"
 
-            b_key = (area_key, d_crop, d_stage, d_disease)
+            b_key = (d_state, area_key, d_crop, d_stage, d_disease)
             b = buckets[b_key]
+            b["state"] = d_state
             b["district"] = d_dist
             b["taluka"] = d_taluka if granularity in ("taluka", "village") else None
             b["village"] = d_village if granularity == "village" else None
@@ -227,6 +234,7 @@ class SurveillanceService:
 
             records.append(
                 {
+                    "state": b["state"],
                     "district": b["district"],
                     "taluka": b["taluka"],
                     "village": b["village"],

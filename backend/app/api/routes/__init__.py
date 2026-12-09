@@ -22,6 +22,7 @@ from app.api.routes import (
     iot,
     soil,
     economics,
+    regions,
 )
 
 api_router = APIRouter()
@@ -50,6 +51,7 @@ api_router.include_router(experts.router, prefix="/experts", tags=["Expert Revie
 api_router.include_router(admin.router, prefix="/admin", tags=["System Administration & Telemetry"])
 api_router.include_router(technical.router, prefix="/technical", tags=["Technical & Engineering Portal"])
 api_router.include_router(risk.router, prefix="/risk", tags=["Environmental Disease Risk"])
+api_router.include_router(regions.router, prefix="/regions", tags=["India Multi-State Regions & Services"])
 api_router.include_router(sync.router, tags=["Offline Edge Synchronization"])
 api_router.include_router(iot.router, tags=["IoT & In-Situ Farm Telemetry"])
 

@@ -37,6 +37,7 @@ class SurveillanceAlert(Base):
         nullable=False,
         index=True,
     )
+    state: Mapped[str] = mapped_column(String(80), default="Maharashtra", nullable=False, index=True)
     district: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     taluka: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
     crop: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

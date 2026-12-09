@@ -21,6 +21,7 @@ class Farm(Base):
     village: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     taluka: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     district: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
+    state: Mapped[str] = mapped_column(String(80), default="Maharashtra", nullable=False, index=True)
     location_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     location_consent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)

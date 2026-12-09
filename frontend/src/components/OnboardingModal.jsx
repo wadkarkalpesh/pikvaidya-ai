@@ -2,10 +2,19 @@ import React, { useState } from 'react';
 import { X, Sprout, MapPin, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { authHeaders, getAuthToken } from '../utils/chatStorage';
 
-const MAHARASHTRA_DISTRICTS = [
-  'pune', 'nashik', 'satara', 'sangli', 'kolhapur', 'solapur',
-  'ahmednagar', 'jalgaon', 'dhule', 'chhatrapati sambhajinagar',
-  'latur', 'nanded', 'amravati', 'akola', 'nagpur', 'wardha', 'yavatmal'
+const INDIA_STATES = [
+  'Maharashtra', 'Karnataka', 'Madhya Pradesh', 'Punjab', 'Gujarat', 'Uttar Pradesh'
+];
+
+const FALLBACK_DISTRICTS = [
+  { id: 'pune', name: 'Pune', state: 'Maharashtra' },
+  { id: 'kolhapur', name: 'Kolhapur', state: 'Maharashtra' },
+  { id: 'nashik', name: 'Nashik', state: 'Maharashtra' },
+  { id: 'belagavi', name: 'Belagavi', state: 'Karnataka' },
+  { id: 'indore', name: 'Indore', state: 'Madhya Pradesh' },
+  { id: 'ludhiana', name: 'Ludhiana', state: 'Punjab' },
+  { id: 'anand', name: 'Anand', state: 'Gujarat' },
+  { id: 'lucknow', name: 'Lucknow', state: 'Uttar Pradesh' }
 ];
 
 export default function OnboardingModal({
@@ -15,13 +24,15 @@ export default function OnboardingModal({
   lang,
   onLangChange,
   memory,
-  onSaveMemory
+  onSaveMemory,
+  districtsList = []
 }) {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     farmer_name: memory?.farmer_name || '',
     mobile: memory?.mobile || '',
+    state: memory?.state || 'Maharashtra',
     village: memory?.village || '',
     taluka: memory?.taluka || '',
     district: memory?.district || 'pune',
@@ -60,6 +71,7 @@ export default function OnboardingModal({
             village: form.village || null,
             taluka: form.taluka || null,
             district: form.district || null,
+            state: form.state || 'Maharashtra',
             location_consent: Boolean(form.location_consent)
           })
         });
@@ -186,19 +198,40 @@ export default function OnboardingModal({
                   />
                 </div>
               </div>
-              <div>
-                <label className="form-label">{t.district}</label>
-                <select
-                  className="form-input"
-                  value={form.district}
-                  onChange={(e) => setForm({ ...form, district: e.target.value })}
-                >
-                  {MAHARASHTRA_DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      {(t.districts && t.districts[d]) || d}
-                    </option>
-                  ))}
-                </select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                <div>
+                  <label className="form-label">{t.stateLabel}</label>
+                  <select
+                    className="form-input"
+                    value={form.state}
+                    onChange={(e) => {
+                      const nextState = e.target.value;
+                      const pool = (districtsList.length > 0 ? districtsList : FALLBACK_DISTRICTS)
+                        .filter((d) => (d.state || 'Maharashtra') === nextState);
+                      setForm({ ...form, state: nextState, district: pool[0]?.id || form.district });
+                    }}
+                  >
+                    {INDIA_STATES.map((st) => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">{t.district}</label>
+                  <select
+                    className="form-input"
+                    value={form.district}
+                    onChange={(e) => setForm({ ...form, district: e.target.value })}
+                  >
+                    {(districtsList.length > 0 ? districtsList : FALLBACK_DISTRICTS)
+                      .filter((d) => (d.state || 'Maharashtra') === form.state)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {(lang === 'mr' && d.name_mr) || (lang === 'hi' && d.name_hi) || d.name || d.id}
+                        </option>
+                      ))}
+                  </select>
+                </div>
               </div>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer' }}>
                 <input

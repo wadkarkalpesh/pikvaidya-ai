@@ -169,11 +169,11 @@ def resolve_location(
     if latitude is not None and longitude is not None:
         lat, lon = validate_coordinates(latitude, longitude)
         
-        # Check if coordinates closely match any registered Maharashtra district centroid
+        # Check if coordinates closely match any registered Indian district centroid
         matched_name = "Custom Farm GPS Location"
-        for key, dist in MAHARASHTRA_DISTRICTS.items():
+        for key, dist in INDIA_DISTRICTS.items():
             if abs(dist["latitude"] - lat) < 0.15 and abs(dist["longitude"] - lon) < 0.15:
-                matched_name = f"{dist['name']}, Maharashtra"
+                matched_name = f"{dist['name']}, {dist.get('state', 'India')}"
                 break
         return lat, lon, matched_name
 
@@ -182,10 +182,10 @@ def resolve_location(
         norm = location_query.strip().lower().replace(" ", "_").replace("-", "_")
         target_key = DISTRICT_ALIASES.get(norm, norm)
         
-        # Check direct or substring match
-        for key, dist in MAHARASHTRA_DISTRICTS.items():
+        # Check direct or substring match across all India districts
+        for key, dist in INDIA_DISTRICTS.items():
             if key == target_key or norm in key or norm in dist["name"].lower():
-                return dist["latitude"], dist["longitude"], f"{dist['name']}, Maharashtra"
+                return dist["latitude"], dist["longitude"], f"{dist['name']}, {dist.get('state', 'India')}"
 
         logger.warning(f"District '{location_query}' not found in registry. Defaulting to Kolhapur, Maharashtra.")
 
@@ -194,22 +194,80 @@ def resolve_location(
     return default_dist["latitude"], default_dist["longitude"], f"{default_dist['name']}, Maharashtra"
 
 
-def list_supported_districts() -> List[Dict[str, Any]]:
-    """Returns a list of all pre-indexed Maharashtra districts and metadata."""
-    return [
-        {
-            "id": key,
-            "name": val["name"],
-            "name_mr": val["name_mr"],
-            "name_hi": val["name_hi"],
-            "latitude": val["latitude"],
-            "longitude": val["longitude"],
-            "agro_zone": val["agro_zone"],
-            "primary_crops": val["primary_crops"],
-            "soil_type": val["soil_type"],
-        }
-        for key, val in MAHARASHTRA_DISTRICTS.items()
-    ]
+# Multi-State Expansion District Registry (Weather & Regional Context)
+MULTI_STATE_EXTRA_DISTRICTS: Dict[str, Dict[str, Any]] = {
+    "belagavi": {
+        "name": "Belagavi", "name_mr": "बेळगाव", "name_hi": "बेलगावी",
+        "state": "Karnataka", "latitude": 15.8497, "longitude": 74.4977,
+        "agro_zone": "Northern Transition Zone (Karnataka)",
+        "primary_crops": ["sugarcane", "soybean", "maize"], "soil_type": "Black Cotton & Red Loam",
+    },
+    "dharwad": {
+        "name": "Dharwad", "name_mr": "धारवाड", "name_hi": "धारवाड़",
+        "state": "Karnataka", "latitude": 15.4589, "longitude": 75.0078,
+        "agro_zone": "Northern Dry & Transition Zone",
+        "primary_crops": ["soybean", "cotton", "onion"], "soil_type": "Medium Black",
+    },
+    "indore": {
+        "name": "Indore", "name_mr": "इंदूर", "name_hi": "इंदौर",
+        "state": "Madhya Pradesh", "latitude": 22.7196, "longitude": 75.8577,
+        "agro_zone": "Malwa Plateau",
+        "primary_crops": ["soybean", "wheat", "onion"], "soil_type": "Deep Black Cotton",
+    },
+    "bhopal": {
+        "name": "Bhopal", "name_mr": "भोपाळ", "name_hi": "भोपाल",
+        "state": "Madhya Pradesh", "latitude": 23.2599, "longitude": 77.4126,
+        "agro_zone": "Vindhyan Plateau",
+        "primary_crops": ["soybean", "wheat", "chickpea"], "soil_type": "Medium Black",
+    },
+    "ludhiana": {
+        "name": "Ludhiana", "name_mr": "लुधियाना", "name_hi": "लुधियाना",
+        "state": "Punjab", "latitude": 30.9010, "longitude": 75.8573,
+        "agro_zone": "Central Plain Zone (Punjab)",
+        "primary_crops": ["wheat", "rice", "maize"], "soil_type": "Alluvial Loam",
+    },
+    "anand": {
+        "name": "Anand", "name_mr": "आणंद", "name_hi": "आणंद",
+        "state": "Gujarat", "latitude": 22.5645, "longitude": 72.9289,
+        "agro_zone": "Middle Gujarat Agro-Climatic Zone",
+        "primary_crops": ["tomato", "rice", "wheat"], "soil_type": "Sandy Loam",
+    },
+    "lucknow": {
+        "name": "Lucknow", "name_mr": "लखनौ", "name_hi": "लखनऊ",
+        "state": "Uttar Pradesh", "latitude": 26.8467, "longitude": 80.9462,
+        "agro_zone": "Central Plain Zone (UP)",
+        "primary_crops": ["sugarcane", "wheat", "rice"], "soil_type": "Alluvial",
+    },
+}
+
+INDIA_DISTRICTS: Dict[str, Dict[str, Any]] = {
+    **{k: {**v, "state": "Maharashtra"} for k, v in MAHARASHTRA_DISTRICTS.items()},
+    **MULTI_STATE_EXTRA_DISTRICTS,
+}
+
+
+def list_supported_districts(state: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Returns supported districts across India (optionally filtered by state)."""
+    items = []
+    for key, val in INDIA_DISTRICTS.items():
+        st = val.get("state", "Maharashtra")
+        if state and st.lower() != state.strip().lower():
+            continue
+        items.append(
+            {
+                "id": key,
+                "name": val["name"],
+                "name_mr": val["name_mr"],
+                "name_hi": val["name_hi"],
+                "state": st,
+                "latitude": val["latitude"],
+                "longitude": val["longitude"],
+                "agro_zone": val["agro_zone"],
+                "primary_crops": val["primary_crops"],
+                "soil_type": val["soil_type"],
+            }
+        )
+    return items
 
 
 get_all_districts = list_supported_districts

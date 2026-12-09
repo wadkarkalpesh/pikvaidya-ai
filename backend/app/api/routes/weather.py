@@ -155,14 +155,16 @@ async def get_district_weather(
 @router.get(
     "/locations",
     status_code=status.HTTP_200_OK,
-    summary="List Pre-Configured Maharashtra Districts",
-    description="Returns pre-indexed Maharashtra agricultural districts, coordinates, and agro-climatic zones.",
+    summary="List Pre-Configured Indian Agricultural Districts",
+    description="Returns pre-indexed agricultural districts across configured Indian states, coordinates, and agro-climatic zones.",
 )
-async def list_weather_locations() -> Dict[str, Any]:
-    """Returns all pre-indexed Maharashtra districts with agricultural metadata."""
-    districts = get_all_districts()
+async def list_weather_locations(
+    state: Optional[str] = Query(None, description="Optional state filter (e.g. Maharashtra, Karnataka, Punjab)")
+) -> Dict[str, Any]:
+    """Returns pre-indexed districts with agricultural metadata (optionally filtered by state)."""
+    districts = get_all_districts(state=state)
     return {
-        "region": "Maharashtra, India",
+        "region": f"{state}, India" if state else "India (Multi-State Registry)",
         "total_districts": len(districts),
         "districts": districts,
     }

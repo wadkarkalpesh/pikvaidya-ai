@@ -441,6 +441,7 @@ class AlertDismissRequest(BaseModel):
 
 @router.get("/surveillance", summary="Authorized district surveillance, 4-tier verification, and alerts")
 def get_admin_surveillance(
+    state: Optional[str] = Query(None),
     district: Optional[str] = Query(None),
     taluka: Optional[str] = Query(None),
     crop: Optional[str] = Query(None),
@@ -454,6 +455,7 @@ def get_admin_surveillance(
     from app.services.surveillance_service import surveillance_service
     agg = surveillance_service.aggregate_surveillance(
         db,
+        state=state,
         district=district,
         taluka=taluka,
         crop=crop,

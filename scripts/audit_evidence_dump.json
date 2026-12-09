@@ -2210,7 +2210,7 @@
       "tags": [
         "Agricultural Microclimate & Weather"
       ],
-      "summary": "List Pre-Configured Maharashtra Districts",
+      "summary": "List Pre-Configured Indian Agricultural Districts",
       "include_in_schema": true
     },
     {
@@ -2955,6 +2955,78 @@
         "Environmental Disease Risk"
       ],
       "summary": "District-level disease outbreak intelligence (privacy-preserving)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/regions/states",
+      "name": "list_states",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "India Multi-State Regions & Services"
+      ],
+      "summary": "List configured Indian states and regional profiles",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/regions/districts",
+      "name": "list_districts",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "India Multi-State Regions & Services"
+      ],
+      "summary": "List districts across India (optionally filtered by state)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/regions/crops",
+      "name": "list_crop_expansion_status",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "India Multi-State Regions & Services"
+      ],
+      "summary": "List verified active crops vs. planned expansion crops",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/regions/languages",
+      "name": "list_language_status",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "India Multi-State Regions & Services"
+      ],
+      "summary": "List active verified languages vs. planned Indian languages",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/regions/schemes",
+      "name": "list_government_schemes",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "India Multi-State Regions & Services"
+      ],
+      "summary": "Official central & state agricultural schemes (reference links only)",
+      "include_in_schema": true
+    },
+    {
+      "path": "/api/v1/regions/market-prices",
+      "name": "get_market_price_reference",
+      "methods": [
+        "GET"
+      ],
+      "tags": [
+        "India Multi-State Regions & Services"
+      ],
+      "summary": "Reference market price benchmarks (not live mandi feed)",
       "include_in_schema": true
     },
     {

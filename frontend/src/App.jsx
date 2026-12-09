@@ -1296,6 +1296,7 @@ export default function App() {
         onLangChange={setLang}
         memory={memory}
         onSaveMemory={handleSaveMemory}
+        districtsList={districtsList}
       />
 
       <RemindersPopover
