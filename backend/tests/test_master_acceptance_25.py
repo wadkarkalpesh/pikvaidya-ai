@@ -536,7 +536,7 @@ def test_08_unsupported_crops_explicitly_rejected(client: TestClient, unsupporte
     assert cdata["is_grounded"] is False
     assert cdata["active_crop"] == unsupported_crop
     assert unsupported_crop in cdata["reply"].lower()
-    assert "sugarcane, tomato, and onion" in cdata["reply"].lower()
+    assert "sugarcane, tomato, onion, and soybean" in cdata["reply"].lower()
 
 
 # ---------------------------------------------------------------------------
@@ -725,7 +725,7 @@ def test_12_low_confidence_prediction_suppresses_chemicals(client: TestClient, m
     cdata = chat_res.json()
     assert cdata["diagnostic_result"]["is_uncertain"] is True
     assert cdata["diagnostic_result"]["disease_name_en"] == "Uncertain Foliar Symptoms"
-    assert "chemical sprays are withheld" in cdata["reply"].lower()
+    assert "we cannot verify a suitable chemical treatment right now" in cdata["reply"].lower()
     assert "carbendazim" not in cdata["reply"].lower()
     assert any(t["tool_name"] == "expert_referral_tool" for t in cdata["tools_invoked"])
 
@@ -1088,7 +1088,7 @@ def test_18_followup_conversation_and_crop_correction(client: TestClient):
     assert r3.status_code == 200
     d3 = r3.json()
     assert d3["active_crop"] == "tomato"
-    assert "updated your crop context to **tomato**" in d3["reply"].lower()
+    assert "answering for **tomato**" in d3["reply"].lower()
 
 
 # ---------------------------------------------------------------------------

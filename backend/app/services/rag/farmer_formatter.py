@@ -98,8 +98,10 @@ def localize_crop_name(crop_name: Optional[str], lang: str) -> str:
     return crop_name.strip().replace("_", " ").title()
 
 
-def localize_disease_name(disease_name: Optional[str], lang: str) -> str:
+def localize_disease_name(disease_name: Any, lang: str) -> str:
     l = lang if lang in ("en", "mr", "hi") else "en"
+    if isinstance(disease_name, dict):
+        disease_name = disease_name.get(l) or disease_name.get("en") or ""
     if not disease_name:
         return {"en": "Crop problem", "mr": "पिकावरील समस्या", "hi": "फसल की समस्या"}[l]
     raw = disease_name.strip()

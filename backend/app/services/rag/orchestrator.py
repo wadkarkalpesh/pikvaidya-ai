@@ -1737,11 +1737,10 @@ class LLMToolOrchestrator:
                     else diag_result.get("disease_name_en")
                 ) or diag_result.get("predicted_class") or resolved_crop or "Crop Issue"
             else:
-                d_name = (
-                    (rag_data.get("advisory_ak") or {}).get("disease_name")
-                    or resolved_crop
-                    or "Crop Disease"
-                )
+                raw_dn = (rag_data.get("advisory_ak") or {}).get("disease_name")
+                if isinstance(raw_dn, dict):
+                    raw_dn = raw_dn.get(lang) or raw_dn.get("en")
+                d_name = raw_dn or resolved_crop or "Crop Disease"
             rag_summary = rag_data.get("answer") if has_rag_disease else None
             src_list = (rag_data or {}).get("sources") or []
             src_label = None
