@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Plus,
   PanelLeftClose,
@@ -6,12 +6,29 @@ import {
   MessageSquare,
   Trash2,
   Search,
+  Bookmark,
   X,
   LogIn,
   LogOut,
   Pencil,
-  Check
+  Check,
+  Settings,
+  HelpCircle
 } from 'lucide-react';
+
+function getDateBucket(dateStr) {
+  if (!dateStr) return 'older';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return 'older';
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfMsg = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfMsg) / 86400000);
+  if (diffDays <= 0) return 'today';
+  if (diffDays === 1) return 'yesterday';
+  if (diffDays <= 7) return 'previous7Days';
+  return 'older';
+}
 
 export default function Sidebar({
   isOpen,
@@ -21,6 +38,8 @@ export default function Sidebar({
   t,
   threads,
   activeSessionId,
+  pinnedIds = [],
+  onTogglePinThread,
   onSelectThread,
   onRenameThread,
   onDeleteThread,
@@ -28,6 +47,7 @@ export default function Sidebar({
   authUser,
   onOpenAuthModal,
   onOpenProfileModal,
+  onOpenHelpModal,
   onLogout,
   onCloseMobile
 }) {
@@ -42,15 +62,32 @@ export default function Sidebar({
   };
 
   const q = searchQuery.trim().toLowerCase();
-  const filteredThreads = q
-    ? threads.filter(
-        (th) =>
-          (th.title || '').toLowerCase().includes(q) ||
-          (th.crop || '').toLowerCase().includes(q)
-      )
-    : threads;
+  const filteredThreads = useMemo(
+    () =>
+      q
+        ? threads.filter(
+            (th) =>
+              (th.title || '').toLowerCase().includes(q) ||
+              (th.crop || '').toLowerCase().includes(q)
+          )
+        : threads,
+    [threads, q]
+  );
 
-  const renderThreadRow = (thread) => {
+  const pinnedSet = new Set(pinnedIds || []);
+  const pinnedThreads = filteredThreads.filter((th) => pinnedSet.has(th.session_id));
+  const unpinnedThreads = filteredThreads.filter((th) => !pinnedSet.has(th.session_id));
+
+  const groupedRecent = useMemo(() => {
+    const groups = { today: [], yesterday: [], previous7Days: [], older: [] };
+    for (const th of unpinnedThreads) {
+      const bucket = getDateBucket(th.updated_at || th.created_at);
+      groups[bucket].push(th);
+    }
+    return groups;
+  }, [unpinnedThreads]);
+
+  const renderThreadRow = (thread, isPinned) => {
     const isActive = thread.session_id === activeSessionId;
     const isEditing = editingId === thread.session_id;
     const isConfirmingDelete = confirmDeleteId === thread.session_id;
@@ -133,6 +170,20 @@ export default function Sidebar({
               <span className="thread-title-text">{thread.title}</span>
             </button>
             <div className="thread-row-actions">
+              {onTogglePinThread && (
+                <button
+                  type="button"
+                  className={`thread-pin-btn ${isPinned ? 'pinned' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTogglePinThread(thread.session_id);
+                  }}
+                  title={isPinned ? t.unpinChat : t.pinChat}
+                  aria-label={isPinned ? t.unpinChat : t.pinChat}
+                >
+                  <Bookmark size={13} fill={isPinned ? 'currentColor' : 'none'} />
+                </button>
+              )}
               {onRenameThread && (
                 <button
                   type="button"
@@ -234,15 +285,37 @@ export default function Sidebar({
       </div>
 
       <div className="sidebar-threads-section">
-        <div className="threads-section-label">{t.recentChats}</div>
+        {pinnedThreads.length > 0 && (
+          <div style={{ marginBottom: '0.65rem' }}>
+            <div className="threads-section-label">{t.savedChats}</div>
+            <div className="threads-list">
+              {pinnedThreads.map((th) => renderThreadRow(th, true))}
+            </div>
+          </div>
+        )}
+
         {filteredThreads.length === 0 ? (
           <div className="threads-empty">
             {searchQuery ? t.noSearchResults : t.noConversations}
           </div>
         ) : (
-          <div className="threads-list">
-            {filteredThreads.map((th) => renderThreadRow(th))}
-          </div>
+          <>
+            {[
+              { key: 'today', label: t.today || 'Today' },
+              { key: 'yesterday', label: t.yesterday || 'Yesterday' },
+              { key: 'previous7Days', label: t.previous7Days || 'Previous 7 Days' },
+              { key: 'older', label: t.older || 'Older' }
+            ].map((grp) =>
+              groupedRecent[grp.key].length > 0 ? (
+                <div key={grp.key} style={{ marginBottom: '0.65rem' }}>
+                  <div className="threads-section-label">{grp.label}</div>
+                  <div className="threads-list">
+                    {groupedRecent[grp.key].map((th) => renderThreadRow(th, false))}
+                  </div>
+                </div>
+              ) : null
+            )}
+          </>
         )}
       </div>
 
@@ -252,7 +325,7 @@ export default function Sidebar({
             <button
               type="button"
               className="auth-user-badge"
-              onClick={() => handleAfterClick(onOpenProfileModal)}
+              onClick={() => handleAfterClick(() => onOpenProfileModal('account'))}
               title={authUser.email || authUser.name}
             >
               <div className="memory-avatar">{userInitial}</div>
@@ -281,6 +354,27 @@ export default function Sidebar({
             <span>{t.signIn || 'Sign In / Register'}</span>
           </button>
         )}
+
+        <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.15rem' }}>
+          <button
+            type="button"
+            className="secondary-btn"
+            style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.38rem 0.5rem', fontSize: '0.78rem' }}
+            onClick={() => handleAfterClick(() => onOpenProfileModal('preferences'))}
+          >
+            <Settings size={13} />
+            <span>{lang === 'mr' ? 'सेटिंग्ज' : lang === 'hi' ? 'सेटिंग्स' : 'Settings'}</span>
+          </button>
+          <button
+            type="button"
+            className="secondary-btn"
+            style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.38rem 0.5rem', fontSize: '0.78rem' }}
+            onClick={() => handleAfterClick(onOpenHelpModal)}
+          >
+            <HelpCircle size={13} />
+            <span>{lang === 'mr' ? 'मदत' : lang === 'hi' ? 'मदद' : 'Help'}</span>
+          </button>
+        </div>
 
         <div className="sidebar-lang-row" role="group" aria-label="Language">
           {[

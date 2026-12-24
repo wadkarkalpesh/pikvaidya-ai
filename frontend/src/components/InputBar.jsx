@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
   Camera,
   FileText,
@@ -44,6 +44,36 @@ export default function InputBar({
   const cameraInputRef = useRef(null);
   const pdfInputRef = useRef(null);
   const textareaRef = useRef(null);
+  const [isDragActive, setIsDragActive] = useState(false);
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLoading) setIsDragActive(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragActive(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragActive(false);
+    if (isLoading) return;
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (!files.length) return;
+    const imgs = files.filter((f) => f.type.startsWith('image/'));
+    const pdfs = files.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    if (imgs.length > 0 && onImagesAdd) {
+      onImagesAdd({ target: { files: imgs, value: '' } });
+    }
+    if (pdfs.length > 0 && onPdfAdd) {
+      onPdfAdd({ target: { files: [pdfs[0]], value: '' } });
+    }
+  };
 
   // Auto-resize textarea smoothly up to 140px
   useEffect(() => {
@@ -100,7 +130,12 @@ export default function InputBar({
           </div>
         )}
 
-        <div className="claude-input-box">
+        <div
+          className={`claude-input-box ${isDragActive ? 'drag-active' : ''}`}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
           {isLoading && hasAttachments && (
             <div className="upload-progress-wrap">
               <div className="upload-progress-label">⏳ {t.uploadPreparing}</div>

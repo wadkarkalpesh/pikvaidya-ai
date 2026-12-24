@@ -63,7 +63,9 @@ import {
   Pencil,
   Loader2,
   FileText,
-  Bell
+  Bell,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 
 function createLocalId(prefix = 'msg') {
@@ -122,6 +124,64 @@ export default function App() {
   const [activeFarmId, setActiveFarmId] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState('account');
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [msgFeedback, setMsgFeedback] = useState({});
+  const [toastMsg, setToastMsg] = useState('');
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('pikvaidya_theme') || 'light';
+    } catch (_e) {
+      return 'light';
+    }
+  });
+  const [largeText, setLargeText] = useState(() => {
+    try {
+      return localStorage.getItem('pikvaidya_large_text') === 'true';
+    } catch (_e) {
+      return false;
+    }
+  });
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), 2600);
+  };
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('pikvaidya_theme', theme);
+    } catch (_e) {}
+  }, [theme]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (largeText) {
+      document.documentElement.setAttribute('data-accessibility', 'large-text');
+    } else {
+      document.documentElement.removeAttribute('data-accessibility');
+    }
+    try {
+      localStorage.setItem('pikvaidya_large_text', String(largeText));
+    } catch (_e) {}
+  }, [largeText]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowAuthModal(false);
+        setShowProfileModal(false);
+        setShowMemoryModal(false);
+        setShowOnboardingModal(false);
+        setShowReminders(false);
+        setKvkModalDiag(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [authUser, setAuthUser] = useState(() => {
     try {
       const raw = localStorage.getItem('pikvaidya_user');
@@ -465,12 +525,17 @@ export default function App() {
     stopAgronomicSpeech();
     setSpeakingMsgId(null);
     setEditingMsgId(null);
+    setLoadingThread(true);
 
-    const threadData = await loadThreadMessages(targetSessionId);
-    if (threadData) {
-      setSessionId(threadData.session_id || targetSessionId);
-      setChatMessages(threadData.messages || []);
-      if (threadData.crop) setCrop(threadData.crop);
+    try {
+      const threadData = await loadThreadMessages(targetSessionId);
+      if (threadData) {
+        setSessionId(threadData.session_id || targetSessionId);
+        setChatMessages(threadData.messages || []);
+        if (threadData.crop) setCrop(threadData.crop);
+      }
+    } finally {
+      setLoadingThread(false);
     }
     closeSidebarOnMobile();
   };
@@ -805,6 +870,7 @@ export default function App() {
           ...m,
           text: accumulatedText || err.message || t.errorGeneric,
           isStreaming: false,
+          isError: true,
           activeTool: null
         }));
       }
@@ -922,6 +988,16 @@ export default function App() {
         t={t}
         threads={threads}
         activeSessionId={sessionId}
+        pinnedIds={pinnedIds}
+        onTogglePinThread={(sid) => {
+          setPinnedIds((prev) => {
+            const next = prev.includes(sid) ? prev.filter((id) => id !== sid) : [sid, ...prev];
+            try {
+              localStorage.setItem('pikvaidya_pinned_threads_v1', JSON.stringify(next));
+            } catch (_e) {}
+            return next;
+          });
+        }}
         onSelectThread={handleSelectThread}
         onRenameThread={async (sid, newTitle) => {
           await renameThread(sid, newTitle);
@@ -931,7 +1007,14 @@ export default function App() {
         onNewChat={handleNewChat}
         authUser={authUser}
         onOpenAuthModal={() => setShowAuthModal(true)}
-        onOpenProfileModal={() => setShowProfileModal(true)}
+        onOpenProfileModal={(tab = 'account') => {
+          setProfileModalTab(tab);
+          setShowProfileModal(true);
+        }}
+        onOpenHelpModal={() => {
+          setProfileModalTab('help');
+          setShowProfileModal(true);
+        }}
         onLogout={async () => {
           try {
             const refresh = localStorage.getItem('pikvaidya_refresh_token');
@@ -1005,8 +1088,17 @@ export default function App() {
         <div className="claude-feed-column">
           <div className="claude-feed-scroll">
             <div className="feed-max-width">
+              {/* Skeleton Loader when switching conversations */}
+              {loadingThread && (
+                <div className="pv-skeleton-wrap" aria-busy="true">
+                  <div className="pv-skeleton-line" style={{ width: '45%' }} />
+                  <div className="pv-skeleton-line" style={{ width: '88%' }} />
+                  <div className="pv-skeleton-line" style={{ width: '72%' }} />
+                </div>
+              )}
+
               {/* Empty State / Hero */}
-              {chatMessages.length === 0 && (
+              {!loadingThread && chatMessages.length === 0 && (
                 <div className="claude-hero-container">
                   <div className="claude-hero-leaf-badge">
                     <Sprout size={26} />
@@ -1220,7 +1312,59 @@ export default function App() {
                               disabled={isLoading}
                             >
                               <RotateCcw size={14} />
-                              <span>{t.regenerate}</span>
+                              <span>{msg.isError ? (lang === 'mr' ? 'पुन्हा प्रयत्न करा' : lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry') : t.regenerate}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className={`message-audio-btn ${msgFeedback[msg.id] === 'up' ? 'feedback-btn-active' : ''}`}
+                              onClick={async () => {
+                                setMsgFeedback((prev) => ({ ...prev, [msg.id]: 'up' }));
+                                showToast(t.feedbackThanks || 'Thanks for your feedback!');
+                                if (getAuthToken()) {
+                                  fetch('/api/v1/experts/feedback', {
+                                    method: 'POST',
+                                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                                    body: JSON.stringify({
+                                      session_id: sessionId,
+                                      crop_name: crop === 'auto' ? 'sugarcane' : crop,
+                                      rating: 5,
+                                      treatment_outcome: 'IMPROVED',
+                                      feedback_text: 'Helpful response'
+                                    })
+                                  }).catch(() => {});
+                                }
+                              }}
+                              title={t.helpful || 'Helpful'}
+                              aria-label={t.helpful || 'Helpful'}
+                            >
+                              <ThumbsUp size={13} />
+                            </button>
+
+                            <button
+                              type="button"
+                              className={`message-audio-btn ${msgFeedback[msg.id] === 'down' ? 'feedback-btn-active' : ''}`}
+                              onClick={async () => {
+                                setMsgFeedback((prev) => ({ ...prev, [msg.id]: 'down' }));
+                                showToast(t.feedbackThanks || 'Thanks for your feedback!');
+                                if (getAuthToken()) {
+                                  fetch('/api/v1/experts/feedback', {
+                                    method: 'POST',
+                                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                                    body: JSON.stringify({
+                                      session_id: sessionId,
+                                      crop_name: crop === 'auto' ? 'sugarcane' : crop,
+                                      rating: 2,
+                                      treatment_outcome: 'NO_CHANGE',
+                                      feedback_text: 'Needs clearer guidance'
+                                    })
+                                  }).catch(() => {});
+                                }
+                              }}
+                              title={t.notHelpful || 'Not helpful'}
+                              aria-label={t.notHelpful || 'Not helpful'}
+                            >
+                              <ThumbsDown size={13} />
                             </button>
                           </div>
                         )}
@@ -1325,9 +1469,16 @@ export default function App() {
 
       <ProfileSettingsModal
         isOpen={showProfileModal}
+        initialTab={profileModalTab}
         onClose={() => setShowProfileModal(false)}
         authUser={authUser}
         lang={lang}
+        onLangChange={setLang}
+        theme={theme}
+        onThemeChange={setTheme}
+        largeText={largeText}
+        onLargeTextChange={setLargeText}
+        onShowToast={showToast}
         onProfileUpdated={(updatedUser) => {
           setAuthUser(updatedUser);
           try {
@@ -1360,6 +1511,12 @@ export default function App() {
           handleNewChat();
         }}
       />
+
+      {toastMsg && (
+        <div className="pv-toast" role="status" aria-live="polite">
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }

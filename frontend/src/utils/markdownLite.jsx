@@ -31,6 +31,8 @@ export function MarkdownLite({ text }) {
   let listType = null;
   let olStart = 1;
   let tableRows = [];
+  let inCodeBlock = false;
+  let codeLines = [];
 
   const flushTable = (keyIdx) => {
     if (tableRows.length === 0) return;
@@ -93,7 +95,28 @@ export function MarkdownLite({ text }) {
   };
 
   lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
+    const trimmed = rawLine.trim();
+    if (trimmed.startsWith('```')) {
+      flushList(idx);
+      flushTable(idx);
+      if (inCodeBlock) {
+        blocks.push(
+          <pre key={`code-${idx}`} className="md-code-block">
+            <code>{codeLines.join('\n')}</code>
+          </pre>
+        );
+        codeLines = [];
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+      }
+      return;
+    }
+    if (inCodeBlock) {
+      codeLines.push(rawLine);
+      return;
+    }
+    const line = trimmed;
     if (!line) {
       flushList(idx);
       flushTable(idx);
