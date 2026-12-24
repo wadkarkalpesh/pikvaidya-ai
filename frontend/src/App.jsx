@@ -1171,7 +1171,7 @@ export default function App() {
                           <InlineSurveillanceCard surveillance={msg.surveillance_result} t={t} />
                         )}
                         {!msg.isStreaming && msg.irrigation_result && (
-                          <InlineIrrigationCard irrigation={msg.irrigation_result} t={t} />
+                          <InlineIrrigationCard irrigation={msg.irrigation_result} t={t} lang={lang} />
                         )}
                         {!msg.isStreaming && msg.ecosystem_result && (
                           <InlineEcosystemCard ecosystem={msg.ecosystem_result} t={t} />
@@ -1192,7 +1192,7 @@ export default function App() {
                             <div className="recommendations-heading">{t.recommendationsTitle}</div>
                             {msg.recommendations.map((rec, ri) => (
                               <div key={ri} className="recommendation-item-card">
-                                {rec}
+                                <MarkdownLite text={rec} />
                               </div>
                             ))}
                           </div>

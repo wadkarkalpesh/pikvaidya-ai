@@ -423,7 +423,8 @@ def test_soil_pdf_and_soil_data_in_chat(client: TestClient, auth_headers: dict):
     assert "zinc_ppm" in soil["measured_parameters"]
     assert "phosphorus_kg_ha" in soil["unmeasured_parameters"]
     assert "boron_ppm" in soil["unmeasured_parameters"]
-    assert "NOT_MEASURED" in data["reply"]
+    assert "Not tested yet" in data["reply"]
+    assert "NOT_MEASURED" not in data["reply"]
 
 
 def test_economics_and_yield_in_chat_with_provenance(client: TestClient, auth_headers: dict):

@@ -32,16 +32,54 @@ export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, authUs
     setInfo('');
     setMode(authUser ? 'account' : 'login');
     fetch('/api/v1/auth/google/status')
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        if (!r.ok) {
+          if (r.status >= 500) {
+            setError('Unable to connect to the server. Please try again.');
+          }
+          return null;
+        }
+        return r.json();
+      })
       .then((data) => {
         if (data && typeof data.enabled === 'boolean') {
           setGoogleEnabled(data.enabled);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setError('Unable to connect to the server. Please try again.');
+      });
   }, [isOpen, authUser]);
 
   if (!isOpen) return null;
+
+  const safeFetchJson = async (url, options = {}, fallbackError = 'Unable to connect to the server. Please try again.') => {
+    let res;
+    try {
+      res = await fetch(url, options);
+    } catch (_networkErr) {
+      throw new Error('Unable to connect to the server. Please try again.');
+    }
+
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_parseErr) {
+      if (res.status >= 502) {
+        throw new Error('Unable to connect to the server. Please try again.');
+      }
+      throw new Error(fallbackError);
+    }
+
+    if (!res.ok) {
+      if (res.status === 401 && data?.detail && /expired|credentials|token/i.test(data.detail)) {
+        throw new Error('Your login session has expired. Please sign in again.');
+      }
+      const msg = Array.isArray(data?.detail) ? data.detail[0]?.msg : data?.detail;
+      throw new Error(msg || fallbackError);
+    }
+    return data;
+  };
 
   const startGoogleOAuth = async (isLinking = false) => {
     setError('');
@@ -53,17 +91,20 @@ export default function PortalAuthModal({ isOpen, onClose, onAuthSuccess, authUs
         ? `/api/v1/auth/google/link/start?redirect_uri=${redirectUri}`
         : `/api/v1/auth/google/login?redirect_uri=${redirectUri}`;
       const token = localStorage.getItem('pikvaidya_token');
-      const res = await fetch(endpoint, {
-        method: isLinking ? 'POST' : 'GET',
-        headers: isLinking && token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || 'Unable to start Google Sign-In.');
+      const data = await safeFetchJson(
+        endpoint,
+        {
+          method: isLinking ? 'POST' : 'GET',
+          headers: isLinking && token ? { Authorization: `Bearer ${token}` } : {}
+        },
+        'Google sign-in could not be completed.'
+      );
+      if (!data?.authorization_url) {
+        throw new Error('Google sign-in could not be completed.');
       }
       window.location.assign(data.authorization_url);
     } catch (err) {
-      setError(err.message || 'Google Sign-In unavailable.');
+      setError(err.message || 'Google sign-in could not be completed.');
       setGoogleLoading(false);
     }
   };

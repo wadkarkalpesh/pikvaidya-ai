@@ -41,9 +41,13 @@ export function InlineDiagnosisCard({
     '';
 
   const confidence = typeof diag.confidence === 'number' ? diag.confidence : null;
-  const matchPct = confidence !== null ? `${Math.round(confidence * 100)}%` : null;
   const isHealthy = Boolean(diag.is_healthy || diseaseName.toLowerCase().includes('healthy'));
   const isLowConfidence = confidence !== null && confidence < 0.75 && !isHealthy;
+  const statusPillLabel = isHealthy
+    ? (lang === 'mr' ? 'निरोगी' : lang === 'hi' ? 'स्वस्थ' : 'Healthy')
+    : isLowConfidence
+      ? (lang === 'mr' ? 'अंदाज (खात्री नाही)' : lang === 'hi' ? 'संभावित (पुष्टि नहीं)' : 'Possible match')
+      : (lang === 'mr' ? 'लक्षणांशी जुळते' : lang === 'hi' ? 'लक्षण से मिलता है' : 'Likely match');
 
   const heatmapUrl = normalizeAssetUrl(diag.heatmap_url || diag.heatmap_path);
   const origUrl = normalizeAssetUrl(originalImagePreview || diag.original_image_url);
@@ -99,11 +103,9 @@ export function InlineDiagnosisCard({
             </div>
           </div>
         </div>
-        {matchPct && (
-          <span className="inline-match-badge">
-            {t.matchLabel}: {matchPct}
-          </span>
-        )}
+        <span className="inline-match-badge">
+          {statusPillLabel}
+        </span>
       </div>
 
       {/* Uncertainty Note for lower confidence */}
@@ -398,6 +400,15 @@ export function InlineEconomicsCard({ economics, t }) {
 export function InlineWeatherCard({ weather, t, lang }) {
   if (!weather) return null;
   const riskTier = String(weather.overall_risk_tier || weather.risk_level || 'LOW').toUpperCase();
+  const riskLabelMap = {
+    en: { LOW: 'Low risk', MODERATE: 'Medium risk', HIGH: 'High risk', CRITICAL: 'Very high risk' },
+    mr: { LOW: 'कमी धोका', MODERATE: 'मध्यम धोका', HIGH: 'जास्त धोका', CRITICAL: 'अति धोका' },
+    hi: { LOW: 'कम खतरा', MODERATE: 'मध्यम खतरा', HIGH: 'ज्यादा खतरा', CRITICAL: 'बहुत ज्यादा खतरा' },
+  };
+  const riskLabel = (riskLabelMap[lang] || riskLabelMap.en)[riskTier] || riskTier;
+  const sprayTitle = lang === 'mr' ? 'फवारणीसाठी वेळ:' : lang === 'hi' ? 'छिड़काव का समय:' : 'Spray timing:';
+  const spraySafeTxt = lang === 'mr' ? 'योग्य' : lang === 'hi' ? 'सुरक्षित' : 'Safe';
+  const sprayHoldTxt = lang === 'mr' ? 'थांबा' : lang === 'hi' ? 'अभी रुकें' : 'Wait';
   const topRisks = Array.isArray(weather.disease_conduciveness)
     ? weather.disease_conduciveness.filter((d) => String(d.pathogen_type || '') !== 'none').slice(0, 3)
     : [];
@@ -416,20 +427,20 @@ export function InlineWeatherCard({ weather, t, lang }) {
           <span className="inline-diag-title">{t.weatherRiskTitle}</span>
         </div>
         <span className={`inline-conf-pill ${riskTier === 'HIGH' || riskTier === 'CRITICAL' ? 'warn' : 'ok'}`}>
-          {riskTier}
+          {riskLabel}
         </span>
       </div>
       {summary && <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.35rem 0' }}>{summary}</p>}
       {spray && (
         <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-          <strong>Spray Window:</strong> {spray.is_safe ? 'Safe' : 'Hold spraying'} {spray.reason ? `— ${spray.reason}` : ''}
+          <strong>{sprayTitle}</strong> {spray.is_safe ? spraySafeTxt : sprayHoldTxt} {spray.reason ? `— ${spray.reason}` : ''}
         </div>
       )}
       {topRisks.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.25rem' }}>
           {topRisks.map((r, i) => (
             <span key={i} className="inline-conf-pill" style={{ fontSize: '0.75rem' }}>
-              {(lang === 'mr' && r.disease_name_mr) || r.disease_name_en || r.disease_id}: {r.risk_tier}
+              {(lang === 'mr' && r.disease_name_mr) || (lang === 'hi' && r.disease_name_hi) || r.disease_name_en || r.disease_id}: {(riskLabelMap[lang] || riskLabelMap.en)[String(r.risk_tier || '').toUpperCase()] || r.risk_tier}
             </span>
           ))}
         </div>
@@ -475,9 +486,15 @@ export function InlineSurveillanceCard({ surveillance, t }) {
   );
 }
 
-export function InlineIrrigationCard({ irrigation, t }) {
+export function InlineIrrigationCard({ irrigation, t, lang }) {
   if (!irrigation) return null;
-  const nec = irrigation.irrigation_necessity || 'SOON_48H';
+  const nec = String(irrigation.irrigation_necessity || 'SOON_48H').toUpperCase();
+  const necLabels = {
+    en: { IMMEDIATE: 'Water today', SOON_48H: 'Water in 2 days', ADEQUATE: 'Enough moisture', HOLD: 'Wait before watering' },
+    mr: { IMMEDIATE: 'आजच पाणी द्या', SOON_48H: '२ दिवसांत पाणी द्या', ADEQUATE: 'पुरेसा ओलावा', HOLD: 'पाणी थांबवा' },
+    hi: { IMMEDIATE: 'आज पानी दें', SOON_48H: '2 दिन में पानी दें', ADEQUATE: 'पर्याप्त नमी', HOLD: 'सिंचाई रोकें' },
+  };
+  const necLabel = (necLabels[lang] || necLabels.en)[nec] || nec.replace(/_/g, ' ').toLowerCase();
   const est = irrigation.estimated_water_requirement_mm;
   const unc = irrigation.explainability?.uncertainty?.note;
   return (
@@ -488,7 +505,7 @@ export function InlineIrrigationCard({ irrigation, t }) {
           <span className="inline-diag-title">{t.irrigationTitle}</span>
         </div>
         <span className={`inline-conf-pill ${nec === 'IMMEDIATE' ? 'warn' : 'ok'}`}>
-          {nec}{est != null ? ` · ~${est} mm` : ''}
+          {necLabel}{est != null ? ` · ~${est} mm` : ''}
         </span>
       </div>
       <p style={{ fontSize: '0.84rem', color: 'var(--text-primary)', margin: '0.35rem 0' }}>

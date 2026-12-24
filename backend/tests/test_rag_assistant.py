@@ -103,8 +103,9 @@ def test_grounding_low_confidence_advisory():
         language="en",
         diagnostic_context=low_conf_diag
     )
-    assert "below 70%" in res_en.answer
-    assert "Krishi Vigyan Kendra" in res_en.answer
+    assert "possible diagnosis, not a confirmed diagnosis" in res_en.answer
+    assert "local agricultural officer" in res_en.answer
+    assert "58%" not in res_en.answer
 
     # Marathi
     res_mr = AgriculturalGroundingEngine.synthesize_response(
@@ -113,8 +114,9 @@ def test_grounding_low_confidence_advisory():
         language="mr",
         diagnostic_context=low_conf_diag
     )
-    assert "७०% पेक्षा कमी" in res_mr.answer
-    assert "KVK" in res_mr.answer
+    assert "पक्के निदान नाही" in res_mr.answer
+    assert "स्थानिक कृषी अधिकाऱ्यांचा सल्ला" in res_mr.answer
+    assert "58%" not in res_mr.answer
 
 
 def test_grounding_weather_spray_warning():

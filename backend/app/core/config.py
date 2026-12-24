@@ -24,16 +24,16 @@ class Settings(BaseSettings):
     # Google OAuth 2.0 / OpenID Connect
     GOOGLE_CLIENT_ID: Optional[str] = None
     GOOGLE_CLIENT_SECRET: Optional[str] = None
-    GOOGLE_REDIRECT_URI: str = "http://localhost:5173/auth/google/callback"
+    GOOGLE_REDIRECT_URI: str = "http://localhost:3000/auth/google/callback"
     GOOGLE_ALLOWED_REDIRECT_URIS: List[str] = [
-        "http://localhost:5173/auth/google/callback",
-        "http://127.0.0.1:5173/auth/google/callback",
         "http://localhost:3000/auth/google/callback",
         "http://127.0.0.1:3000/auth/google/callback",
+        "http://localhost:5173/auth/google/callback",
+        "http://127.0.0.1:5173/auth/google/callback",
         "http://localhost:8000/api/v1/auth/google/callback",
         "http://127.0.0.1:8000/api/v1/auth/google/callback",
     ]
-    FRONTEND_URL: str = "http://localhost:5173"
+    FRONTEND_URL: str = "http://localhost:3000"
     
     # Database
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pikvaidya"

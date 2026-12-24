@@ -38,7 +38,15 @@ from app.services.rag.grounding import (
     STATUTORY_DISCLAIMER_MR,
     STATUTORY_DISCLAIMER_HI,
 )
-from app.services.rag.farmer_formatter import format_farmer_disease_guidance
+from app.services.rag.farmer_formatter import (
+    format_farmer_disease_guidance,
+    format_urea_fertilizer_guidance,
+    localize_crop_name,
+)
+from app.services.rag.agronomy_advisor import (
+    build_practical_agronomy_reply,
+    detect_agronomy_intent,
+)
 from app.services.rag.indexer import rag_indexer
 from app.services.crop_detector import crop_detector
 from app.services.segmentation_service import segmentation_service
@@ -75,24 +83,38 @@ SUPPORTED_CROPS = ("sugarcane", "tomato", "onion", "soybean")
 CROP_ALIASES: Dict[str, str] = {
     "sugarcane": "sugarcane",
     "cane": "sugarcane",
+    "usa": "sugarcane",
+    "usachi": "sugarcane",
+    "usavar": "sugarcane",
+    "ganne": "sugarcane",
+    "ganna": "sugarcane",
     "ऊस": "sugarcane",
     "उस": "sugarcane",
     "उसा": "sugarcane",
     "उसावर": "sugarcane",
+    "ऊसाची": "sugarcane",
     "गन्ना": "sugarcane",
     "गन्ने": "sugarcane",
     "tomato": "tomato",
     "tomatoes": "tomato",
+    "tamatar": "tomato",
+    "tamaatar": "tomato",
     "टोमॅटो": "tomato",
     "टमाटर": "tomato",
     "onion": "onion",
     "onions": "onion",
+    "kanda": "onion",
+    "kandyachi": "onion",
+    "pyaj": "onion",
+    "pyaaz": "onion",
     "कांदा": "onion",
     "कांदे": "onion",
     "कांद्या": "onion",
     "प्याज": "onion",
     "soybean": "soybean",
     "soya": "soybean",
+    "soyabean": "soybean",
+    "soyabin": "soybean",
     "सोयाबीन": "soybean",
 }
 
@@ -210,13 +232,15 @@ SOIL_KEYWORDS = {
     "soil", "ph", "ec", "npk", "nitrogen", "phosphorus", "potassium", "organic carbon",
     "micronutrient", "zinc", "iron", "boron", "sulphur", "sulfur", "fertilizer",
     "fertiliser", "urea", "dap", "mop", "gypsum", "compost", "fym", "nutrient",
-    "soil health card", "माती", "मृदा", "सामू", "खत", "युरिया", "नत्र", "स्फुरद",
+    "soil health card", "saline", "salinity", "माती", "जमीन", "जमिनीत", "खारवट", "खारवटपणा",
+    "मृदा", "सामू", "खत", "युरिया", "नत्र", "स्फुरद",
     "पालाश", "जस्त", "सेंद्रिय", "मिट्टी", "खाद", "उर्वरक", "नाइट्रोजन", "फास्फोरस", "पोटाश",
 }
 
 WEATHER_KEYWORDS = {
-    "weather", "spray", "rain", "temperature", "humidity", "wind", "forecast",
-    "हवामान", "फवारणी", "पाऊस", "तापमान", "वारा", "मौसम", "छिड़काव", "बारिश",
+    "weather", "spray", "rain", "temperature", "humidity", "wind", "forecast", "fog", "heat",
+    "हवामान", "फवारणी", "पाऊस", "पावसात", "तापमान", "वारा", "धुके", "आर्द्रता", "आर्द्रतेमुळे",
+    "मौसम", "छिड़काव", "बारिश", "नमी", "धूप", "गर्मी",
 }
 
 YIELD_KEYWORDS = {
@@ -1476,7 +1500,8 @@ class LLMToolOrchestrator:
         if needs_soil:
             has_stage = bool(growth_stage or mem.get("growth_stage"))
             measured_cnt = len((soil_result or {}).get("measured_parameters") or [])
-            if not resolved_crop:
+            crop_lbl = localize_crop_name(resolved_crop, lang) if resolved_crop else None
+            if not crop_lbl:
                 return {
                     "en": "Which crop (Sugarcane, Tomato, Onion, or Soybean) and growth stage is this fertilizer advice for, and do you have Soil Health Card values (pH, N, P, K)?",
                     "mr": "ही खताची माहिती कोणत्या पिकासाठी (ऊस, टोमॅटो, कांदा किंवा सोयाबीन) व कोणत्या वाढीच्या अवस्थेसाठी हवी आहे, आणि तुमच्याकडे माती परीक्षण (pH, N, P, K) आकडे आहेत का?",
@@ -1484,15 +1509,15 @@ class LLMToolOrchestrator:
                 }[lang]
             if not has_stage and measured_cnt == 0:
                 return {
-                    "en": f"To tailor the {resolved_crop} fertilizer dose, what is your current crop growth stage, and can you share any Soil Health Card numbers (pH, N, P, K)?",
-                    "mr": f"{resolved_crop} साठी अचूक खतमात्रा सांगण्यासाठी सध्या पिकाची वाढीची अवस्था कोणती आहे आणि माती परीक्षणातील (pH, N, P, K) मूल्ये सांगाल का?",
-                    "hi": f"{resolved_crop} के लिए सटीक खाद मात्रा हेतु कृपया फसल की वर्तमान अवस्था बताएं और यदि मृदा कार्ड (pH, N, P, K) हो तो मान साझा करें।",
+                    "en": f"To tailor the {crop_lbl} fertilizer dose, what is your current crop growth stage, and can you share any Soil Health Card numbers (pH, N, P, K)?",
+                    "mr": f"{crop_lbl} साठी अचूक खतमात्रा सांगण्यासाठी सध्या पिकाची वाढीची अवस्था कोणती आहे आणि माती परीक्षणातील (pH, N, P, K) मूल्ये सांगाल का?",
+                    "hi": f"{crop_lbl} के लिए सटीक खाद मात्रा हेतु कृपया फसल की वर्तमान अवस्था बताएं और यदि मृदा कार्ड (pH, N, P, K) हो तो मान साझा करें।",
                 }[lang]
             if not has_stage:
                 return {
-                    "en": f"What is the current growth stage of your {resolved_crop} crop so I can narrow down the exact stage dose?",
-                    "mr": f"अचूक अवस्थानिहाय खतमात्रेसाठी तुमच्या पिकाची सध्याची वाढीची अवस्था कोणती आहे?",
-                    "hi": f"सटीक चरण-वार खुराक के लिए कृपया अपनी फसल की वर्तमान बढ़वार अवस्था बताएं।",
+                    "en": f"What is the current growth stage of your {crop_lbl} crop so I can narrow down the exact stage dose?",
+                    "mr": f"अचूक अवस्थानिहाय खतमात्रेसाठी तुमच्या {crop_lbl} पिकाची सध्याची वाढीची अवस्था कोणती आहे?",
+                    "hi": f"सटीक चरण-वार खुराक के लिए कृपया अपनी {crop_lbl} फसल की वर्तमान बढ़वार अवस्था बताएं।",
                 }[lang]
             if measured_cnt == 0:
                 return {
@@ -1544,6 +1569,7 @@ class LLMToolOrchestrator:
         message: str,
         lang: str,
         tool_bundle: Dict[str, Any],
+        history_summary: Optional[str] = None,
     ) -> Optional[str]:
         """Calls optional external LLM (OpenAI / Gemini / Ollama) with strict grounding rules; returns None on fallback."""
         openai_key = os.getenv("OPENAI_API_KEY") or getattr(settings, "OPENAI_API_KEY", None)
@@ -1553,25 +1579,27 @@ class LLMToolOrchestrator:
         if not (openai_key or gemini_key or ollama_url):
             return None
 
-        lang_name = {"mr": "Marathi (मराठी)", "hi": "Hindi (हिंदी)", "en": "English"}.get(lang, "English")
+        lang_name = {"mr": "Marathi (मराठी)", "hi": "Hindi (हिंदी)", "en": "Simple English"}.get(lang, "Simple English")
         system_prompt = (
-            "You are PikVaidya AI, a friendly, practical agricultural advisor speaking directly to Indian farmers "
+            "You are PikVaidya AI, a friendly, knowledgeable local agricultural assistant speaking directly to Indian farmers "
             f"(Sugarcane, Tomato, Onion, Soybean). Respond ONLY in simple, everyday {lang_name}. "
             "COMMUNICATION & SAFETY RULES:\n"
-            "1. Use simple everyday farming words. NEVER use complicated academic jargon, research-paper language, or Latin pathogen names.\n"
-            "2. For crop disease or treatment questions, structure the answer in these 7 clear sections:\n"
-            "   1. What is the problem? | 2. Main reason | 3. What should you do now? (numbered steps) | "
-            "4. Which treatment can help? (A. Chemical treatment & B. Organic/natural methods separately) | "
-            "5. How to apply the treatment (steps, dosage, PPE, PHI/re-entry if verified) | "
-            "6. How to prevent it | 7. When to check again — plus a short 'Information source' line.\n"
-            "3. ONLY cite facts, chemical active ingredients, dosages, PHI days, soil values, yield ranges, and financial numbers present in TOOL_CONTEXT.\n"
-            "4. NEVER invent product names, dosages, or unverified home remedies. If reliable treatment info is unavailable, advise contacting the nearest KVK.\n"
-            "5. NEVER claim an image prediction is always correct or guarantee a 100% cure. If uncertain or unclear, ask for a clearer daylight photo and follow-up symptom details.\n"
-            "6. If confidence < 75% or chemical_permitted is false, do NOT recommend chemical sprays.\n"
-            "7. Distinguish farmer-entered vs market-reference vs model-estimated economic numbers."
+            "1. Use short sentences and everyday farming words. NEVER use academic jargon, research-paper language, Latin pathogen names, raw percentages, JSON, or technical logs.\n"
+            "2. For crop disease or crop-problem questions, organize the answer into these 8 simple sections (omit any section that is not relevant):\n"
+            "   1. Your Crop | 2. Problem Found | 3. What Is Happening | 4. Why It May Be Happening | "
+            "5. How to Solve It (clear numbered steps, most important first) | "
+            "6. Products You Can Use (name, purpose, approved crop & disease, official label dosage, application method, protective gear, REI if given, PHI if given) | "
+            "7. Safety | 8. Next Step.\n"
+            "3. ONLY cite facts, verified product names, dosages, PHI/REI days, soil values, yield ranges, and numbers present in TOOL_CONTEXT.\n"
+            "4. NEVER invent product names, dosages, mixtures, or chemical instructions. If a suitable chemical treatment cannot be verified, say clearly: "
+            "'We cannot verify a suitable chemical treatment right now. Please contact your local agricultural officer before applying any chemical.' (in the farmer's language).\n"
+            "5. Urea is a fertilizer (for plant growth), NOT a disease treatment. Recommend Urea only when a nutrient requirement is established.\n"
+            "6. If an image is unclear or uncertain, explain it is a possible diagnosis (not confirmed) and ask for a clearer daylight photo. Ask at most ONE simple question if more info is needed.\n"
+            "7. Do not ask for farm, crop, location, weather, or soil info that is already provided in TOOL_CONTEXT."
         )
+        hist_block = f"\nRECENT CONVERSATION:\n{history_summary}\n" if history_summary else ""
         user_prompt = (
-            f"FARMER MESSAGE: {message}\n\n"
+            f"FARMER MESSAGE: {message}\n{hist_block}\n"
             f"TOOL_CONTEXT:\n{json.dumps(tool_bundle, ensure_ascii=False, default=str)[:7000]}"
         )
 
@@ -1655,6 +1683,10 @@ class LLMToolOrchestrator:
         weather_limitation: Optional[str],
         expert_result: Optional[Dict[str, Any]],
         clarification_needed: Optional[str],
+        crop_stage: Optional[str] = None,
+        include_urea_note: bool = False,
+        has_nutrient_deficiency: bool = False,
+        agronomy_reply: Optional[str] = None,
     ) -> str:
         """Synthesizes clean, structured, evidence-grounded markdown reply from verified tool outputs."""
         sections: List[str] = []
@@ -1664,22 +1696,23 @@ class LLMToolOrchestrator:
             if crop_info.get("unsupported_crop"):
                 uc = crop_info["unsupported_crop"]
                 sections.append({
-                    "mr": f"📝 नोंद घेतलेली आहे: तुमचे पीक **{uc}** आहे. परंतु सध्या आमची AI तपासणी व सल्ला प्रणाली फक्त **ऊस, टोमॅटो आणि कांदा** पिकांसाठीच उपलब्ध आहे.",
-                    "hi": f"📝 नोट कर लिया गया है: आपकी फसल **{uc}** है। हालांकि अभी हमारी AI जांच और सलाह प्रणाली केवल **गन्ना, टमाटर और प्याज** के लिए उपलब्ध है।",
-                    "en": f"📝 Noted: your crop is **{uc}**. However, PikVaidya AI's validated vision models and ICAR/CIBRC packages currently support **Sugarcane, Tomato, and Onion** only.",
+                    "mr": f"📝 नोंद घेतलेली आहे: तुमचे पीक **{uc}** आहे. परंतु सध्या आमची मदत प्रणाली फक्त **ऊस, टोमॅटो, कांदा आणि सोयाबीन** पिकांसाठीच उपलब्ध आहे.",
+                    "hi": f"📝 नोट कर लिया गया है: आपकी फसल **{uc}** है। हालांकि अभी हमारी मदद प्रणाली केवल **गन्ना, टमाटर, प्याज और सोयाबीन** के लिए उपलब्ध है।",
+                    "en": f"📝 Noted: your crop is **{uc}**. Right now PikVaidya AI only supports **Sugarcane, Tomato, Onion, and Soybean**.",
                 }[lang])
             elif resolved_crop:
+                crop_lbl = localize_crop_name(resolved_crop, lang)
                 sections.append({
-                    "mr": f"📝 समजले — संदर्भ आता **{resolved_crop}** पिकावर अद्ययावत केला आहे.",
-                    "hi": f"📝 समझ गया — अब संदर्भ **{resolved_crop}** फसल के अनुसार अपडेट कर दिया गया है।",
-                    "en": f"📝 Got it — updated your crop context to **{resolved_crop}**.",
+                    "mr": f"📝 समजले — आता **{crop_lbl}** पिकाप्रमाणे माहिती देत आहे.",
+                    "hi": f"📝 समझ गया — अब **{crop_lbl}** फसल के अनुसार जानकारी दे रहा हूँ।",
+                    "en": f"📝 Got it — I am now answering for **{crop_lbl}**.",
                 }[lang])
         elif crop_info.get("unsupported_crop") and not diag_errors:
             uc = crop_info["unsupported_crop"]
             sections.append({
-                "mr": f"⚠️ सध्या PikVaidya AI चे प्रमाणित मॉडेल व ICAR/CIBRC सल्ला फक्त **ऊस, टोमॅटो आणि कांदा** या पिकांसाठी उपलब्ध आहेत (**{uc}** साठी नाही). अचूक मार्गदर्शनासाठी कृपया स्थानिक कृषी विज्ञान केंद्राशी (KVK) संपर्क साधा.",
-                "hi": f"⚠️ वर्तमान में PikVaidya AI के सत्यापित मॉडल और ICAR/CIBRC सलाह केवल **गन्ना, टमाटर और प्याज** के लिए उपलब्ध हैं (**{uc}** के लिए नहीं)। सटीक जानकारी के लिए कृपया नजदीकी KVK से संपर्क करें।",
-                "en": f"⚠️ PikVaidya AI currently provides validated pathology models and ICAR/CIBRC packages only for **Sugarcane, Tomato, and Onion** (not **{uc}**). Please consult your local KVK for crop-specific guidance on {uc}.",
+                "mr": f"⚠️ सध्या PikVaidya AI फक्त **ऊस, टोमॅटो, कांदा आणि सोयाबीन** या पिकांसाठी सल्ला देऊ शकते (**{uc}** साठी नाही). अचूक मार्गदर्शनासाठी कृपया स्थानिक कृषी अधिकाऱ्यांशी संपर्क साधा.",
+                "hi": f"⚠️ वर्तमान में PikVaidya AI केवल **गन्ना, टमाटर, प्याज और सोयाबीन** के लिए सलाह दे सकता है (**{uc}** के लिए नहीं)। सही सलाह के लिए कृपया स्थानीय कृषि अधिकारी से संपर्क करें।",
+                "en": f"⚠️ PikVaidya AI currently supports **Sugarcane, Tomato, Onion, and Soybean** only (not **{uc}**). Please contact your local agricultural officer for guidance on {uc}.",
             }[lang])
 
         if crop_info.get("treatment_note"):
@@ -1690,10 +1723,12 @@ class LLMToolOrchestrator:
                 "en": f"🧴 Recorded treatment/input: **{tn}**. Avoid repeating the same fungicide/insecticide group consecutively and observe the label Pre-Harvest Interval (PHI).",
             }[lang])
 
-        # 1 & 2. Farmer-Friendly 7-Section Disease Screening + ICAR/CIBRC Guidance
+        # 1 & 2. Practical 5-Section Agronomy or 8-Section Disease Screening Guidance
         has_valid_diag = bool(diag_result and not diag_result.get("error"))
         has_rag_disease = bool(rag_data and rag_data.get("answer") and not crop_info.get("unsupported_crop"))
-        if has_valid_diag or (has_rag_disease and isinstance(rag_data.get("advisory_ak"), dict)):
+        if agronomy_reply and not has_valid_diag:
+            sections.append(agronomy_reply)
+        elif has_valid_diag or (has_rag_disease and isinstance(rag_data.get("advisory_ak"), dict)):
             d_name = None
             if has_valid_diag:
                 d_name = (
@@ -1721,10 +1756,51 @@ class LLMToolOrchestrator:
                     weather_result=weather_result,
                     rag_summary=rag_summary,
                     source_label=src_label,
+                    crop_name=resolved_crop,
+                    crop_stage=crop_stage,
+                    include_urea_note=include_urea_note,
+                    has_nutrient_deficiency=has_nutrient_deficiency,
                 )
             )
         elif has_rag_disease:
-            sections.append(rag_data["answer"])
+            ans_txt = str(rag_data["answer"])
+            is_disease_or_chem_ans = any(
+                k in ans_txt.lower()
+                for k in ("disease:", "symptoms:", "causes:", "रोग", "लक्षणे", "बुरशी", "कीड", "अळी", "spray", "fungicide")
+            )
+            if is_disease_or_chem_ans and resolved_crop:
+                sections.append(
+                    format_farmer_disease_guidance(
+                        lang=lang,
+                        disease_name=resolved_crop,
+                        diag_result=None,
+                        advisory_ak=None,
+                        weather_result=weather_result,
+                        rag_summary=ans_txt,
+                        crop_name=resolved_crop,
+                        crop_stage=crop_stage,
+                        include_urea_note=include_urea_note,
+                        has_nutrient_deficiency=has_nutrient_deficiency,
+                    )
+                )
+            else:
+                sections.append(ans_txt)
+                if include_urea_note:
+                    sections.append(
+                        format_urea_fertilizer_guidance(
+                            lang=lang,
+                            crop_name=resolved_crop,
+                            has_nutrient_deficiency=has_nutrient_deficiency,
+                        )
+                    )
+        elif include_urea_note:
+            sections.append(
+                format_urea_fertilizer_guidance(
+                    lang=lang,
+                    crop_name=resolved_crop,
+                    has_nutrient_deficiency=has_nutrient_deficiency,
+                )
+            )
 
         if diag_result is None and diag_errors:
             friendly_errors = [_farmer_friendly_image_error(err, lang) for err in diag_errors]
@@ -1763,15 +1839,23 @@ class LLMToolOrchestrator:
             honesty_txt = (soil_result.get("data_honesty_notice") or {}).get(lang) or (soil_result.get("data_honesty_notice") or {}).get("en", "")
 
             eval_bullets = []
+            status_labels = {
+                "en": {"LOW": "low", "OPTIMAL": "good", "HIGH": "high", "DEFICIENT": "low", "EXCESS": "high"},
+                "mr": {"LOW": "कमी", "OPTIMAL": "योग्य", "HIGH": "जास्त", "DEFICIENT": "कमी", "EXCESS": "जास्त"},
+                "hi": {"LOW": "कम", "OPTIMAL": "ठीक", "HIGH": "ज्यादा", "DEFICIENT": "कम", "EXCESS": "ज्यादा"},
+            }.get(lang, {})
             for ev in soil_result.get("parameter_evaluations") or []:
                 if ev.get("is_measured"):
                     lbl = (ev.get("label") or {}).get(lang) or ev.get("parameter")
-                    eval_bullets.append(f"- **{lbl}:** {ev.get('value')} {ev.get('unit')} ({ev.get('status')})")
+                    raw_st = str(ev.get("status") or "").upper()
+                    st_lbl = status_labels.get(raw_st, "")
+                    st_part = f" — {st_lbl}" if st_lbl else ""
+                    eval_bullets.append(f"- **{lbl}:** {ev.get('value')} {ev.get('unit')}{st_part}")
 
             soil_header = {
-                "mr": "🧪 **माती व अन्नद्रव्य विश्लेषण (ICAR/MPKV):**",
-                "hi": "🧪 **मृदा एवं पोषक तत्व विश्लेषण (ICAR/MPKV):**",
-                "en": "🧪 **Soil & Nutrient Analysis (ICAR/MPKV):**",
+                "mr": "🧪 **माती व खत माहिती:**",
+                "hi": "🧪 **मिट्टी और खाद की जानकारी:**",
+                "en": "🧪 **Soil & Fertilizer Guidance:**",
             }[lang]
             soil_lines = [soil_header, summary_txt]
             if eval_bullets:
@@ -1781,11 +1865,13 @@ class LLMToolOrchestrator:
                 for g in guidance_list[:3]:
                     soil_lines.append(f"- {g}")
             if unmeasured:
-                soil_lines.append(
-                    f"- *NOT_MEASURED ({len(unmeasured)}):* {', '.join(unmeasured[:6])}"
-                    + ("..." if len(unmeasured) > 6 else "")
-                )
-            if honesty_txt:
+                not_tested_msg = {
+                    "mr": f"- *तपासणी न झालेले घटक ({len(unmeasured)}):* हे घटक माती अहवालात दिलेले नाहीत, त्यामुळे त्यांचा अंदाज लावलेला नाही.",
+                    "hi": f"- *बिना जांच वाले तत्व ({len(unmeasured)}):* ये तत्व मिट्टी रिपोर्ट में नहीं दिए गए हैं, इसलिए इनका अनुमान नहीं लगाया गया।",
+                    "en": f"- *Not tested yet ({len(unmeasured)} items):* These were not in your soil report, so we have not guessed them.",
+                }[lang]
+                soil_lines.append(not_tested_msg)
+            if honesty_txt and "NOT_MEASURED" not in honesty_txt:
                 soil_lines.append(f"- {honesty_txt}")
             sections.append("\n".join(line for line in soil_lines if line))
 
@@ -1793,26 +1879,35 @@ class LLMToolOrchestrator:
         if yield_result and not yield_result.get("error"):
             y_hdr = {
                 "mr": "🌾 **उत्पादन अंदाज व वेळापत्रक:**",
-                "hi": "🌾 **उपज अनुमान एवं प्रबंधन अनुसूची:**",
-                "en": "🌾 **Yield Estimate & Stage Schedule:**",
+                "hi": "🌾 **उपज अनुमान एवं देखभाल समय-सारणी:**",
+                "en": "🌾 **Expected Yield & Crop Care:**",
             }[lang]
+            range_lbl = {"mr": "अंदाजे उत्पादन", "hi": "अनुमानित उपज", "en": "Expected Range"}[lang]
+            exp_lbl = {"mr": "सरासरी", "hi": "औसत", "en": "around"}[lang]
+            tot_lbl = {"mr": "एकूण", "hi": "कुल", "en": "total for"}[lang]
+            acre_lbl = {"mr": "एकर", "hi": "एकड़", "en": "acre(s)"}[lang]
             y_range = (
                 f"{yield_result.get('expected_yield_min')}–{yield_result.get('expected_yield_max')} "
-                f"{yield_result.get('yield_unit')} (expected ~{yield_result.get('expected_yield_expected')}; "
-                f"total for {yield_result.get('area_acres')} acre(s): "
+                f"{yield_result.get('yield_unit')} ({exp_lbl} {yield_result.get('expected_yield_expected')}; "
+                f"{tot_lbl} {yield_result.get('area_acres')} {acre_lbl}: "
                 f"{yield_result.get('total_expected_yield_min')}–{yield_result.get('total_expected_yield_max')} tonnes)"
             )
             stage_g = (yield_result.get("growth_stage_guidance") or {}).get(lang) or (yield_result.get("growth_stage_guidance") or {}).get("en", "")
             uncert = (yield_result.get("uncertainty_notes") or {}).get(lang) or (yield_result.get("uncertainty_notes") or {}).get("en", "")
             disc = (yield_result.get("non_guarantee_disclaimer") or {}).get(lang) or (yield_result.get("non_guarantee_disclaimer") or {}).get("en", "")
-            sections.append("\n".join(p for p in (y_hdr, f"- **Range:** {y_range}", f"- {stage_g}", f"- {uncert}", f"- *{disc}*") if p))
+            sections.append("\n".join(p for p in (y_hdr, f"- **{range_lbl}:** {y_range}", f"- {stage_g}", f"- {uncert}", f"- *{disc}*") if p))
 
         # 5. Farm Cost & Profitability Intelligence
         if economics_result and not economics_result.get("error"):
             e_hdr = {
-                "mr": "💰 **खर्च, ब्रेक-ईव्हन व नफा विश्लेषण:**",
-                "hi": "💰 **लागत, ब्रेक-ईवन एवं लाभ विश्लेषण:**",
-                "en": "💰 **Farm Cost & Profitability Analysis:**",
+                "mr": "💰 **खर्च व नफा हिशोब:**",
+                "hi": "💰 **खर्च और लाभ का हिसाब:**",
+                "en": "💰 **Farm Cost & Profit Summary:**",
+            }[lang]
+            src_map = {
+                "en": {"farmer_entered": "your entry", "market_reference": "market rate", "model_estimated": "estimated"},
+                "mr": {"farmer_entered": "तुमची नोंद", "market_reference": "बाजारभाव", "model_estimated": "अंदाजित"},
+                "hi": {"farmer_entered": "आपका दर्ज", "market_reference": "बाजार भाव", "model_estimated": "अनुमानित"},
             }[lang]
             t_cost = economics_result.get("total_production_cost") or {}
             s_qty = economics_result.get("sale_quantity") or {}
@@ -1822,18 +1917,23 @@ class LLMToolOrchestrator:
             be_price = economics_result.get("break_even_selling_price") or {}
             scenarios = economics_result.get("scenario_comparisons") or []
 
+            lbls = {
+                "en": ("Total Cost", "Expected Sale", "Selling Price", "Gross Income", "Net Profit", "Minimum Price to Avoid Loss"),
+                "mr": ("एकूण खर्च", "अंदाजे विक्री", "विक्री दर", "एकूण उत्पन्न", "निव्वळ नफा", "तोटा न होण्यासाठी किमान दर"),
+                "hi": ("कुल खर्च", "अनुमानित बिक्री", "बिक्री भाव", "कुल आमदनी", "शुद्ध लाभ", "नुकसान से बचने का न्यूनतम भाव"),
+            }[lang]
             e_lines = [
                 e_hdr,
-                f"- **Total Cost:** INR {t_cost.get('value', 0):,.2f} (`{t_cost.get('source_type')}`)",
-                f"- **Expected Sale Quantity:** {s_qty.get('value', 0)} tonnes (`{s_qty.get('source_type')}`)",
-                f"- **Selling Price:** INR {s_price.get('value', 0):,.2f}/tonne (`{s_price.get('source_type')}`)",
-                f"- **Gross Revenue:** INR {g_rev.get('value', 0):,.2f} | **Net Profit:** INR {n_prof.get('value', 0):,.2f} (`{n_prof.get('source_type')}`)",
-                f"- **Break-Even Selling Price:** INR {be_price.get('value', 0):,.2f}/tonne",
+                f"- **{lbls[0]}:** ₹{t_cost.get('value', 0):,.0f} ({src_map.get(t_cost.get('source_type'), '')})",
+                f"- **{lbls[1]}:** {s_qty.get('value', 0)} tonnes ({src_map.get(s_qty.get('source_type'), '')})",
+                f"- **{lbls[2]}:** ₹{s_price.get('value', 0):,.0f}/tonne ({src_map.get(s_price.get('source_type'), '')})",
+                f"- **{lbls[3]}:** ₹{g_rev.get('value', 0):,.0f} | **{lbls[4]}:** ₹{n_prof.get('value', 0):,.0f}",
+                f"- **{lbls[5]}:** ₹{be_price.get('value', 0):,.0f}/tonne",
             ]
             for sc in scenarios[1:3]:
                 lbl = (sc.get("label") or {}).get(lang) or sc.get("scenario_name")
                 e_lines.append(
-                    f"- **{lbl}** (`{sc.get('cost_provenance')}`): Cost INR {sc.get('total_cost_inr', 0):,.0f} -> Net Profit INR {sc.get('net_profit_inr', 0):,.0f}"
+                    f"- **{lbl}:** ₹{sc.get('total_cost_inr', 0):,.0f} -> ₹{sc.get('net_profit_inr', 0):,.0f}"
                 )
             e_disc = (economics_result.get("non_guarantee_disclaimer") or {}).get(lang) or (economics_result.get("non_guarantee_disclaimer") or {}).get("en", "")
             if e_disc:
@@ -1858,7 +1958,7 @@ class LLMToolOrchestrator:
             else:
                 spray_status = "✅ Safe to Spray" if is_safe else "❌ Avoid Spraying (Adverse Weather)"
                 weather_note = (
-                    f"🌦️ **Microclimate Advisory ({weather_result.get('location')}):** {spray_status} | "
+                    f"🌦️ **Weather & Spray Advice ({weather_result.get('location')}):** {spray_status} | "
                     f"Temp: {weather_result.get('temperature_c')}°C, RH: {weather_result.get('relative_humidity_pct')}%"
                 )
             if weather_limitation:
@@ -1907,12 +2007,18 @@ class LLMToolOrchestrator:
 
         # 6c. Precision Irrigation Intelligence
         if irrigation_result:
-            irr_nec = irrigation_result.get("irrigation_necessity", "")
+            irr_nec_raw = str(irrigation_result.get("irrigation_necessity", "")).upper()
+            irr_nec_map = {
+                "en": {"IMMEDIATE": "Water today", "SOON_48H": "Water within 2 days", "ADEQUATE": "Enough moisture", "HOLD": "Wait before watering"},
+                "mr": {"IMMEDIATE": "आजच पाणी द्या", "SOON_48H": "२ दिवसांत पाणी द्या", "ADEQUATE": "पुरेसा ओलावा आहे", "HOLD": "सध्या पाणी थांबवा"},
+                "hi": {"IMMEDIATE": "आज सिंचाई करें", "SOON_48H": "2 दिन के अंदर सिंचाई करें", "ADEQUATE": "पर्याप्त नमी है", "HOLD": "अभी सिंचाई रोकें"},
+            }[lang]
+            irr_nec = irr_nec_map.get(irr_nec_raw, irr_nec_raw.replace("_", " ").lower())
             irr_timing = irrigation_result.get("suggested_timing", "")
             irr_mm = irrigation_result.get("estimated_water_requirement_mm")
             irr_unc = (irrigation_result.get("explainability") or {}).get("uncertainty", {}).get("note", "")
             if lang == "mr":
-                irr_line = f"💧 **सिंचन सल्ला ({irr_nec}):** {irr_timing}"
+                irr_line = f"💧 **पाणी देण्याचा सल्ला ({irr_nec}):** {irr_timing}"
                 if irr_mm is not None:
                     irr_line += f" (~{irr_mm} मिमी)"
             elif lang == "hi":
@@ -1920,7 +2026,7 @@ class LLMToolOrchestrator:
                 if irr_mm is not None:
                     irr_line += f" (~{irr_mm} मिमी)"
             else:
-                irr_line = f"💧 **Irrigation Advisory ({irr_nec}):** {irr_timing}"
+                irr_line = f"💧 **Watering Advice ({irr_nec}):** {irr_timing}"
                 if irr_mm is not None:
                     irr_line += f" (~{irr_mm} mm)"
             if irr_unc:
@@ -1957,7 +2063,12 @@ class LLMToolOrchestrator:
 
         # 7. Expert Referral Guidance
         if expert_result and expert_result.get("guidance"):
-            sections.append(f"👨‍🌾 **KVK / Expert Guidance:** {expert_result['guidance']}")
+            exp_hdr = {
+                "mr": "👨‍🌾 **कृषी तज्ज्ञ सल्ला:**",
+                "hi": "👨‍🌾 **कृषि विशेषज्ञ सलाह:**",
+                "en": "👨‍🌾 **Agricultural Officer / KVK Advice:**",
+            }[lang]
+            sections.append(f"{exp_hdr} {expert_result['guidance']}")
 
         # 8. Concise Clarification Question
         if clarification_needed:
@@ -2029,8 +2140,10 @@ class LLMToolOrchestrator:
         elif not effective_message and request.pdf_base64:
             effective_message = "Please analyze this uploaded agricultural document."
 
+        preferred_user_lang = getattr(auth_user, "preferred_language", None) if auth_user is not None else None
         detected_lang = rag_assistant.detect_language(
-            effective_message, fallback_lang=request.language or session.language or "en"
+            effective_message,
+            fallback_lang=request.language or session.language or preferred_user_lang or "en",
         )
         session.language = detected_lang
 
@@ -2179,7 +2292,12 @@ class LLMToolOrchestrator:
             diag_result=diag_result,
         )
         mem_d = memory_dict or {}
-        eff_district = extracted_mem.get("district") or mem_d.get("district") or session.district
+        eff_district = (
+            extracted_mem.get("district")
+            or mem_d.get("district")
+            or session.district
+            or getattr(authorized_farm, "district", None)
+        )
         eff_stage = extracted_mem.get("growth_stage") or mem_d.get("growth_stage") or (active_crop_cycle.growth_stage if active_crop_cycle else None)
         eff_soil_type = extracted_mem.get("soil_type") or mem_d.get("soil_type") or (authorized_farm.soil_type if authorized_farm else None)
         eff_irrigation = extracted_mem.get("irrigation_system") or mem_d.get("irrigation_system") or (authorized_farm.irrigation if authorized_farm else None)
@@ -2278,10 +2396,25 @@ class LLMToolOrchestrator:
         # ------------------------------------------------------------------
         # Tool 3: Soil & Nutrient Intelligence Tool
         # ------------------------------------------------------------------
+        has_saved_soil = False
+        if db is not None and not unsupported_crop and (authorized_farm is not None or user_id is not None):
+            try:
+                q_soil = db.query(SoilReport)
+                if authorized_farm is not None:
+                    q_soil = q_soil.filter(SoilReport.farm_id == authorized_farm.id)
+                elif user_id is not None:
+                    q_soil = q_soil.filter(SoilReport.user_id == user_id)
+                has_saved_soil = q_soil.first() is not None
+            except SQLAlchemyError:
+                has_saved_soil = False
+
         needs_soil = bool(
             request.soil_data
             or is_soil_pdf
-            or any(kw in msg_lower for kw in SOIL_KEYWORDS)
+            or (msg_tokens & SOIL_KEYWORDS)
+            or "soil health card" in msg_lower
+            or "organic carbon" in msg_lower
+            or (has_saved_soil and (has_images or resolved_crop is not None))
         )
         if needs_soil and not unsupported_crop:
             soil_data_res, soil_trace = self.execute_soil_analysis_tool(
@@ -2305,10 +2438,25 @@ class LLMToolOrchestrator:
         # ------------------------------------------------------------------
         # Tool 4: Agricultural RAG Knowledge & A-K Prescriptions
         # ------------------------------------------------------------------
+        normalized_query = rag_assistant.normalize_query_for_rag(effective_message)
+        agronomy_intent = detect_agronomy_intent(normalized_query) if not has_images else None
+        agronomy_reply = (
+            build_practical_agronomy_reply(
+                lang=detected_lang,
+                crop=resolved_crop,
+                intent=agronomy_intent,
+                has_soil_report=bool(soil_result and not soil_result.get("error")),
+                has_crop_stage=bool(eff_stage),
+                has_irrigation_info=bool(eff_irrigation),
+            )
+            if agronomy_intent and not unsupported_crop
+            else None
+        )
+
         rag_data: Optional[Dict[str, Any]] = None
         if not unsupported_crop:
             expanded_q = rag_assistant._expand_query_with_history(
-                effective_message, session, memory_dict=memory_dict
+                normalized_query, session, memory_dict=memory_dict
             )
             rag_query = f"{expanded_q} {doc_context}".strip()
             rag_data, rag_trace = await self.execute_rag_knowledge_tool(
@@ -2406,8 +2554,27 @@ class LLMToolOrchestrator:
             farm_area_acres=eff_area,
         )
 
+        include_urea_note = any(
+            kw in msg_lower for kw in ("urea", "युरिया", "यूरिया", "fertilizer", "खत", "खाद", "उर्वरक")
+        )
+        has_nutrient_deficiency = False
+        if isinstance(soil_result, dict):
+            for ev in soil_result.get("parameter_evaluations") or []:
+                if ev.get("is_measured") and str(ev.get("status") or "").upper() in ("LOW", "DEFICIENT"):
+                    if str(ev.get("parameter") or "").lower() in ("nitrogen", "n", "available_nitrogen"):
+                        has_nutrient_deficiency = True
+                        break
+
+        recent_history_summary = "\n".join(
+            f"{m.role}: {m.content[:220]}" for m in session.history[-4:]
+        ) if session.history else None
+
         tool_bundle = {
             "crop_info": crop_info,
+            "crop_stage": eff_stage,
+            "farm_district": eff_district,
+            "agronomy_intent": agronomy_intent,
+            "agronomy_reply": agronomy_reply,
             "diagnostic_result": diag_result,
             "diag_errors": diag_errors,
             "weather_result": weather_result,
@@ -2421,11 +2588,14 @@ class LLMToolOrchestrator:
             "rag_knowledge": rag_data,
             "expert_result": expert_result,
             "clarification_needed": clarification_needed,
+            "include_urea_note": include_urea_note,
+            "has_nutrient_deficiency": has_nutrient_deficiency,
         }
         llm_reply = await self._synthesize_with_optional_llm(
             message=effective_message,
             lang=detected_lang,
             tool_bundle=tool_bundle,
+            history_summary=recent_history_summary,
         )
         synthesized_reply = llm_reply or self._synthesize_deterministic_reply(
             lang=detected_lang,
@@ -2444,6 +2614,10 @@ class LLMToolOrchestrator:
             weather_limitation=weather_limitation,
             expert_result=expert_result,
             clarification_needed=clarification_needed,
+            crop_stage=eff_stage,
+            include_urea_note=include_urea_note,
+            has_nutrient_deficiency=has_nutrient_deficiency,
+            agronomy_reply=agronomy_reply,
         )
 
         # Update Consent-Gated FarmerMemory & DB Thread

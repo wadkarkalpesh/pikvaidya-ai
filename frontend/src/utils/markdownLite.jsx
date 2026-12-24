@@ -29,12 +29,13 @@ export function MarkdownLite({ text }) {
   const blocks = [];
   let listItems = [];
   let listType = null;
+  let olStart = 1;
 
   const flushList = (keyIdx) => {
     if (listItems.length === 0) return;
     if (listType === 'ol') {
       blocks.push(
-        <ol key={`ol-${keyIdx}`} className="md-list md-ol">
+        <ol key={`ol-${keyIdx}`} start={olStart} className="md-list md-ol">
           {listItems.map((item, i) => (
             <li key={i}>{renderInline(item, `ol-${keyIdx}-${i}`)}</li>
           ))}
@@ -51,6 +52,7 @@ export function MarkdownLite({ text }) {
     }
     listItems = [];
     listType = null;
+    olStart = 1;
   };
 
   lines.forEach((rawLine, idx) => {
@@ -81,11 +83,12 @@ export function MarkdownLite({ text }) {
       return;
     }
 
-    const olMatch = line.match(/^\d+[.)]\s+(.+)$/);
+    const olMatch = line.match(/^(\d+)[.)]\s+(.+)$/);
     if (olMatch) {
       if (listType && listType !== 'ol') flushList(idx);
+      if (listType !== 'ol') olStart = parseInt(olMatch[1], 10) || 1;
       listType = 'ol';
-      listItems.push(olMatch[1]);
+      listItems.push(olMatch[2]);
       return;
     }
 

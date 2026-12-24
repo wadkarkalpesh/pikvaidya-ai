@@ -40,9 +40,10 @@ def test_four_crop_image_diagnosis_and_seven_section_guidance(client: TestClient
         data = res.json()
         assert data["active_crop"] == crop
         assert data["diagnostic_result"] is not None
-        assert "1. What is the problem?" in data["reply"]
-        assert "4. Which treatment can help?" in data["reply"]
-        assert "7. When to check again" in data["reply"]
+        assert "1. Your Crop:" in data["reply"]
+        assert "2. Problem Found:" in data["reply"]
+        assert "5. How to Solve It:" in data["reply"]
+        assert "8. Next Step:" in data["reply"]
 
 
 def test_marathi_voice_interaction_and_organic_medicine_guidance(client: TestClient):
@@ -58,8 +59,8 @@ def test_marathi_voice_interaction_and_organic_medicine_guidance(client: TestCli
     assert res.status_code == 200
     data = res.json()
     assert data["language"] == "mr"
-    assert "१. काय समस्या आहे?" in data["reply"]
-    assert "४. कोणता उपाय मदत करू शकतो?" in data["reply"]
+    assert "१. तुमचे पीक:" in data["reply"]
+    assert "५. उपाय कसा करावा:" in data["reply"]
     assert "माहितीचा स्रोत:" in data["reply"]
 
 

@@ -35,15 +35,30 @@ export default function GoogleCallback() {
 
       try {
         const redirectUri = `${window.location.origin}/auth/google/callback`;
-        const res = await fetch('/api/v1/auth/google/callback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ code, state, redirect_uri: redirectUri })
-        });
-        const data = await res.json();
+        let res;
+        try {
+          res = await fetch('/api/v1/auth/google/callback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ code, state, redirect_uri: redirectUri })
+          });
+        } catch (_networkErr) {
+          throw new Error('Unable to connect to the server. Please try again.');
+        }
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_parseErr) {
+          throw new Error('Unable to connect to the server. Please try again.');
+        }
+
         if (!res.ok) {
-          throw new Error(data.detail || 'Google authentication failed.');
+          if (res.status === 401 && data?.detail && /expired/i.test(data.detail)) {
+            throw new Error('Your login session has expired. Please sign in again.');
+          }
+          throw new Error(data?.detail || 'Google sign-in could not be completed.');
         }
 
         localStorage.setItem('pikvaidya_token', data.access_token);
@@ -51,12 +66,16 @@ export default function GoogleCallback() {
           localStorage.setItem('pikvaidya_refresh_token', data.refresh_token);
         }
 
-        const meRes = await fetch('/api/v1/auth/me', {
-          headers: { Authorization: `Bearer ${data.access_token}` }
-        });
-        if (meRes.ok) {
-          const me = await meRes.json();
-          localStorage.setItem('pikvaidya_user', JSON.stringify(me));
+        try {
+          const meRes = await fetch('/api/v1/auth/me', {
+            headers: { Authorization: `Bearer ${data.access_token}` }
+          });
+          if (meRes.ok) {
+            const me = await meRes.json();
+            localStorage.setItem('pikvaidya_user', JSON.stringify(me));
+          }
+        } catch (_meErr) {
+          // Non-fatal; portal will load user profile on redirect
         }
 
         const targetPortal = data.portal_redirect || '/';
@@ -67,7 +86,7 @@ export default function GoogleCallback() {
         }, 600);
       } catch (err) {
         setStatus('error');
-        setMessage(err.message || 'Unable to complete Google Sign-In.');
+        setMessage(err.message || 'Google sign-in could not be completed.');
       }
     };
 

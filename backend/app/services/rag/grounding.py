@@ -16,6 +16,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass
 
 from app.services.rag.indexer import RetrievalResult
+from app.services.rag.farmer_formatter import localize_disease_name
 
 logger = logging.getLogger(__name__)
 
@@ -183,24 +184,24 @@ class AgriculturalGroundingEngine:
                 else:
                     weather_alert = " [Weather Advisory: Current microclimate is unfavourable for spraying due to rain/wind hazard.]"
 
-        # Diagnostic note and confidence check if present
+        # Diagnostic note and confidence check if present (no raw percentages/technical jargon)
         diag_note = ""
         low_conf_warning = ""
         if diagnostic_context:
             conf = float(diagnostic_context.get("confidence", 0.0) or 0.0)
-            pred = diagnostic_context.get("predicted_disease", "")
+            pred = localize_disease_name(diagnostic_context.get("predicted_disease", ""), lang)
             if lang == "mr":
-                diag_note = f"आपल्या पिकाच्या फोटो तपासणीनुसार ({pred}, खात्री: {conf:.0%}), "
+                diag_note = f"तुमच्या पिकाच्या फोटोवरून ({pred} असण्याची शक्यता), "
                 if 0.0 < conf < 0.70:
-                    low_conf_warning = "\n\n⚠️ सूचना: एआय निदानाची खात्री ७०% पेक्षा कमी आहे. कोणतेही रासायनिक औषध वापरण्यापूर्वी स्थानिक कृषी विज्ञान केंद्र (KVK) किंवा कृषी अधिकाऱ्यांकडून प्रत्यक्ष खात्री करून घ्यावी."
+                    low_conf_warning = "\n\n⚠️ सूचना: या फोटोवरून हा फक्त प्राथमिक अंदाज आहे, पक्के निदान नाही. कोणतेही रासायनिक औषध वापरण्यापूर्वी स्थानिक कृषी अधिकाऱ्यांचा सल्ला घ्या."
             elif lang == "hi":
-                diag_note = f"आपकी फसल की स्कैनिंग के अनुसार ({pred}, विश्वास: {conf:.0%}), "
+                diag_note = f"आपकी फसल की फोटो के आधार पर ({pred} की संभावना), "
                 if 0.0 < conf < 0.70:
-                    low_conf_warning = "\n\n⚠️ चेतावनी: एआई निदान का विश्वास 70% से कम है। किसी भी रासायनिक छिड़काव से पहले अपने नजदीकी कृषि विज्ञान केंद्र (KVK) या कृषि विशेषज्ञ से सत्यापन अवश्य करें।"
+                    low_conf_warning = "\n\n⚠️ सावधानी: यह सिर्फ संभावित पहचान है, पक्की पुष्टि नहीं। कोई भी रसायन डालने से पहले अपने नजदीकी कृषि अधिकारी से सलाह लें।"
             else:
-                diag_note = f"Based on your foliar scan ({pred}, confidence: {conf:.0%}), "
+                diag_note = f"From your crop photo (possible {pred}), "
                 if 0.0 < conf < 0.70:
-                    low_conf_warning = "\n\n⚠️ Caution: AI diagnosis confidence is below 70%. Before applying any chemical treatment, please seek physical verification from your local Krishi Vigyan Kendra (KVK) or agricultural extension officer."
+                    low_conf_warning = "\n\n⚠️ Caution: This is a possible diagnosis, not a confirmed diagnosis. Please contact your local agricultural officer before applying any chemical."
 
         # Recommendations extraction
         rec_bullets = []

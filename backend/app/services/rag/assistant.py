@@ -74,17 +74,95 @@ class AgriculturalRAGAssistant:
 
     def __init__(self):
         self.sessions: Dict[str, ChatSession] = {}
-        # Distinct Marathi linguistic markers
+        # Distinct Marathi linguistic markers (Devanagari)
         self.MR_KEYWORDS = {
             "ऊस", "उसावर", "उसावरील", "आहे", "आहेत", "करावे", "करावी", "नाही",
             "पाने", "पानांवर", "औषध", "फवारणी", "काय", "कोणती", "कशी", "सांगा",
             "पडलेल्या", "कूज", "तांबेरा", "माझे", "तुम्ही", "कांदा", "टोमॅटो", "खत",
+            "लागवड", "किती", "टाकू", "टाकावे", "द्यावे", "कापणी", "अंतर", "पेरणी",
         }
-        # Distinct Hindi linguistic markers
+        # Distinct Hindi linguistic markers (Devanagari)
         self.HI_KEYWORDS = {
             "गन्ना", "गन्ने", "है", "हैं", "करें", "नहीं", "पत्तियां", "पत्ती",
             "दवा", "छिड़काव", "रोकथाम", "कैसे", "उपाय", "में", "बताएं", "होता",
             "होती", "लाल", "मेरी", "मेरा", "प्याज", "टमाटर", "खाद",
+            "बुवाई", "कितनी", "कितना", "डालें", "सिंचाई", "कटाई", "दूरी", "चाहिए",
+        }
+        # Romanized / Transliterated Marathi markers
+        self.ROMAN_MR_KEYWORDS = {
+            "usa", "usachi", "usavar", "usala", "madhe", "lagvad", "lagwad",
+            "kiti", "taku", "takave", "takavi", "karavi", "karave", "karaychi",
+            "ahe", "aahe", "aahet", "dyave", "dyavi", "favarni", "fawarni",
+            "kanda", "kandyachi", "kandyala", "khat", "khate", "pani", "kadhi",
+            "kapni", "kadhni", "antar", "perni", "biane", "biyani", "sanga",
+            "kase", "kuthle", "aushadh", "karpa", "tambera", "sheta", "pik",
+            "pane", "pivali", "padli", "mazyakade", "tumhi", "kujva",
+        }
+        # Strong Marathi-exclusive Romanized words (1 match is unambiguous)
+        self.STRONG_ROMAN_MR = {
+            "lagvad", "lagwad", "taku", "takave", "madhe", "aahe", "karave",
+            "karavi", "dyave", "favarni", "fawarni", "usachi", "usavar",
+            "kandyachi", "kadhni", "kapni", "biane", "sanga", "mazyakade",
+        }
+        # Romanized / Transliterated Hindi markers
+        self.ROMAN_HI_KEYWORDS = {
+            "ganne", "ganna", "buvai", "buwai", "kitni", "kitna", "kitne",
+            "kare", "karni", "karna", "chahiye", "chahie", "hai", "hain",
+            "pyaj", "pyaaz", "tamatar", "tamaatar", "khad", "khaad", "dava",
+            "dawai", "chidkav", "chhidkav", "sinchai", "paani", "kab", "kaise",
+            "kaun", "batao", "bataiye", "fasal", "patte", "patti", "peele",
+            "kheti", "katai", "duri", "beej", "mitti", "mausam", "barish",
+            "mein", "daale", "dale", "dalna", "dalen", "lagaye", "laga",
+        }
+        # Strong Hindi-exclusive Romanized words (1 match is unambiguous)
+        self.STRONG_ROMAN_HI = {
+            "ganne", "buvai", "buwai", "chahiye", "chahie", "chidkav",
+            "chhidkav", "sinchai", "bataiye", "batao", "daale", "dalen",
+            "kitni", "kitna", "pyaaz", "katai", "fasal", "kaise",
+        }
+        self.TRANSLIT_EXPANSIONS = {
+            "usa": "sugarcane ऊस",
+            "usachi": "sugarcane ऊस",
+            "usavar": "sugarcane ऊस",
+            "ganne": "sugarcane गन्ना",
+            "ganna": "sugarcane गन्ना",
+            "kanda": "onion कांदा",
+            "kandyachi": "onion कांदा",
+            "pyaj": "onion प्याज",
+            "pyaaz": "onion प्याज",
+            "tamatar": "tomato टमाटर",
+            "soyabean": "soybean सोयाबीन",
+            "soyabin": "soybean सोयाबीन",
+            "lagvad": "planting sowing seed rate",
+            "lagwad": "planting sowing seed rate",
+            "buvai": "planting sowing seed rate",
+            "buwai": "planting sowing seed rate",
+            "perni": "sowing seed rate",
+            "biane": "seed rate quantity",
+            "beej": "seed rate quantity",
+            "kiti": "how much quantity",
+            "kitni": "how much quantity",
+            "kitna": "how much quantity",
+            "antar": "spacing distance",
+            "duri": "spacing distance",
+            "khat": "fertilizer nutrient",
+            "khad": "fertilizer nutrient",
+            "khaad": "fertilizer nutrient",
+            "pani": "irrigation water",
+            "paani": "irrigation water",
+            "sinchai": "irrigation water",
+            "kapni": "harvest maturity",
+            "katai": "harvest maturity",
+            "kadhni": "harvest maturity",
+            "karpa": "blight disease",
+            "tambera": "rust disease",
+            "favarni": "spray pesticide",
+            "chidkav": "spray pesticide",
+            "aushadh": "medicine treatment",
+            "dawai": "medicine treatment",
+            "mausam": "weather rain",
+            "barish": "rain weather",
+            "mitti": "soil",
         }
         self.FOLLOWUP_MARKERS = {
             "this", "that", "it", "its", "same", "above", "dosage", "dose", "spray",
@@ -98,22 +176,47 @@ class AgriculturalRAGAssistant:
         }
 
     def detect_language(self, text: str, fallback_lang: str = "en") -> str:
-        """Detects whether text is in Marathi, Hindi, or English."""
-        devanagari_chars = len(re.findall(r"[\u0900-\u097F]", text or ""))
+        """Detects Marathi, Hindi, or English — including Romanized/transliterated Marathi and Hindi."""
+        raw = text or ""
+        devanagari_chars = len(re.findall(r"[\u0900-\u097F]", raw))
+        words = set(re.findall(r"[\w\u0900-\u097F]+", raw.lower()))
         if devanagari_chars > 3:
-            words = set(re.findall(r"[\w\u0900-\u097F]+", text.lower()))
             mr_count = len(words & self.MR_KEYWORDS)
             hi_count = len(words & self.HI_KEYWORDS)
             if hi_count > mr_count:
                 return "hi"
             if mr_count > hi_count:
                 return "mr"
-            if "ळ" in text:
+            if "ळ" in raw:
                 return "mr"
             return fallback_lang if fallback_lang in ["mr", "hi"] else "mr"
 
+        # Romanized / Transliterated Marathi vs Hindi detection
+        mr_roman = len(words & self.ROMAN_MR_KEYWORDS)
+        hi_roman = len(words & self.ROMAN_HI_KEYWORDS)
+        mr_strong = len(words & self.STRONG_ROMAN_MR)
+        hi_strong = len(words & self.STRONG_ROMAN_HI)
+
+        if (mr_roman >= 2 or mr_strong >= 1) and (mr_roman + mr_strong * 2) > (hi_roman + hi_strong * 2):
+            return "mr"
+        if (hi_roman >= 2 or hi_strong >= 1) and (hi_roman + hi_strong * 2) >= (mr_roman + mr_strong * 2):
+            return "hi"
+        if mr_roman >= 2:
+            return "mr"
+
         fb = (fallback_lang or "en").lower()
         return fb if fb in ["en", "mr", "hi"] else "en"
+
+    def normalize_query_for_rag(self, text: str) -> str:
+        """Expands Romanized Marathi/Hindi farming terms into canonical terms for RAG/intent matching."""
+        if not text:
+            return ""
+        tokens = re.findall(r"[\w\u0900-\u097F]+", text.lower())
+        extras: List[str] = []
+        for tok in tokens:
+            if tok in self.TRANSLIT_EXPANSIONS:
+                extras.append(self.TRANSLIT_EXPANSIONS[tok])
+        return f"{text} {' '.join(extras)}".strip() if extras else text
 
     def get_or_create_session(
         self,
