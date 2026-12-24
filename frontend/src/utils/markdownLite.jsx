@@ -30,6 +30,43 @@ export function MarkdownLite({ text }) {
   let listItems = [];
   let listType = null;
   let olStart = 1;
+  let tableRows = [];
+
+  const flushTable = (keyIdx) => {
+    if (tableRows.length === 0) return;
+    const parseCells = (row) =>
+      row
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((c) => c.trim());
+    const headers = parseCells(tableRows[0]);
+    const hasSep = tableRows.length > 1 && /^[\s|:-]+$/.test(tableRows[1].replace(/\|/g, ''));
+    const bodyRows = (hasSep ? tableRows.slice(2) : tableRows.slice(1)).map(parseCells);
+    blocks.push(
+      <div key={`tbl-${keyIdx}`} className="md-table-wrap">
+        <table className="md-table">
+          <thead>
+            <tr>
+              {headers.map((h, i) => (
+                <th key={i}>{renderInline(h, `th-${keyIdx}-${i}`)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {bodyRows.map((cells, ri) => (
+              <tr key={ri}>
+                {cells.map((c, ci) => (
+                  <td key={ci}>{renderInline(c, `td-${keyIdx}-${ri}-${ci}`)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+    tableRows = [];
+  };
 
   const flushList = (keyIdx) => {
     if (listItems.length === 0) return;
@@ -59,8 +96,16 @@ export function MarkdownLite({ text }) {
     const line = rawLine.trim();
     if (!line) {
       flushList(idx);
+      flushTable(idx);
       return;
     }
+
+    if (line.startsWith('|') && line.endsWith('|') && line.includes('|')) {
+      flushList(idx);
+      tableRows.push(line);
+      return;
+    }
+    flushTable(idx);
 
     const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
     if (headingMatch) {
@@ -101,6 +146,7 @@ export function MarkdownLite({ text }) {
   });
 
   flushList(lines.length);
+  flushTable(lines.length);
 
   return <div className="md-lite-root">{blocks}</div>;
 }

@@ -41,6 +41,7 @@ export default function InputBar({
   noticeMsg
 }) {
   const imageInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   const pdfInputRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -101,8 +102,11 @@ export default function InputBar({
 
         <div className="claude-input-box">
           {isLoading && hasAttachments && (
-            <div style={{ padding: '0.35rem 0.75rem 0', fontSize: '0.76rem', color: 'var(--accent-green)', fontWeight: 600 }}>
-              ⏳ {t.uploadPreparing}
+            <div className="upload-progress-wrap">
+              <div className="upload-progress-label">⏳ {t.uploadPreparing}</div>
+              <div className="upload-progress-bar">
+                <div className="upload-progress-fill" />
+              </div>
             </div>
           )}
           {/* Unified Multimodal Attachment Chips Strip */}
@@ -177,6 +181,16 @@ export default function InputBar({
                 style={{ display: 'none' }}
               />
 
+              {/* Hidden Mobile Camera Capture Input */}
+              <input
+                type="file"
+                ref={cameraInputRef}
+                accept="image/*"
+                capture="environment"
+                onChange={onImagesAdd}
+                style={{ display: 'none' }}
+              />
+
               {/* Hidden PDF File Input */}
               <input
                 type="file"
@@ -185,6 +199,18 @@ export default function InputBar({
                 onChange={onPdfAdd}
                 style={{ display: 'none' }}
               />
+
+              {/* Mobile Camera Button */}
+              <button
+                type="button"
+                className="pill-select-btn mobile-camera-btn"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={attachedImages.length >= 3 || isLoading}
+                title={t.uploadImages}
+                aria-label="Camera"
+              >
+                <Camera size={14} />
+              </button>
 
               {/* Photo Attach Button */}
               <button

@@ -131,6 +131,7 @@ def register_user(
 )
 async def login(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     email = None
@@ -236,6 +237,7 @@ async def login(
     db.commit()
 
     _record_auth_audit(db, user.id, "LOGIN_SUCCESS", f"Role={user.role.value}", client_ip)
+    _set_refresh_cookie(response, raw_refresh)
 
     access_token = create_access_token(subject=user.id)
     return {
@@ -249,10 +251,20 @@ async def login(
 
 @router.post("/refresh", response_model=Token)
 def refresh_access_token(
-    payload: RefreshTokenRequest,
+    request: Request,
+    response: Response,
+    payload: Optional[RefreshTokenRequest] = None,
     db: Session = Depends(get_db),
 ):
-    digest = hash_token(payload.refresh_token)
+    raw_token = (payload.refresh_token if payload and payload.refresh_token else None) or request.cookies.get(
+        "pikvaidya_refresh_token"
+    )
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing refresh token.",
+        )
+    digest = hash_token(raw_token)
     rt = db.query(RefreshToken).filter(RefreshToken.token_hash == digest).first()
     now = datetime.now(timezone.utc)
 
@@ -291,6 +303,7 @@ def refresh_access_token(
         )
     )
     db.commit()
+    _set_refresh_cookie(response, new_raw)
 
     return {
         "access_token": create_access_token(subject=user.id),
@@ -402,12 +415,43 @@ def update_user_me(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
+    import re
     if profile_in.name is not None:
-        current_user.name = profile_in.name
+        cleaned_name = profile_in.name.strip()
+        if len(cleaned_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Name must be at least 2 characters.",
+            )
+        current_user.name = cleaned_name
     if profile_in.preferred_language is not None:
+        if profile_in.preferred_language not in ("en", "mr", "hi"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Preferred language must be en, mr, or hi.",
+            )
         current_user.preferred_language = profile_in.preferred_language
     if profile_in.mobile_number is not None:
-        current_user.mobile_number = profile_in.mobile_number
+        mob = profile_in.mobile_number.strip()
+        if mob == "":
+            current_user.mobile_number = None
+        else:
+            if not re.match(r"^(?:\+91|91|0)?[6-9]\d{9}$", re.sub(r"[\s\-]", "", mob)):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Please enter a valid 10-digit Indian mobile number.",
+                )
+            existing = (
+                db.query(User)
+                .filter(User.mobile_number == mob, User.id != current_user.id)
+                .first()
+            )
+            if existing:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This mobile number is already linked to another account.",
+                )
+            current_user.mobile_number = mob
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
@@ -498,14 +542,15 @@ def export_my_data(
 @router.delete("/me", status_code=status.HTTP_200_OK, summary="Delete authenticated user account and personal data")
 def delete_my_account(
     request: Request,
+    response: Response,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Deletes the authenticated user account, uploaded diagnosis images, and cascaded records."""
+    """Deletes the authenticated user account, uploaded diagnosis images, threads, and cascaded records."""
     import os
     from app.models.diagnosis import Diagnosis
     from app.models.notification import Notification, NotificationPreference
-    from app.models.conversation import FarmerMemory
+    from app.models.conversation import ConversationThread, FarmerMemory
     uid = current_user.id
     user_diags = db.query(Diagnosis).filter(Diagnosis.user_id == uid).all()
     for d in user_diags:
@@ -514,6 +559,10 @@ def delete_my_account(
                 os.remove(d.image_path)
             except OSError:
                 pass
+    user_threads = db.query(ConversationThread).filter(ConversationThread.user_id == uid).all()
+    for th in user_threads:
+        db.delete(th)
+    db.query(RefreshToken).filter(RefreshToken.user_id == uid).delete(synchronize_session=False)
     db.query(Notification).filter(Notification.user_id == uid).delete(synchronize_session=False)
     db.query(NotificationPreference).filter(NotificationPreference.user_id == uid).delete(synchronize_session=False)
     db.query(FarmerMemory).filter(FarmerMemory.user_id == uid).delete(synchronize_session=False)
@@ -526,6 +575,7 @@ def delete_my_account(
     )
     db.delete(current_user)
     db.commit()
+    response.delete_cookie("pikvaidya_refresh_token", path="/")
     return {"deleted": True, "user_id": uid}
 
 

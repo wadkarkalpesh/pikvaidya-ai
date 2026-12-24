@@ -5,11 +5,7 @@ import {
   Sprout,
   MessageSquare,
   Trash2,
-  Wifi,
-  WifiOff,
-  SlidersHorizontal,
   Search,
-  Bookmark,
   X,
   LogIn,
   LogOut,
@@ -23,37 +19,27 @@ export default function Sidebar({
   lang,
   onLangChange,
   t,
-  isOnline,
   threads,
   activeSessionId,
-  pinnedIds = [],
-  onTogglePinThread,
   onSelectThread,
   onRenameThread,
   onDeleteThread,
   onNewChat,
-  memory,
-  onOpenMemoryModal,
-  onOpenOnboarding,
-  pendingSyncCount = 0,
   authUser,
   onOpenAuthModal,
+  onOpenProfileModal,
   onLogout,
   onCloseMobile
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const handleAfterClick = (fn) => {
     if (fn) fn();
     if (onCloseMobile) onCloseMobile();
   };
-
-  const cropLabel =
-    memory?.primary_crop && memory.primary_crop !== 'auto'
-      ? t[memory.primary_crop] || memory.primary_crop
-      : t.autoDetect;
 
   const q = searchQuery.trim().toLowerCase();
   const filteredThreads = q
@@ -64,13 +50,11 @@ export default function Sidebar({
       )
     : threads;
 
-  const pinnedSet = new Set(pinnedIds || []);
-  const savedThreads = filteredThreads.filter((th) => pinnedSet.has(th.session_id));
-  const recentThreads = filteredThreads.filter((th) => !pinnedSet.has(th.session_id));
-
-  const renderThreadRow = (thread, isPinned) => {
+  const renderThreadRow = (thread) => {
     const isActive = thread.session_id === activeSessionId;
     const isEditing = editingId === thread.session_id;
+    const isConfirmingDelete = confirmDeleteId === thread.session_id;
+
     const commitRename = () => {
       const cleaned = editTitle.trim();
       if (cleaned && onRenameThread) {
@@ -78,6 +62,7 @@ export default function Sidebar({
       }
       setEditingId(null);
     };
+
     return (
       <div
         key={thread.session_id}
@@ -105,254 +90,213 @@ export default function Sidebar({
               <X size={13} />
             </button>
           </div>
+        ) : isConfirmingDelete ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', width: '100%', padding: '0.3rem 0.45rem' }}>
+            <span style={{ fontSize: '0.78rem', color: '#b91c1c', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {t.deleteChatConfirm || 'Delete chat?'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', flexShrink: 0 }}>
+              <button
+                type="button"
+                className="thread-delete-btn"
+                style={{ opacity: 1, color: '#dc2626' }}
+                onClick={() => {
+                  if (onDeleteThread) onDeleteThread(thread.session_id);
+                  setConfirmDeleteId(null);
+                }}
+                title={t.deleteChat}
+                aria-label={t.deleteChat}
+              >
+                <Check size={14} />
+              </button>
+              <button
+                type="button"
+                className="thread-pin-btn"
+                style={{ opacity: 1 }}
+                onClick={() => setConfirmDeleteId(null)}
+                title={t.cancel}
+                aria-label={t.cancel}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
         ) : (
           <>
             <button
               type="button"
-              className={`history-item-btn ${isActive ? 'active' : ''}`}
+              className="thread-select-btn"
               onClick={() => handleAfterClick(() => onSelectThread(thread.session_id))}
+              title={thread.title}
             >
-              <div className="history-left">
-                <MessageSquare size={14} className="thread-icon" />
-                <span className="thread-title-text">{thread.title}</span>
-              </div>
+              <MessageSquare size={14} className="thread-icon" />
+              <span className="thread-title-text">{thread.title}</span>
             </button>
-            {onRenameThread && (
+            <div className="thread-row-actions">
+              {onRenameThread && (
+                <button
+                  type="button"
+                  className="thread-pin-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirmDeleteId(null);
+                    setEditingId(thread.session_id);
+                    setEditTitle(thread.title || '');
+                  }}
+                  title={t.renameChat || 'Rename'}
+                  aria-label={t.renameChat || 'Rename'}
+                >
+                  <Pencil size={13} />
+                </button>
+              )}
               <button
                 type="button"
-                className="thread-pin-btn"
+                className="thread-delete-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setEditingId(thread.session_id);
-                  setEditTitle(thread.title || '');
+                  setEditingId(null);
+                  setConfirmDeleteId(thread.session_id);
                 }}
-                title={t.renameChat}
-                aria-label={t.renameChat}
+                title={t.deleteChat}
+                aria-label={t.deleteChat}
               >
-                <Pencil size={12} />
+                <Trash2 size={13} />
               </button>
-            )}
-            {onTogglePinThread && (
-              <button
-                type="button"
-                className={`thread-pin-btn ${isPinned ? 'pinned' : ''}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onTogglePinThread(thread.session_id);
-                }}
-                title={isPinned ? t.unpinChat : t.pinChat}
-                aria-label={isPinned ? t.unpinChat : t.pinChat}
-              >
-                <Bookmark size={12} fill={isPinned ? 'currentColor' : 'none'} />
-              </button>
-            )}
-            <button
-              type="button"
-              className="thread-delete-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteThread(thread.session_id);
-              }}
-              title={t.deleteChat}
-              aria-label={t.deleteChat}
-            >
-              <Trash2 size={13} />
-            </button>
+            </div>
           </>
         )}
       </div>
     );
   };
 
+  const userInitial = authUser?.name ? authUser.name.trim().charAt(0).toUpperCase() : 'U';
+
   return (
-    <aside className={`claude-sidebar ${isOpen ? '' : 'collapsed'}`}>
-      {/* Sidebar Header */}
-      <div className="sidebar-header">
-        <a
-          href="#new"
-          className="brand-link"
-          onClick={(e) => {
-            e.preventDefault();
-            handleAfterClick(onNewChat);
-          }}
-        >
-          <div className="brand-leaf-icon">
-            <Sprout size={18} />
-          </div>
-          <div className="brand-title-wrap">
-            <h1>{t.appTitle}</h1>
-            <span>{t.appSubtitle}</span>
-          </div>
-        </a>
+    <aside className={`claude-sidebar ${isOpen ? 'open' : 'collapsed'}`}>
+      <div className="sidebar-top">
+        <div className="sidebar-brand-row">
+          <a
+            href="#new"
+            className="sidebar-brand"
+            onClick={(e) => {
+              e.preventDefault();
+              handleAfterClick(onNewChat);
+            }}
+          >
+            <div className="brand-mark">
+              <Sprout size={18} />
+            </div>
+            <div className="brand-text">
+              <span className="brand-name">{t.appTitle}</span>
+            </div>
+          </a>
+          <button
+            type="button"
+            className="icon-btn sidebar-collapse-btn"
+            onClick={onToggle}
+            title="Toggle sidebar"
+            aria-label="Toggle sidebar"
+          >
+            <PanelLeftClose size={18} />
+          </button>
+        </div>
+
         <button
           type="button"
-          className="sidebar-toggle-btn"
-          onClick={onToggle}
-          title="Toggle Sidebar"
-          aria-label="Toggle Sidebar"
+          className="new-chat-btn"
+          onClick={() => handleAfterClick(onNewChat)}
         >
-          <PanelLeftClose size={18} />
-        </button>
-      </div>
-
-      {/* New Chat Button */}
-      <button
-        type="button"
-        className="new-chat-btn"
-        onClick={() => handleAfterClick(onNewChat)}
-      >
-        <div className="new-chat-left">
           <Plus size={16} />
           <span>{t.newChat}</span>
-        </div>
-      </button>
-
-      {/* Search Conversations */}
-      <div className="sidebar-search-wrap">
-        <Search size={14} className="sidebar-search-icon" />
-        <input
-          type="text"
-          className="sidebar-search-input"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={t.searchChats}
-          aria-label={t.searchChats}
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            className="sidebar-search-clear"
-            onClick={() => setSearchQuery('')}
-            aria-label="Clear search"
-          >
-            <X size={13} />
-          </button>
-        )}
-      </div>
-
-      {/* Conversation History List */}
-      <div className="sidebar-body">
-        {savedThreads.length > 0 && (
-          <div className="sidebar-threads-section" style={{ marginBottom: '0.75rem' }}>
-            <div className="sidebar-section-title">{t.savedChats}</div>
-            <div className="history-group">
-              {savedThreads.map((thread) => renderThreadRow(thread, true))}
-            </div>
-          </div>
-        )}
-
-        <div className="sidebar-threads-section">
-          <div className="sidebar-section-title">{t.recentChats}</div>
-
-          <div className="history-group">
-            {recentThreads.map((thread) => renderThreadRow(thread, false))}
-
-            {filteredThreads.length === 0 && (
-              <div className="sidebar-empty-note">
-                {q ? t.noSearchResults : t.noChatsYet}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Sidebar Footer: My Farm & Memory + Language Switcher + Network Status */}
-      <div className="sidebar-footer">
-        {/* My Farm & Memory Trigger */}
-        <button
-          type="button"
-          className="memory-footer-btn"
-          onClick={() => handleAfterClick(onOpenMemoryModal)}
-        >
-          <div className="memory-avatar">
-            {memory?.farmer_name ? memory.farmer_name.slice(0, 1).toUpperCase() : '🌾'}
-          </div>
-          <div className="memory-meta">
-            <div className="memory-title">
-              {memory?.farmer_name ? memory.farmer_name : t.farmMemoryTitle}
-            </div>
-            <div className="memory-sub">
-              {(memory?.district || 'pune').toUpperCase()} · {cropLabel}
-            </div>
-          </div>
-          <SlidersHorizontal size={15} className="memory-gear" />
         </button>
 
-        {/* Maharashtra Farmer Onboarding Quick Button & Sync Status */}
-        {pendingSyncCount > 0 && (
-          <div style={{ fontSize: '0.75rem', padding: '0.3rem 0.5rem', color: 'var(--accent-terracotta)', fontWeight: 600 }}>
-            ⏳ {t.pendingSyncLabel}: {pendingSyncCount}
-          </div>
-        )}
-        {onOpenOnboarding && (
-          <button
-            type="button"
-            className="topbar-btn"
-            style={{ width: '100%', justifyContent: 'flex-start', marginBottom: '0.35rem', padding: '0.4rem 0.6rem', fontSize: '0.8rem' }}
-            onClick={() => handleAfterClick(onOpenOnboarding)}
-          >
-            <span>🌱 {t.startOnboarding}</span>
-          </button>
-        )}
-
-        {/* Farmer Account Sign-In / Logout */}
-        {authUser ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+        <div className="sidebar-search-wrap">
+          <Search size={14} className="sidebar-search-icon" />
+          <input
+            type="text"
+            className="sidebar-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.searchChats}
+            aria-label={t.searchChats}
+          />
+          {searchQuery && (
             <button
               type="button"
-              className="topbar-btn"
-              style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '175px', justifyContent: 'flex-start', padding: '0.2rem 0.35rem' }}
-              onClick={() => handleAfterClick(onOpenAuthModal)}
-              title={t.accountGoogleLink}
+              className="sidebar-search-clear"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
             >
-              👤 {authUser.name || authUser.email}
+              <X size={12} />
             </button>
-            <button type="button" className="topbar-btn" onClick={onLogout} title={t.logoutLabel} aria-label={t.logoutLabel}>
-              <LogOut size={13} />
+          )}
+        </div>
+      </div>
+
+      <div className="sidebar-threads-section">
+        <div className="threads-section-label">{t.recentChats}</div>
+        {filteredThreads.length === 0 ? (
+          <div className="threads-empty">
+            {searchQuery ? t.noSearchResults : t.noConversations}
+          </div>
+        ) : (
+          <div className="threads-list">
+            {filteredThreads.map((th) => renderThreadRow(th))}
+          </div>
+        )}
+      </div>
+
+      <div className="sidebar-footer">
+        {authUser ? (
+          <div className="auth-user-row">
+            <button
+              type="button"
+              className="auth-user-badge"
+              onClick={() => handleAfterClick(onOpenProfileModal)}
+              title={authUser.email || authUser.name}
+            >
+              <div className="memory-avatar">{userInitial}</div>
+              <div className="memory-meta">
+                <div className="memory-name">{authUser.name}</div>
+                <div className="memory-sub">{authUser.email}</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onLogout}
+              title={t.logout || 'Sign Out'}
+              aria-label={t.logout || 'Sign Out'}
+            >
+              <LogOut size={15} />
             </button>
           </div>
         ) : (
-          onOpenAuthModal && (
-            <button type="button" className="new-chat-btn" style={{ marginBottom: '0.4rem' }} onClick={() => handleAfterClick(onOpenAuthModal)}>
-              <div className="new-chat-left">
-                <LogIn size={15} />
-                <span>{t.signInRegister}</span>
-              </div>
-            </button>
-          )
+          <button
+            type="button"
+            className="auth-signin-btn"
+            onClick={() => handleAfterClick(onOpenAuthModal)}
+          >
+            <LogIn size={15} />
+            <span>{t.signIn || 'Sign In / Register'}</span>
+          </button>
         )}
 
-        {/* Language Switcher (मराठी / हिन्दी / English) */}
-        <div className="lang-selector-full" role="group" aria-label="Language Switcher">
-          <button
-            type="button"
-            className={`lang-tab ${lang === 'mr' ? 'active' : ''}`}
-            onClick={() => onLangChange('mr')}
-          >
-            मराठी
-          </button>
-          <button
-            type="button"
-            className={`lang-tab ${lang === 'hi' ? 'active' : ''}`}
-            onClick={() => onLangChange('hi')}
-          >
-            हिन्दी
-          </button>
-          <button
-            type="button"
-            className={`lang-tab ${lang === 'en' ? 'active' : ''}`}
-            onClick={() => onLangChange('en')}
-          >
-            English
-          </button>
-        </div>
-
-        {/* Network Status */}
-        <div className="sidebar-status-row">
-          <div className={`status-pill ${isOnline ? 'online' : 'offline'}`}>
-            {isOnline ? <Wifi size={12} /> : <WifiOff size={12} />}
-            <span>{isOnline ? t.onlineStatus : t.offlineStatus}</span>
-          </div>
+        <div className="sidebar-lang-row" role="group" aria-label="Language">
+          {[
+            { code: 'mr', label: 'मराठी' },
+            { code: 'hi', label: 'हिन्दी' },
+            { code: 'en', label: 'English' }
+          ].map((item) => (
+            <button
+              key={item.code}
+              type="button"
+              className={`lang-pill-btn ${lang === item.code ? 'active' : ''}`}
+              onClick={() => onLangChange(item.code)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       </div>
     </aside>

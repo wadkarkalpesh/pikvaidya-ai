@@ -85,59 +85,37 @@ export const translations = {
       {
         icon: "🔬",
         crop: "auto",
-        title: "Crop Diagnosis",
-        desc: "Identify leaf spots & disease symptoms",
-        prompt: "I want to diagnose a crop problem. Please guide me on what photo or symptoms to share."
-      },
-      {
-        icon: "🩺",
-        crop: "auto",
-        title: "Disease Help",
-        desc: "Why it spreads & immediate steps",
-        prompt: "My crop has spots or yellowing on leaves. Help me understand what is wrong and what to do now."
-      },
-      {
-        icon: "💊",
-        crop: "auto",
-        title: "Medicines",
-        desc: "Verified sprays, dosage & safety",
-        prompt: "Which verified medicines or sprays are safe for my crop disease, and how should I apply them?"
-      },
-      {
-        icon: "🌿",
-        crop: "auto",
-        title: "Organic Solutions",
-        desc: "Neem, Trichoderma & natural care",
-        prompt: "What organic and natural methods can help protect my crop without harsh chemicals?"
-      },
-      {
-        icon: "🌦️",
-        crop: "auto",
-        title: "Weather",
-        desc: "Spray safety, rain & irrigation",
-        prompt: "What should I do about today's weather for spraying and irrigation?"
+        title: "Diagnose my crop disease.",
+        desc: "Upload a leaf photo or share symptoms",
+        prompt: "Diagnose my crop disease."
       },
       {
         icon: "🧪",
         crop: "auto",
-        title: "Soil Reports",
-        desc: "NPK, pH & fertilizer guidance",
-        prompt: "Analyse my soil report and suggest balanced fertilizer management."
+        title: "How much fertilizer should I use?",
+        desc: "Balanced NPK and safe Urea guidance",
+        prompt: "How much fertilizer should I use?"
+      },
+      {
+        icon: "🌱",
+        crop: "sugarcane",
+        title: "How much sugarcane seed is required per acre?",
+        desc: "Setts count, weight & planting steps",
+        prompt: "How much sugarcane seed is required per acre?"
+      },
+      {
+        icon: "🍂",
+        crop: "auto",
+        title: "Why are my crop leaves turning yellow?",
+        desc: "Check possible causes and quick steps",
+        prompt: "Why are my crop leaves turning yellow?"
       },
       {
         icon: "🌾",
         crop: "auto",
-        action: "farm_profile",
-        title: "My Farm",
-        desc: "Save crop, land area & planting date",
-        prompt: "Show or update my farm profile details."
-      },
-      {
-        icon: "📊",
-        crop: "auto",
-        title: "Yield & Costs",
-        desc: "Estimate production & farming expenses",
-        prompt: "Estimate my expected crop production and cultivation costs for this season."
+        title: "How can I improve my crop yield?",
+        desc: "Practical care, water & soil tips",
+        prompt: "How can I improve my crop yield?"
       }
     ],
 
@@ -353,59 +331,37 @@ export const translations = {
       {
         icon: "🔬",
         crop: "auto",
-        title: "पीक निदान (Crop Diagnosis)",
-        desc: "पानावरील डाग व रोगाची ओळख",
-        prompt: "मला माझ्या पिकाची तपासणी करायची आहे. कृपया कोणता फोटो किंवा लक्षणे पाठवू ते सांगा."
-      },
-      {
-        icon: "🩺",
-        crop: "auto",
-        title: "रोग मदत (Disease Help)",
-        desc: "रोग का होतो आणि लगेच काय करावे",
-        prompt: "माझ्या पिकाच्या पानांवर डाग किंवा पिवळेपणा आला आहे. काय समस्या आहे आणि आता काय करावे?"
-      },
-      {
-        icon: "💊",
-        crop: "auto",
-        title: "औषधे (Medicines)",
-        desc: "प्रमाणित फवारणी, मात्रा व सुरक्षा",
-        prompt: "माझ्या पिकावरील रोगासाठी कोणते प्रमाणित औषध सुरक्षित आहे आणि ते कसे फवारावे?"
-      },
-      {
-        icon: "🌿",
-        crop: "auto",
-        title: "सेंद्रिय उपाय (Organic Solutions)",
-        desc: "निंबोळी अर्क, ट्रायकोडर्मा व नैसर्गिक काळजी",
-        prompt: "रासायनिक फवारणीशिवाय पिकाच्या संरक्षणासाठी कोणते सेंद्रिय आणि नैसर्गिक उपाय मदत करतील?"
-      },
-      {
-        icon: "🌦️",
-        crop: "auto",
-        title: "हवामान (Weather)",
-        desc: "फवारणी सुरक्षितता, पाऊस व पाणी नियोजन",
-        prompt: "आजच्या हवामानानुसार फवारणी आणि सिंचनासाठी मी काय काळजी घ्यावी?"
+        title: "माझ्या पिकावरील रोगाची तपासणी करा.",
+        desc: "पानाचा फोटो पाठवा किंवा लक्षणे सांगा",
+        prompt: "माझ्या पिकावरील रोगाची तपासणी करा."
       },
       {
         icon: "🧪",
         crop: "auto",
-        title: "माती अहवाल (Soil Reports)",
-        desc: "NPK, सामू (pH) व खत नियोजन",
-        prompt: "माझ्या माती परीक्षण अहवालाचे विश्लेषण करा आणि संतुलित खत व्यवस्थापन सुचवा."
+        title: "खत किती वापरावे?",
+        desc: "संतुलित NPK आणि युरियाची योग्य माहिती",
+        prompt: "खत किती वापरावे?"
+      },
+      {
+        icon: "🌱",
+        crop: "sugarcane",
+        title: "ऊसाची लागवड एकरी किती करावी?",
+        desc: "बेणे संख्या, वजन आणि लागवड पद्धत",
+        prompt: "ऊसाची लागवड किती करावी?"
+      },
+      {
+        icon: "🍂",
+        crop: "auto",
+        title: "माझ्या पिकाची पाने पिवळी का पडत आहेत?",
+        desc: "संभाव्य कारणे आणि लगेच करायचे उपाय",
+        prompt: "माझ्या पिकाची पाने पिवळी का पडत आहेत?"
       },
       {
         icon: "🌾",
         crop: "auto",
-        action: "farm_profile",
-        title: "माझी शेती (My Farm)",
-        desc: "पीक, क्षेत्र व लागवड तारीख जतन करा",
-        prompt: "माझ्या शेतीची माहिती पहा किंवा अद्ययावत करा."
-      },
-      {
-        icon: "📊",
-        crop: "auto",
-        title: "उत्पादन व खर्च",
-        desc: "अपेक्षित उत्पादन व लागवड खर्चाचा अंदाज",
-        prompt: "या हंगामातील माझ्या पिकाचे अपेक्षित उत्पादन आणि लागवड खर्चाचा अंदाज द्या."
+        title: "पिकाचे उत्पादन कसे वाढवावे?",
+        desc: "पाणी, माती आणि पीक व्यवस्थापनाचा सल्ला",
+        prompt: "पिकाचे उत्पादन कसे वाढवावे?"
       }
     ],
 
@@ -621,59 +577,37 @@ export const translations = {
       {
         icon: "🔬",
         crop: "auto",
-        title: "फसल जांच (Crop Diagnosis)",
-        desc: "पत्ती के दाग और रोग की पहचान",
-        prompt: "मैं अपनी फसल की जांच करना चाहता हूँ। कृपया बताएं कौन सी फोटो या लक्षण साझा करूं।"
-      },
-      {
-        icon: "🩺",
-        crop: "auto",
-        title: "रोग सहायता (Disease Help)",
-        desc: "रोग क्यों होता है और अभी क्या करें",
-        prompt: "मेरी फसल की पत्तियों पर दाग या पीलापन दिख रहा है। क्या समस्या है और अभी क्या करूं?"
-      },
-      {
-        icon: "💊",
-        crop: "auto",
-        title: "दवाइयां (Medicines)",
-        desc: "प्रमाणित दवा, सही मात्रा और सुरक्षा",
-        prompt: "मेरी फसल के रोग के लिए कौन सी प्रमाणित दवा सुरक्षित है और इसका छिड़काव कैसे करें?"
-      },
-      {
-        icon: "🌿",
-        crop: "auto",
-        title: "जैविक उपाय (Organic Solutions)",
-        desc: "नीम, ट्राइकोडर्मा और प्राकृतिक देखभाल",
-        prompt: "रासायनिक दवा के बिना फसल को बचाने के लिए कौन से जैविक और प्राकृतिक तरीके मदद करेंगे?"
-      },
-      {
-        icon: "🌦️",
-        crop: "auto",
-        title: "मौसम (Weather)",
-        desc: "छिड़काव सुरक्षा, बारिश और सिंचाई",
-        prompt: "आज के मौसम के अनुसार छिड़काव और सिंचाई के लिए मुझे क्या करना चाहिए?"
+        title: "मेरी फसल के रोग की जांच करें।",
+        desc: "पत्ती की फोटो भेजें या लक्षण बताएं",
+        prompt: "मेरी फसल के रोग की जांच करें।"
       },
       {
         icon: "🧪",
         crop: "auto",
-        title: "मिट्टी रिपोर्ट (Soil Reports)",
-        desc: "NPK, pH और संतुलित खाद योजना",
-        prompt: "मेरी मिट्टी जांच रिपोर्ट का विश्लेषण करें और संतुलित खाद प्रबंधन बताएं।"
+        title: "खाद कितनी डालनी चाहिए?",
+        desc: "संतुलित NPK और यूरिया की सही जानकारी",
+        prompt: "खाद कितनी डालनी चाहिए?"
+      },
+      {
+        icon: "🌱",
+        crop: "sugarcane",
+        title: "गन्ने की बुवाई प्रति एकड़ कितनी करनी चाहिए?",
+        desc: "बीज गन्ने की मात्रा, वजन और तरीका",
+        prompt: "गन्ने की बुवाई कितनी करनी चाहिए?"
+      },
+      {
+        icon: "🍂",
+        crop: "auto",
+        title: "मेरी फसल के पत्ते पीले क्यों पड़ रहे हैं?",
+        desc: "संभावित कारण और तुरंत करने वाले उपाय",
+        prompt: "मेरी फसल के पत्ते पीले क्यों पड़ रहे हैं?"
       },
       {
         icon: "🌾",
         crop: "auto",
-        action: "farm_profile",
-        title: "मेरा खेत (My Farm)",
-        desc: "फसल, रकबा और बुवाई की तारीख सहेजें",
-        prompt: "मेरे खेत की जानकारी दिखाएं या अपडेट करें।"
-      },
-      {
-        icon: "📊",
-        crop: "auto",
-        title: "उपज और खर्च",
-        desc: "अनुमानित उत्पादन और खेती का खर्च",
-        prompt: "इस मौसम में मेरी फसल की अनुमानित उपज और खेती के खर्च का अनुमान बताएं।"
+        title: "फसल की उपज कैसे बढ़ाएं?",
+        desc: "सिंचाई, मिट्टी और देखभाल की सलाह",
+        prompt: "फसल की उपज कैसे बढ़ाएं?"
       }
     ],
 

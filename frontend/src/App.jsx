@@ -6,6 +6,7 @@ import FarmMemoryModal from './components/FarmMemoryModal';
 import OnboardingModal from './components/OnboardingModal';
 import KvkModal from './components/KvkModal';
 import PortalAuthModal from './components/PortalAuthModal';
+import ProfileSettingsModal from './components/ProfileSettingsModal';
 import RemindersPopover from './components/RemindersPopover';
 import {
   InlineDiagnosisCard,
@@ -120,6 +121,7 @@ export default function App() {
   const [unreadReminders, setUnreadReminders] = useState(0);
   const [activeFarmId, setActiveFarmId] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [authUser, setAuthUser] = useState(() => {
     try {
       const raw = localStorage.getItem('pikvaidya_user');
@@ -895,9 +897,7 @@ export default function App() {
 
   // Hero Greeting
   const firstName = memory?.farmer_name?.trim()?.split(' ')[0];
-  const heroHeading = firstName
-    ? t.heroGreetingNamed.replace('{name}', firstName)
-    : t.heroGreetingGuest;
+  const heroHeading = t.heroGreetingGuest;
 
   const activeThreadTitle = threads.find((th) => th.session_id === sessionId)?.title;
   const activeCropLabel = crop === 'auto' ? t.autoDetect : t[crop] || crop;
@@ -920,19 +920,8 @@ export default function App() {
         lang={lang}
         onLangChange={setLang}
         t={t}
-        isOnline={isOnline}
         threads={threads}
         activeSessionId={sessionId}
-        pinnedIds={pinnedIds}
-        onTogglePinThread={(sid) => {
-          setPinnedIds((prev) => {
-            const next = prev.includes(sid) ? prev.filter((id) => id !== sid) : [sid, ...prev];
-            try {
-              localStorage.setItem('pikvaidya_pinned_threads_v1', JSON.stringify(next));
-            } catch (_e) {}
-            return next;
-          });
-        }}
         onSelectThread={handleSelectThread}
         onRenameThread={async (sid, newTitle) => {
           await renameThread(sid, newTitle);
@@ -940,18 +929,16 @@ export default function App() {
         }}
         onDeleteThread={handleDeleteThread}
         onNewChat={handleNewChat}
-        memory={memory}
-        onOpenMemoryModal={() => setShowMemoryModal(true)}
-        onOpenOnboarding={() => setShowOnboardingModal(true)}
-        pendingSyncCount={pendingSyncCount}
         authUser={authUser}
         onOpenAuthModal={() => setShowAuthModal(true)}
+        onOpenProfileModal={() => setShowProfileModal(true)}
         onLogout={async () => {
           try {
             const refresh = localStorage.getItem('pikvaidya_refresh_token');
             await fetch('/api/v1/auth/logout', {
               method: 'POST',
               headers: authHeaders({ 'Content-Type': 'application/json' }),
+              credentials: 'include',
               body: JSON.stringify(refresh ? { refresh_token: refresh } : {})
             });
           } catch (_e) {}
@@ -983,9 +970,6 @@ export default function App() {
             <div className="topbar-breadcrumb">
               <span className="topbar-farm-name">
                 {activeThreadTitle || t.appTitle}
-              </span>
-              <span className="topbar-context-pill">
-                {activeCropLabel} · {(district || 'pune').toUpperCase()}
               </span>
             </div>
           </div>
@@ -1336,6 +1320,44 @@ export default function App() {
         onAuthSuccess={(u) => {
           setAuthUser(u);
           if (u?.preferred_language) setLang(u.preferred_language);
+        }}
+      />
+
+      <ProfileSettingsModal
+        isOpen={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        authUser={authUser}
+        lang={lang}
+        onProfileUpdated={(updatedUser) => {
+          setAuthUser(updatedUser);
+          try {
+            localStorage.setItem('pikvaidya_user', JSON.stringify(updatedUser));
+          } catch (_e) {}
+          if (updatedUser?.preferred_language) setLang(updatedUser.preferred_language);
+        }}
+        onOpenFarmMemory={() => setShowMemoryModal(true)}
+        onLogout={async () => {
+          try {
+            const refresh = localStorage.getItem('pikvaidya_refresh_token');
+            await fetch('/api/v1/auth/logout', {
+              method: 'POST',
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
+              credentials: 'include',
+              body: JSON.stringify(refresh ? { refresh_token: refresh } : {})
+            });
+          } catch (_e) {}
+          localStorage.removeItem('pikvaidya_token');
+          localStorage.removeItem('pikvaidya_refresh_token');
+          localStorage.removeItem('pikvaidya_user');
+          setAuthUser(null);
+        }}
+        onAccountDeleted={() => {
+          localStorage.removeItem('pikvaidya_token');
+          localStorage.removeItem('pikvaidya_refresh_token');
+          localStorage.removeItem('pikvaidya_user');
+          setAuthUser(null);
+          setThreads([]);
+          handleNewChat();
         }}
       />
     </div>

@@ -285,11 +285,13 @@ describe('4. Frontend architecture compliance', () => {
     const mainSrc = fs.readFileSync(path.join(SRC_ROOT, 'main.jsx'), 'utf8');
     assert.ok(mainSrc.includes('/admin'));
     assert.ok(mainSrc.includes('/technical'));
+    assert.ok(fs.existsSync(path.join(SRC_ROOT, 'components', 'ProfileSettingsModal.jsx')));
     assert.ok(sidebarSrc.includes('searchQuery'));
-    assert.ok(sidebarSrc.includes('savedThreads'));
-    assert.equal(translations.en.suggestions.length, 8);
-    assert.equal(translations.mr.suggestions.length, 8);
-    assert.equal(translations.hi.suggestions.length, 8);
+    assert.ok(sidebarSrc.includes('filteredThreads'));
+    assert.ok(sidebarSrc.includes('confirmDeleteId'));
+    assert.equal(translations.en.suggestions.length, 5);
+    assert.equal(translations.mr.suggestions.length, 5);
+    assert.equal(translations.hi.suggestions.length, 5);
     assert.ok(appSrc.includes('startLiveGpsWatch'));
     assert.ok(appSrc.includes('findNearestDistrict'));
 

@@ -279,6 +279,7 @@ async def chat_stream(
 def list_conversation_threads(
     client_key: Optional[str] = Query(None, description="Anonymous client session key"),
     client_session_key: Optional[str] = Query(None, description="Alias for client_key"),
+    q_search: Optional[str] = Query(None, alias="q", max_length=120, description="Optional search query"),
     limit: int = Query(30, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
@@ -298,6 +299,12 @@ def list_conversation_threads(
         q = q.filter(
             ConversationThread.client_session_key == eff_key,
             ConversationThread.user_id.is_(None),
+        )
+
+    if q_search and q_search.strip():
+        term = f"%{q_search.strip()}%"
+        q = q.filter(
+            (ConversationThread.title.ilike(term)) | (ConversationThread.active_crop.ilike(term))
         )
 
     threads = (
