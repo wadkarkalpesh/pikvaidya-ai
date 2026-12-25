@@ -7,7 +7,7 @@ agricultural disease information.
 
 from datetime import datetime
 from typing import Dict, Any, List, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 
 class DiseaseBase(BaseModel):
@@ -53,6 +53,20 @@ class DiseaseResponse(DiseaseBase):
     disease_id: str
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("symptoms", "causes", "favourable_conditions", "management_methods", mode="before")
+    @classmethod
+    def coerce_str_to_dict(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return {"text": v}
+        return v
+
+    @field_validator("prevention_methods", mode="before")
+    @classmethod
+    def coerce_prevention_to_dict(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return {"text": [line.strip() for line in v.splitlines() if line.strip()]}
+        return v
 
 
 class DiseaseSummaryResponse(BaseModel):
