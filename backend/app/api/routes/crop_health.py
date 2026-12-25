@@ -137,12 +137,12 @@ async def predict_crop_health(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={
                     "message": (
-                        "Could not reliably auto-identify crop (auto-detect supports Sugarcane, Tomato, Onion; select Soybean manually). "
-                        f"{ood_res['reason']} Please select the crop manually or upload a clearer leaf photograph."
+                        "Could not reliably auto-identify crop (auto-detect supports Sugarcane, Tomato, Onion, and Soybean). "
+                        f"{ood_res['reason']} Please upload a clearer leaf photograph."
                     ),
                     "message_mr": (
-                        "फोटोतील पीक आपोआप ओळखता आले नाही (ऑटो-डिटेक्टमध्ये ऊस, टोमॅटो आणि कांदा उपलब्ध आहेत; सोयाबीनसाठी पीक स्वतः निवडा). "
-                        "कृपया पिकाचा प्रकार स्वतः निवडा किंवा पानाचा अधिक स्पष्ट फोटो अपलोड करा."
+                        "फोटोतील पीक आपोआप ओळखता आले नाही (ऑटो-डिटेक्टमध्ये ऊस, टोमॅटो, कांदा आणि सोयाबीन उपलब्ध आहेत). "
+                        "कृपया पानाचा अधिक स्पष्ट फोटो अपलोड करा."
                     ),
                     "rejection_category": "ood_crop",
                     "crop_detection": ood_res,

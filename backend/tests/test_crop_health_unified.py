@@ -187,7 +187,7 @@ def test_unified_api_predict_auto_crop(client, dummy_leaf_image_bytes):
     assert res.status_code == 200, res.text
     
     json_data = res.json()
-    assert json_data["crop_type"] in ("sugarcane", "tomato", "onion")
+    assert json_data["crop_type"] in ("sugarcane", "tomato", "onion", "soybean")
     assert json_data["crop_detection_method"] == "auto_detected_classifier"
     assert "predicted_disease" in json_data
     assert json_data["model_confidence"] > 0.0

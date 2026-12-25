@@ -26,7 +26,7 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 class CropDetectionService:
     """Manages automated crop type recognition and model dispatch."""
 
-    CLASS_MAPPING = {0: "sugarcane", 1: "tomato", 2: "onion"}
+    CLASS_MAPPING = {0: "sugarcane", 1: "tomato", 2: "onion", 3: "soybean"}
 
     def __init__(self):
         self.device = torch.device("cpu")
@@ -64,10 +64,15 @@ class CropDetectionService:
             from torchvision import models
 
             checkpoint = torch.load(ckpt_path, map_location=self.device)
+            raw_mapping = checkpoint.get("class_mapping")
+            if isinstance(raw_mapping, dict) and raw_mapping:
+                self.CLASS_MAPPING = {int(k): str(v) for k, v in raw_mapping.items()}
+            num_classes = len(self.CLASS_MAPPING)
+
             mobilenet = models.mobilenet_v3_small(weights=None)
             feature_extractor = mobilenet.features
             pool = nn.AdaptiveAvgPool2d(1)
-            linear = nn.Linear(576, 3)
+            linear = nn.Linear(576, num_classes)
 
             model = nn.Sequential(
                 feature_extractor,
@@ -137,7 +142,7 @@ class CropDetectionService:
     def identify_crop_with_ood(
         self,
         image_bytes: Union[Image.Image, bytes],
-        confidence_threshold: float = 0.55,
+        confidence_threshold: float = 0.45,
         max_norm_entropy: float = 0.85,
         min_margin: float = 0.15,
     ) -> Dict[str, Any]:
@@ -182,7 +187,7 @@ class CropDetectionService:
                 f"top1-top2 margin {margin:.3f} < min {min_margin:.2f}"
             )
 
-        is_ood = len(reasons) > 0 or predicted_crop not in ("sugarcane", "tomato", "onion")
+        is_ood = len(reasons) > 0 or predicted_crop not in ("sugarcane", "tomato", "onion", "soybean")
         if is_ood:
             return {
                 "crop": "unknown",
