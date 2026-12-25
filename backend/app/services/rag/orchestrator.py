@@ -1765,13 +1765,26 @@ class LLMToolOrchestrator:
             ans_txt = str(rag_data["answer"])
             is_disease_or_chem_ans = any(
                 k in ans_txt.lower()
-                for k in ("disease:", "symptoms:", "causes:", "रोग", "लक्षणे", "बुरशी", "कीड", "अळी", "spray", "fungicide")
+                for k in ("disease:", "symptoms:", "causes:", "रोग", "लक्षणे", "बुरशी", "कीड", "अळी")
             )
-            if is_disease_or_chem_ans and resolved_crop:
+            farmer_asked_disease = any(
+                k in (crop_info.get("raw_message") or "").lower()
+                for k in (
+                    "disease", "spot", "spots", "blight", "rot", "rust", "yellow", "yellowing",
+                    "curl", "mosaic", "pest", "caterpillar", "mite", "thrips", "fungicide", "medicine",
+                    "रोग", "करपा", "तांबेरा", "कुजवा", "डाग", "पिवळी", "अळी", "कीड", "औषध",
+                    "झुलसा", "सड़न", "धब्बा", "पीले", "कीट", "इल्ली", "दवा",
+                )
+            )
+            if is_disease_or_chem_ans and resolved_crop and farmer_asked_disease:
+                inferred_dname = None
+                chunks = (rag_data or {}).get("chunks") or []
+                if chunks and isinstance(chunks[0], dict):
+                    inferred_dname = chunks[0].get("disease_name")
                 sections.append(
                     format_farmer_disease_guidance(
                         lang=lang,
-                        disease_name=resolved_crop,
+                        disease_name=inferred_dname or {"en": "Leaf spot or disease", "mr": "पानांवरील रोग किंवा डाग", "hi": "पत्तों का रोग या धब्बा"}[lang],
                         diag_result=None,
                         advisory_ak=None,
                         weather_result=weather_result,
@@ -1782,7 +1795,7 @@ class LLMToolOrchestrator:
                         has_nutrient_deficiency=has_nutrient_deficiency,
                     )
                 )
-            else:
+            elif not (weather_result and not farmer_asked_disease):
                 sections.append(ans_txt)
                 if include_urea_note:
                     sections.append(
@@ -2596,6 +2609,7 @@ class LLMToolOrchestrator:
             tool_bundle=tool_bundle,
             history_summary=recent_history_summary,
         )
+        crop_info["raw_message"] = effective_message
         synthesized_reply = llm_reply or self._synthesize_deterministic_reply(
             lang=detected_lang,
             crop_info=crop_info,
