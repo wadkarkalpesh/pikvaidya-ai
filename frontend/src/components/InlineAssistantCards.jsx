@@ -26,6 +26,7 @@ export function InlineDiagnosisCard({
   onAskKvk
 }) {
   const [showSpots, setShowSpots] = useState(false);
+  const [heatmapError, setHeatmapError] = useState(false);
   const [feedbackState, setFeedbackState] = useState(null); // 'up' | 'down' | null
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
@@ -116,8 +117,31 @@ export function InlineDiagnosisCard({
         </div>
       )}
 
+      {/* Leaf Photo Preview + Visual Confidence Meter */}
+      {(origUrl || confidence !== null) && (
+        <div className="inline-leaf-preview-strip">
+          {origUrl && (
+            <img src={origUrl} alt={t.originalPhoto} className="inline-leaf-thumb" />
+          )}
+          {confidence !== null && (
+            <div className="inline-conf-wrap">
+              <div className="inline-conf-label-row">
+                <span>{t.matchLabel || 'Confidence'}</span>
+                <span>{Math.round(confidence * 100)}%</span>
+              </div>
+              <div className="inline-conf-meter" role="progressbar" aria-valuenow={Math.round(confidence * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <div
+                  className={`inline-conf-fill ${isLowConfidence ? 'uncertain' : ''}`}
+                  style={{ width: `${Math.max(5, Math.min(100, Math.round(confidence * 100)))}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Expandable Original vs. Highlighted Spots */}
-      {heatmapUrl && (
+      {heatmapUrl && !heatmapError && (
         <div className="inline-xai-section">
           <button
             type="button"
@@ -139,7 +163,11 @@ export function InlineDiagnosisCard({
                 )}
                 <div className="inline-xai-frame">
                   <span>{t.highlightedSpots}</span>
-                  <img src={heatmapUrl} alt={t.highlightedSpots} />
+                  <img
+                    src={heatmapUrl}
+                    alt={t.highlightedSpots}
+                    onError={() => setHeatmapError(true)}
+                  />
                 </div>
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
@@ -235,6 +263,16 @@ export function InlineCitations({ sources, t }) {
           <p className="citation-excerpt-body">
             {activeSource.excerpt || activeSource.snippet || activeSource.summary || t.sourceExcerptEmpty}
           </p>
+          {activeSource.url && (
+            <a
+              href={activeSource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: '0.76rem', color: 'var(--accent-green)', fontWeight: 600, display: 'inline-block', marginTop: '0.35rem' }}
+            >
+              {activeSource.url} ↗
+            </a>
+          )}
         </div>
       )}
     </div>

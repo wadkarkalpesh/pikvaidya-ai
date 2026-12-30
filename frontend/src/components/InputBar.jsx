@@ -17,6 +17,7 @@ export default function InputBar({
   onSend,
   onStopGenerating,
   isLoading,
+  isUploading = false,
   attachedImages,
   onImagesAdd,
   onRemoveImage,
@@ -38,7 +39,8 @@ export default function InputBar({
   onToggleVoice,
   voiceError,
   onDismissVoiceError,
-  noticeMsg
+  noticeMsg,
+  onDismissNotice
 }) {
   const imageInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -117,11 +119,14 @@ export default function InputBar({
           <div className="composer-alert-banner" role="alert">
             <AlertCircle size={14} />
             <span>{voiceError || noticeMsg}</span>
-            {voiceError && onDismissVoiceError && (
+            {((voiceError && onDismissVoiceError) || (noticeMsg && onDismissNotice)) && (
               <button
                 type="button"
                 className="composer-alert-close"
-                onClick={onDismissVoiceError}
+                onClick={() => {
+                  if (voiceError && onDismissVoiceError) onDismissVoiceError();
+                  if (noticeMsg && onDismissNotice) onDismissNotice();
+                }}
                 aria-label="Dismiss"
               >
                 <X size={13} />
@@ -136,7 +141,7 @@ export default function InputBar({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          {isLoading && hasAttachments && (
+          {(isUploading || (isLoading && hasAttachments)) && (
             <div className="upload-progress-wrap">
               <div className="upload-progress-label">⏳ {t.uploadPreparing}</div>
               <div className="upload-progress-bar">

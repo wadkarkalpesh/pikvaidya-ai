@@ -13,7 +13,7 @@ export default defineConfig({
         short_name: 'PikVaidya',
         description: 'AI-powered crop pathology diagnosis, Grad-CAM visual explainability, and context-aware farming advisory.',
         theme_color: '#15803d',
-        background_color: '#f8fafc',
+        background_color: '#FAF9F5',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

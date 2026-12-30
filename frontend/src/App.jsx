@@ -106,6 +106,7 @@ export default function App() {
   const [sessionId, setSessionId] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState(null);
 
   // Inline Message Edit State
@@ -155,6 +156,11 @@ export default function App() {
       localStorage.setItem('pikvaidya_theme', theme);
     } catch (_e) {}
   }, [theme]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = lang || 'en';
+  }, [lang]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -695,6 +701,9 @@ export default function App() {
     abortControllerRef.current = controller;
 
     const imagesB64 = (userMsg.images || []).map((img) => img.base64).filter(Boolean);
+    if (imagesB64.length > 0 || userMsg.pdf?.base64) {
+      setIsUploadingAttachments(true);
+    }
     const activeDistrict = memory.location_consent ? district : undefined;
     const activeLat = memory.location_consent && gpsLocation ? gpsLocation.lat : undefined;
     const activeLon = memory.location_consent && gpsLocation ? gpsLocation.lon : undefined;
@@ -879,6 +888,7 @@ export default function App() {
         abortControllerRef.current = null;
       }
       setIsLoading(false);
+      setIsUploadingAttachments(false);
     }
   };
 
@@ -1034,7 +1044,7 @@ export default function App() {
       />
 
       {/* Main Conversational Workspace */}
-      <div className="claude-main-wrapper">
+      <main className="claude-main-wrapper">
         {/* Clean Minimal Topbar */}
         <header className="claude-topbar">
           <div className="topbar-left">
@@ -1058,6 +1068,13 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
+            {(!isOnline || pendingSyncCount > 0) && (
+              <span className={`topbar-net-pill ${!isOnline ? 'offline' : ''}`}>
+                {!isOnline
+                  ? (lang === 'mr' ? 'ऑफलाइन' : lang === 'hi' ? 'ऑफ़लाइन' : 'Offline')
+                  : `${pendingSyncCount} ${lang === 'mr' ? 'प्रलंबित' : lang === 'hi' ? 'लंबित' : 'pending'}`}
+              </span>
+            )}
             {authUser && (
               <button
                 type="button"
@@ -1222,7 +1239,7 @@ export default function App() {
 
                         {/* Streamed / Final Response Text */}
                         {msg.text && (
-                          <div className={msg.isStreaming ? 'streaming-text-block' : ''}>
+                          <div className={msg.isError ? 'assistant-error-banner' : (msg.isStreaming ? 'streaming-text-block' : '')}>
                             <MarkdownLite text={msg.text} />
                           </div>
                         )}
@@ -1385,6 +1402,7 @@ export default function App() {
             onSend={() => handleSend()}
             onStopGenerating={handleStopGenerating}
             isLoading={isLoading}
+            isUploading={isUploadingAttachments}
             attachedImages={attachedImages}
             onImagesAdd={handleImagesAdd}
             onRemoveImage={handleRemoveImage}
@@ -1407,9 +1425,10 @@ export default function App() {
             voiceError={voiceError}
             onDismissVoiceError={() => setVoiceError('')}
             noticeMsg={composerNotice}
+            onDismissNotice={() => setComposerNotice('')}
           />
         </div>
-      </div>
+      </main>
 
       {/* My Farm & Memory Modal */}
       <FarmMemoryModal
