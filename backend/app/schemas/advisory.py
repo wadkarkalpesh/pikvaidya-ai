@@ -79,6 +79,16 @@ class AdvisorySectionsAK(BaseModel):
     expert_consultation_guidance: Dict[str, str]
 
 
+class PrioritizedManagementPlan(BaseModel):
+    """Phase 6 ordered 6-tier management plan."""
+    immediate_actions: Dict[str, str]
+    cultural_and_preventive: Dict[str, str]
+    water_and_nutrient_management: Dict[str, str]
+    biological_and_non_chemical: Dict[str, str]
+    verified_chemical_treatment: Dict[str, str]
+    monitoring_and_followup: Dict[str, str]
+
+
 class ContextualAdvisoryResponse(BaseModel):
     crop_name: str
     disease_id: str
@@ -98,6 +108,7 @@ class ContextualAdvisoryResponse(BaseModel):
     biological_controls: Dict[str, List[str]]
     chemical_prescriptions: List[AdvisoryChemicalPrescription]
     advisory_sections: AdvisorySectionsAK
+    prioritized_plan: Optional[PrioritizedManagementPlan] = None
     spray_window_directive: Dict[str, str]
     expert_consultation_notice: Dict[str, str]
     statutory_disclaimer: Dict[str, str]

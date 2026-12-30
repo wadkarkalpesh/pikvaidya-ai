@@ -39,14 +39,13 @@ def test_eight_section_format_en_mr_hi():
         "en", "Early_blight", diag_result=diag, advisory_ak=advisory_ak, crop_name="tomato"
     )
     for h in (
-        "1. Your Crop:",
-        "2. Problem Found:",
-        "3. What Is Happening:",
-        "4. Why It May Be Happening:",
-        "5. How to Solve It:",
-        "6. Products You Can Use:",
-        "7. Safety:",
-        "8. Next Step:",
+        "1. What Problem Is Visible?",
+        "2. What May Be Causing It?",
+        "3. How Serious Does It Appear?",
+        "4. What Should You Do Now?",
+        "5. What Treatment Options Are Supported by Evidence?",
+        "6. What Precautions Are Necessary?",
+        "7. What Should You Check Next?",
         "Information source:",
     ):
         assert h in en
@@ -56,20 +55,19 @@ def test_eight_section_format_en_mr_hi():
     assert "7 days" in en
     assert "Early_blight" not in en
     assert "Early Blight" in en
-    assert "not a confirmed lab diagnosis" in en
+    assert "Tomato" in en
 
     mr = format_farmer_disease_guidance(
         "mr", "Early_blight", diag_result=diag, advisory_ak=advisory_ak, crop_name="tomato"
     )
     for h in (
-        "१. तुमचे पीक:",
-        "२. आढळलेली समस्या:",
-        "३. पिकावर काय परिणाम होत आहे:",
-        "४. हे का होत असावे:",
-        "५. उपाय कसा करावा:",
-        "६. वापरता येणारी औषधे / खते:",
-        "७. सुरक्षितता आणि काळजी:",
-        "८. पुढचे पाऊल:",
+        "१. कोणती समस्या दिसत आहे?",
+        "२. यामागे काय कारणे असू शकतात?",
+        "३. समस्या किती गंभीर दिसते?",
+        "४. आता काय करावे?",
+        "५. पुराव्यावर आधारित उपचार कोणते आहेत?",
+        "६. कोणती काळजी घेणे आवश्यक आहे?",
+        "७. पुढे काय तपासावे?",
         "माहितीचा स्रोत:",
     ):
         assert h in mr
@@ -81,14 +79,13 @@ def test_eight_section_format_en_mr_hi():
         "hi", "Early_blight", diag_result=diag, advisory_ak=advisory_ak, crop_name="tomato"
     )
     for h in (
-        "1. आपकी फसल:",
-        "2. मिली समस्या:",
-        "3. फसल पर क्या असर हो रहा है:",
-        "4. यह क्यों हो रहा होगा:",
-        "5. समाधान कैसे करें:",
-        "6. उपयोग किए जाने वाले उत्पाद:",
-        "7. सुरक्षा और सावधानियाँ:",
-        "8. अगला कदम:",
+        "1. क्या समस्या दिख रही है?",
+        "2. इसके क्या कारण हो सकते हैं?",
+        "3. यह समस्या कितनी गंभीर दिखती है?",
+        "4. अभी आपको क्या करना चाहिए?",
+        "5. सबूत के आधार पर कौन से उपचार उपलब्ध हैं?",
+        "6. कौन सी सावधानियां जरूरी हैं?",
+        "7. आगे क्या जांच करनी चाहिए?",
         "जानकारी का स्रोत:",
     ):
         assert h in hi
@@ -106,7 +103,7 @@ def test_uncertain_diagnosis_withholds_chemicals_and_asks_clear_photo():
     text = format_farmer_disease_guidance(
         "en", "RedRot", diag_result=diag, advisory_ak=advisory_ak, crop_name="sugarcane"
     )
-    assert "possible diagnosis, not a confirmed diagnosis" in text
+    assert "possible finding, not a confirmed diagnosis" in text
     assert "clear, close-up photo in daylight" in text
     assert UNVERIFIED_CHEMICAL_NOTICE["en"] in text
     assert "42%" not in text
@@ -115,11 +112,11 @@ def test_uncertain_diagnosis_withholds_chemicals_and_asks_clear_photo():
 def test_healthy_leaf_omits_unnecessary_sections():
     diag = {"crop": "onion", "confidence": 0.94, "is_uncertain": False, "is_healthy": True}
     text = format_farmer_disease_guidance("en", "Onion___healthy", diag_result=diag, crop_name="onion")
-    assert "1. Your Crop:" in text
-    assert "2. Problem Found:" in text
-    assert "4. Why It May Be Happening:" not in text
-    assert "6. Products You Can Use:" not in text
-    assert "7. Safety:" not in text
+    assert "1. What Problem Is Visible?" in text
+    assert "3. How Serious Does It Appear?" in text
+    assert "2. What May Be Causing It?" not in text
+    assert "5. What Treatment Options Are Supported by Evidence?" not in text
+    assert "6. What Precautions Are Necessary?" not in text
 
 
 def test_urea_fertilizer_vs_pesticide_rule():

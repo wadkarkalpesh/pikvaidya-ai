@@ -32,6 +32,7 @@ from app.schemas.advisory import (
     AdvisoryGenerateRequest,
     AdvisoryChemicalPrescription,
     AdvisorySectionsAK,
+    PrioritizedManagementPlan,
     ContextualAdvisoryResponse,
 )
 
@@ -302,6 +303,23 @@ class ContextAwareRecommendationEngine:
 
         clean_refs = self._normalize_references(disease_data.get("reference_sources", []))
 
+        prioritized_plan = PrioritizedManagementPlan(
+            immediate_actions=advisory_sections.immediate_precautions,
+            cultural_and_preventive={
+                "en": f"{advisory_sections.cultural_management.get('en', '')} {advisory_sections.preventive_management.get('en', '')}".strip(),
+                "mr": f"{advisory_sections.cultural_management.get('mr', '')} {advisory_sections.preventive_management.get('mr', '')}".strip(),
+                "hi": f"{advisory_sections.cultural_management.get('hi', '')} {advisory_sections.preventive_management.get('hi', '')}".strip(),
+            },
+            water_and_nutrient_management={
+                "en": f"{advisory_sections.irrigation_considerations.get('en', '')} {advisory_sections.nutrient_management.get('en', '')}".strip(),
+                "mr": f"{advisory_sections.irrigation_considerations.get('mr', '')} {advisory_sections.nutrient_management.get('mr', '')}".strip(),
+                "hi": f"{advisory_sections.irrigation_considerations.get('hi', '')} {advisory_sections.nutrient_management.get('hi', '')}".strip(),
+            },
+            biological_and_non_chemical=advisory_sections.biological_management,
+            verified_chemical_treatment=advisory_sections.chemical_management,
+            monitoring_and_followup=advisory_sections.monitoring_schedule,
+        )
+
         return ContextualAdvisoryResponse(
             crop_name=crop_clean,
             disease_id=disease_data.get("disease_id", f"{crop_clean}_{disease_clean.lower()}"),
@@ -321,6 +339,7 @@ class ContextAwareRecommendationEngine:
             biological_controls=biological_controls,
             chemical_prescriptions=chemical_prescriptions,
             advisory_sections=advisory_sections,
+            prioritized_plan=prioritized_plan,
             spray_window_directive=spray_directive,
             expert_consultation_notice=EXPERT_CONSULTATION_NOTICE,
             statutory_disclaimer=STATUTORY_DISCLAIMER,

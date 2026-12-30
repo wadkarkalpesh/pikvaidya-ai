@@ -58,6 +58,8 @@ async def lifespan(app: FastAPI):
                 "lab_confirmed": "ALTER TABLE diagnoses ADD COLUMN lab_confirmed BOOLEAN NOT NULL DEFAULT FALSE",
                 "lab_report_id": "ALTER TABLE diagnoses ADD COLUMN lab_report_id VARCHAR(120)",
                 "lab_institution": "ALTER TABLE diagnoses ADD COLUMN lab_institution VARCHAR(180)",
+                "parent_diagnosis_id": "ALTER TABLE diagnoses ADD COLUMN parent_diagnosis_id INTEGER",
+                "follow_up_history_json": "ALTER TABLE diagnoses ADD COLUMN follow_up_history_json TEXT",
             }
             with engine.begin() as conn:
                 for col_name, ddl in diag_migrations.items():

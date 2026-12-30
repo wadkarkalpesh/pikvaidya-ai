@@ -64,9 +64,12 @@ class DiagnosisDetailResponse(BaseModel):
     
     status: DiagnosisStatus
     notes: Optional[str] = None
+    parent_diagnosis_id: Optional[int] = None
     treatment_applied: Optional[str] = None
     health_trend: str = "not_evaluated"
     follow_up_notes: Optional[str] = None
+    follow_up_history_json: Optional[str] = None
+    verification_tier: str = "ai_predicted"
     created_at: datetime
     updated_at: datetime
 
@@ -76,6 +79,7 @@ class DiagnosisDetailResponse(BaseModel):
 class DiagnosisFollowUpRequest(BaseModel):
     health_trend: Literal["improving", "worsening", "unchanged", "not_evaluated"]
     treatment_applied: Optional[str] = Field(None, max_length=255)
+    actions_taken: Optional[str] = Field(None, max_length=500)
     follow_up_notes: Optional[str] = Field(None, max_length=1000)
 
     @model_validator(mode="after")
@@ -85,6 +89,19 @@ class DiagnosisFollowUpRequest(BaseModel):
                 "Supporting field observation (follow_up_notes) is required before marking crop condition as improving, worsening, or unchanged."
             )
         return self
+
+
+class DiagnosisFollowUpComparisonResponse(BaseModel):
+    baseline_diagnosis_id: int
+    followup_diagnosis: DiagnosisDetailResponse
+    baseline_disease_en: Optional[str] = None
+    followup_disease_en: Optional[str] = None
+    confidence_delta: Optional[float] = None
+    comparison_summary: str
+    ground_truth_notice: str = (
+        "Farmer-reported follow-up observations and AI screening comparisons are unverified field records, "
+        "not confirmed scientific or laboratory ground truth."
+    )
 
 
 class PredictResponse(BaseModel):

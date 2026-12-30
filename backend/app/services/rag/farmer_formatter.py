@@ -13,36 +13,33 @@ from typing import Any, Dict, List, Optional
 
 FARMER_SECTION_HEADERS: Dict[str, Dict[str, str]] = {
     "en": {
-        "crop": "**1. Your Crop:**",
-        "problem": "**2. Problem Found:**",
-        "symptoms": "**3. What Is Happening:**",
-        "causes": "**4. Why It May Be Happening:**",
-        "solve": "**5. How to Solve It:**",
-        "products": "**6. Products You Can Use:**",
-        "safety": "**7. Safety:**",
-        "next_step": "**8. Next Step:**",
+        "visible_problem": "**1. What Problem Is Visible?**",
+        "possible_causes": "**2. What May Be Causing It?**",
+        "seriousness": "**3. How Serious Does It Appear?**",
+        "do_now": "**4. What Should You Do Now?**",
+        "evidence_treatments": "**5. What Treatment Options Are Supported by Evidence?**",
+        "precautions": "**6. What Precautions Are Necessary?**",
+        "check_next": "**7. What Should You Check Next?**",
         "source": "**Information source:**",
     },
     "mr": {
-        "crop": "**१. तुमचे पीक:**",
-        "problem": "**२. आढळलेली समस्या:**",
-        "symptoms": "**३. पिकावर काय परिणाम होत आहे:**",
-        "causes": "**४. हे का होत असावे:**",
-        "solve": "**५. उपाय कसा करावा:**",
-        "products": "**६. वापरता येणारी औषधे / खते:**",
-        "safety": "**७. सुरक्षितता आणि काळजी:**",
-        "next_step": "**८. पुढचे पाऊल:**",
+        "visible_problem": "**१. कोणती समस्या दिसत आहे?**",
+        "possible_causes": "**२. यामागे काय कारणे असू शकतात?**",
+        "seriousness": "**३. समस्या किती गंभीर दिसते?**",
+        "do_now": "**४. आता काय करावे?**",
+        "evidence_treatments": "**५. पुराव्यावर आधारित उपचार कोणते आहेत?**",
+        "precautions": "**६. कोणती काळजी घेणे आवश्यक आहे?**",
+        "check_next": "**७. पुढे काय तपासावे?**",
         "source": "**माहितीचा स्रोत:**",
     },
     "hi": {
-        "crop": "**1. आपकी फसल:**",
-        "problem": "**2. मिली समस्या:**",
-        "symptoms": "**3. फसल पर क्या असर हो रहा है:**",
-        "causes": "**4. यह क्यों हो रहा होगा:**",
-        "solve": "**5. समाधान कैसे करें:**",
-        "products": "**6. उपयोग किए जाने वाले उत्पाद:**",
-        "safety": "**7. सुरक्षा और सावधानियाँ:**",
-        "next_step": "**8. अगला कदम:**",
+        "visible_problem": "**1. क्या समस्या दिख रही है?**",
+        "possible_causes": "**2. इसके क्या कारण हो सकते हैं?**",
+        "seriousness": "**3. यह समस्या कितनी गंभीर दिखती है?**",
+        "do_now": "**4. अभी आपको क्या करना चाहिए?**",
+        "evidence_treatments": "**5. सबूत के आधार पर कौन से उपचार उपलब्ध हैं?**",
+        "precautions": "**6. कौन सी सावधानियां जरूरी हैं?**",
+        "check_next": "**7. आगे क्या जांच करनी चाहिए?**",
         "source": "**जानकारी का स्रोत:**",
     },
 }
@@ -274,8 +271,9 @@ def format_farmer_disease_guidance(
     crop_stage: Optional[str] = None,
     include_urea_note: bool = False,
     has_nutrient_deficiency: bool = False,
+    differential_candidates: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
-    """Formats a crop disease response into the 8-section farmer-friendly standard.
+    """Formats a crop health investigation response into the 7-part farmer-friendly standard.
     Omits unnecessary sections when not relevant (e.g. healthy crops).
     """
     l = lang if lang in ("en", "mr", "hi") else "en"
@@ -301,7 +299,6 @@ def format_farmer_disease_guidance(
                     return _clean_technical_prefixes(str(val).strip())
         return default_map[l]
 
-    # 1. Your Crop
     stage_note = ""
     if crop_stage:
         stage_clean = crop_stage.replace("_", " ").strip()
@@ -310,14 +307,13 @@ def format_farmer_disease_guidance(
             "mr": f" (अवस्था: {stage_clean})",
             "hi": f" (अवस्था: {stage_clean})",
         }[l]
-    s1_crop = f"{crop_label}{stage_note}"
 
-    # 2. Problem Found
+    # 1. What Problem Is Visible?
     if is_healthy:
-        s2_problem = {
-            "en": f"No major disease seen. Your {crop_label} leaf looks healthy.",
-            "mr": f"सध्या कोणताही मोठा रोग दिसत नाही. तुमचे {crop_label} पीक निरोगी दिसत आहे.",
-            "hi": f"अभी कोई बड़ी बीमारी नहीं दिख रही है। आपकी {crop_label} की पत्ती स्वस्थ दिख रही है।",
+        s1_visible = {
+            "en": f"On your **{crop_label}**{stage_note}, the leaf looks healthy and no major disease spots are visible.",
+            "mr": f"तुमच्या **{crop_label}**{stage_note} पिकाचे पान निरोगी दिसत आहे, त्यावर रोगाचे मोठे डाग नाहीत.",
+            "hi": f"आपकी **{crop_label}**{stage_note} फसल की पत्ती स्वस्थ दिख रही है और रोग के बड़े धब्बे नहीं हैं।",
         }[l]
     elif is_uncertain:
         top_cands = (diag_result or {}).get("top_candidates") or []
@@ -330,71 +326,90 @@ def format_farmer_disease_guidance(
         if cand_names:
             cand_joined = ", ".join(cand_names)
             cand_note = {
-                "en": f" It looks closer to **{cand_joined}**, but we cannot be sure from this photo alone.",
+                "en": f" It looks closer to **{cand_joined}**, but we cannot confirm from this photo alone.",
                 "mr": f" हे **{cand_joined}** सारखे दिसते, पण फक्त या फोटोवरून खात्री देता येत नाही.",
                 "hi": f" यह **{cand_joined}** जैसा दिखता है, लेकिन सिर्फ इस फोटो से पक्का नहीं कहा जा सकता।",
             }[l]
-        s2_problem = {
+        s1_visible = {
             "en": (
-                f"This is a **possible diagnosis, not a confirmed diagnosis**.{cand_note} "
+                f"On your **{crop_label}**{stage_note}, this is a **possible finding, not a confirmed diagnosis**.{cand_note} "
                 "Please upload another clear, close-up photo in daylight so we can check better."
             ),
             "mr": (
-                f"हा **फक्त प्राथमिक अंदाज आहे, पक्के निदान नाही**.{cand_note} "
+                f"तुमच्या **{crop_label}**{stage_note} पिकावर हा **फक्त प्राथमिक अंदाज आहे, पक्के निदान नाही**.{cand_note} "
                 "कृपया दिवसाच्या उजेडात पानाचा जवळून आणखी एक स्पष्ट फोटो पाठवा."
             ),
             "hi": (
-                f"यह **सिर्फ संभावित पहचान है, पक्की पुष्टि नहीं**।{cand_note} "
+                f"आपकी **{crop_label}**{stage_note} फसल पर यह **सिर्फ संभावित पहचान है, पक्की पुष्टि नहीं**।{cand_note} "
                 "कृपया दिन की रोशनी में पत्ती की एक और साफ, नजदीकी फोटो भेजें।"
             ),
         }[l]
     else:
-        s2_problem = {
-            "en": f"Possible **{disease_label}** (this is a helpful guide, not a confirmed lab diagnosis).",
-            "mr": f"संभाव्य **{disease_label}** (हा प्राथमिक अंदाज आहे, प्रयोगशाळेचे अंतिम निदान नाही).",
-            "hi": f"संभावित **{disease_label}** (यह शुरुआती मार्गदर्शन है, प्रयोगशाला की पक्की जांच नहीं)।",
-        }[l]
-
-    # 3. What Is Happening (Symptoms)
-    if is_healthy:
-        s3_symptoms = {
-            "en": "The leaves appear green and normal without clear disease spots. Still check other plants across your field.",
-            "mr": "पाने हिरवीगार व सामान्य दिसत आहेत, त्यावर रोगाचे स्पष्ट डाग नाहीत. तरीही शेतातील इतर झाडे तपासा.",
-            "hi": "पत्ते हरे और सामान्य दिख रहे हैं, उन पर रोग के साफ धब्बे नहीं हैं। फिर भी खेत के अन्य पौधों की जांच करें।",
-        }[l]
-    elif is_uncertain:
-        s3_symptoms = {
-            "en": "Two different crop problems can look similar on a leaf. Could you tell me if the spots are dry, wet, powdery, or if you see small insects?",
-            "mr": "पानांवर दोन वेगवेगळ्या समस्या सारख्या दिसू शकतात. पानांवरील डाग कोरडे आहेत, ओलसर आहेत, पांढरी भुकटी आहे की लहान किडे दिसत आहेत?",
-            "hi": "पत्तों पर दो अलग समस्याएं एक जैसी दिख सकती हैं। क्या धब्बे सूखे हैं, गीले हैं, सफेद पाउडर जैसे हैं या छोटे कीड़े दिख रहे हैं?",
-        }[l]
-    else:
-        s3_symptoms = _pick(
+        sym_brief = _pick(
             ["problem_explanation", "disease_identification"],
             {
-                "en": f"Spots, yellowing, or drying on the leaves can weaken your {crop_label} plants and reduce your harvest if ignored.",
-                "mr": f"पानांवरील डाग, पिवळेपणा किंवा करप्यामुळे {crop_label} झाडे कमकुवत होतात आणि दुर्लक्ष केल्यास उत्पन्न घटू शकते.",
-                "hi": f"पत्तों पर धब्बे, पीलापन या सूखने से {crop_label} के पौधे कमजोर हो जाते हैं और ध्यान न देने पर उपज कम हो सकती है।",
+                "en": f"Possible **{disease_label}** on your **{crop_label}**{stage_note} (AI screening guide, not a confirmed lab diagnosis).",
+                "mr": f"तुमच्या **{crop_label}**{stage_note} पिकावर संभाव्य **{disease_label}** दिसत आहे (हा AI अंदाज आहे, प्रयोगशाळेचे पक्के निदान नाही).",
+                "hi": f"आपकी **{crop_label}**{stage_note} फसल पर संभावित **{disease_label}** दिख रहा है (यह AI मार्गदर्शन है, प्रयोगशाला की पक्की जांच नहीं)।",
             },
+        )
+        s1_visible = (
+            f"**{crop_label}**{stage_note} — **{disease_label}** ({'AI screening, not lab-confirmed' if l == 'en' else ('प्राथमिक AI अंदाज' if l == 'mr' else 'संभावित AI पहचान')}): {sym_brief}"
         )
         if rag_summary and len(rag_summary.strip()) < 300 and disease_label.lower() not in rag_summary.lower():
-            s3_symptoms = f"{s3_symptoms}\n{rag_summary.strip()}"
+            s1_visible = f"{s1_visible}\n{rag_summary.strip()}"
 
-    # 4. Why It May Be Happening (only when not healthy)
-    s4_causes = ""
+    # 2. What May Be Causing It? (Differential Causes)
+    s2_causes = ""
     if not is_healthy:
-        s4_causes = _pick(
+        base_cause = _pick(
             ["possible_causes", "cause_and_spread"],
             {
-                "en": "This often starts from infected seed or old crop leaves, high humidity, or insects carrying infection between plants.",
-                "mr": "हा त्रास बहुतेक वेळा रोगट बियाणे, शेतातील जुने अवशेष, जास्त आर्द्रता किंवा किडींमुळे पसरतो.",
-                "hi": "यह अक्सर संक्रमित बीज, खेत में बचे पुराने अवशेष, अधिक नमी या कीटों के कारण फैलता है।",
+                "en": "Similar symptoms can be caused by fungal/bacterial infection, sucking insects, nutrient deficiency, or water stress.",
+                "mr": "अशी लक्षणे बुरशीजन्य/जिवाणूजन्य रोग, रस शोषणारी कीड, अन्नद्रव्यांची कमतरता किंवा पाण्याच्या ताणामुळे दिसू शकतात.",
+                "hi": "ऐसे लक्षण फफूंद/जीवाणु रोग, रस चूसने वाले कीट, पोषक तत्वों की कमी या पानी के तनाव से हो सकते हैं।",
             },
         )
+        diff_lines: List[str] = [base_cause]
+        if isinstance(differential_candidates, list) and differential_candidates:
+            for dc in differential_candidates[:3]:
+                if isinstance(dc, dict) and dc.get("cause_name"):
+                    c_name = localize_disease_name(dc["cause_name"], l) if dc.get("category") == "biotic_disease" else dc["cause_name"]
+                    chk = dc.get("distinguishing_check") or ""
+                    diff_lines.append(f"- **{c_name}**: {chk}" if chk else f"- **{c_name}**")
+        s2_causes = "\n".join(diff_lines)
 
-    # 5. How to Solve It (clear numbered steps, most important first)
+    # 3. How Serious Does It Appear? (Honest severity — never fabricate lesion %)
     if is_healthy:
-        s5_solve = {
+        s3_seriousness = {
+            "en": "Low concern right now — the checked leaf looks healthy, but keep watching nearby plants.",
+            "mr": "सध्या धोका कमी आहे — तपासलेले पान निरोगी दिसते, पण आजूबाजूच्या झाडांवर लक्ष ठेवा.",
+            "hi": "अभी चिंता कम है — जांची गई पत्ती स्वस्थ दिखती है, लेकिन आसपास के पौधों पर नजर रखें।",
+        }[l]
+    elif is_uncertain:
+        s3_seriousness = {
+            "en": "Cannot judge seriousness from this photo alone because the visual match is uncertain.",
+            "mr": "फोटोवरून खात्रीशीर निदान नसल्याने गंभीरता अचूक सांगता येत नाही.",
+            "hi": "इस फोटो से पहचान पक्की न होने के कारण गंभीरता का सटीक आकलन नहीं किया जा सकता।",
+        }[l]
+    else:
+        weather_risk_high = isinstance(weather_result, dict) and str(weather_result.get("risk_tier") or "").upper() in ("HIGH", "CRITICAL")
+        if weather_risk_high:
+            s3_seriousness = {
+                "en": "Needs prompt attention: exact leaf damage percentage cannot be measured from one photo, but current humid weather can help the problem spread faster.",
+                "mr": "तात्काळ लक्ष देणे गरजेचे आहे: एका फोटोवरून नेमके नुकसान टक्केवारीत मोजता येत नाही, पण सध्याचे दमट हवामान रोग वेगाने पसरवू शकते.",
+                "hi": "तुरंत ध्यान देना जरूरी है: एक फोटो से सटीक नुकसान प्रतिशत नहीं मापा जा सकता, लेकिन अभी की नमी इसे तेजी से फैला सकती है।",
+            }[l]
+        else:
+            s3_seriousness = {
+                "en": "Moderate attention needed: exact damage percentage cannot be measured from one photo alone; check how many plants are affected in your field.",
+                "mr": "मध्यम काळजी आवश्यक: एका फोटोवरून नेमके नुकसान मोजता येत नाही; शेतातील किती झाडांवर त्रास आहे ते तपासा.",
+                "hi": "मध्यम ध्यान जरूरी है: एक फोटो से सटीक नुकसान नहीं मापा जा सकता; खेत में कितने पौधे प्रभावित हैं यह जांचें।",
+            }[l]
+
+    # 4. What Should You Do Now?
+    if is_healthy:
+        s4_do_now = {
             "en": (
                 "1. Keep your field clean and remove weeds around the rows.\n"
                 "2. Water near the roots in the morning and avoid waterlogging.\n"
@@ -428,30 +443,31 @@ def format_farmer_disease_guidance(
                 "hi": "खेत में पानी जमा न होने दें, पत्तों को भिगोने के बजाय जड़ों के पास पानी दें और खरपतवार हटाएं।",
             },
         )
-        step3 = _pick(
+        s4_do_now = f"1. {step1}\n2. {step2}"
+
+    # 5. What Treatment Options Are Supported by Evidence?
+    s5_treatments = ""
+    if not is_healthy:
+        bio_step = _pick(
             ["biological_management", "organic_biological_control"],
             {
-                "en": "Use recommended natural options like neem-based spray or Trichoderma where advised for your crop.",
-                "mr": "पिकानुसार शिफारस केलेला निंबोळी अर्क किंवा ट्रायकोडर्मा सारखे नैसर्गिक उपाय वापरा.",
-                "hi": "फसल के अनुसार अनुशंसित नीम आधारित घोल या ट्राइकोडर्मा जैसे प्राकृतिक उपाय अपनाएं।",
+                "en": "Natural/biological option: Use recommended neem-based spray or Trichoderma where advised for your crop.",
+                "mr": "नैसर्गिक/जैविक पर्याय: पिकानुसार शिफारस केलेला निंबोळी अर्क किंवा ट्रायकोडर्मा वापरा.",
+                "hi": "प्राकृतिक/जैविक विकल्प: फसल के अनुसार अनुशंसित नीम आधारित घोल या ट्राइकोडर्मा का उपयोग करें।",
             },
         )
-        s5_solve = f"1. {step1}\n2. {step2}\n3. {step3}"
-
-    # 6. Products You Can Use (only when relevant — omit for healthy leaf unless nutrient deficiency)
-    s6_products = ""
-    if not is_healthy:
         if is_chem_ok:
-            s6_products = _format_verified_products_block(l, crop_label, disease_label, chems)
+            chem_block = _format_verified_products_block(l, crop_label, disease_label, chems)
         else:
-            s6_products = UNVERIFIED_CHEMICAL_NOTICE[l]
+            chem_block = UNVERIFIED_CHEMICAL_NOTICE[l]
+        s5_treatments = f"{bio_step}\n\n{chem_block}"
         if include_urea_note:
-            s6_products = f"{s6_products}\n\n{format_urea_fertilizer_guidance(l, resolved_crop, has_nutrient_deficiency=has_nutrient_deficiency)}"
+            s5_treatments = f"{s5_treatments}\n\n{format_urea_fertilizer_guidance(l, resolved_crop, has_nutrient_deficiency=has_nutrient_deficiency)}"
     elif include_urea_note:
-        s6_products = format_urea_fertilizer_guidance(l, resolved_crop, has_nutrient_deficiency=has_nutrient_deficiency)
+        s5_treatments = format_urea_fertilizer_guidance(l, resolved_crop, has_nutrient_deficiency=has_nutrient_deficiency)
 
-    # 7. Safety (shown when problem found or treatment/spray discussed)
-    s7_safety = ""
+    # 6. What Precautions Are Necessary?
+    s6_precautions = ""
     if not is_healthy:
         weather_ok = True
         if isinstance(weather_result, dict) and weather_result.get("is_safe_to_spray") is False:
@@ -466,7 +482,7 @@ def format_farmer_disease_guidance(
             "hi": "सुबह या शाम के शांत मौसम में ही छिड़काव करें।",
         }[l]
 
-        s7_safety = {
+        s6_precautions = {
             "en": (
                 f"1. {weather_line}\n"
                 "2. Always wear gloves, a mask, and eye protection while mixing or spraying, and wash with soap afterward.\n"
@@ -484,8 +500,8 @@ def format_farmer_disease_guidance(
             ),
         }[l]
 
-    # 8. Next Step
-    s8_next = _pick(
+    # 7. What Should You Check Next?
+    s7_check_next = _pick(
         ["monitoring_schedule", "monitoring_recheck"],
         {
             "en": "Check your crop again in **4 to 5 days**. See if new leaves stay clean. If the problem spreads, visit your nearest Krishi Vigyan Kendra (KVK) or local agricultural officer.",
@@ -500,19 +516,16 @@ def format_farmer_disease_guidance(
         "hi": "ICAR / कृषि विश्वविद्यालय (MPKV, VNMKV, PDKV) और CIBRC दिशानिर्देश",
     }[l]
 
-    parts = [
-        f"{hdr['crop']} {s1_crop}",
-        f"{hdr['problem']}\n{s2_problem}",
-        f"{hdr['symptoms']}\n{s3_symptoms}",
-    ]
-    if s4_causes:
-        parts.append(f"{hdr['causes']}\n{s4_causes}")
-    parts.append(f"{hdr['solve']}\n{s5_solve}")
-    if s6_products:
-        parts.append(f"{hdr['products']}\n{s6_products}")
-    if s7_safety:
-        parts.append(f"{hdr['safety']}\n{s7_safety}")
-    parts.append(f"{hdr['next_step']}\n{s8_next}")
+    parts = [f"{hdr['visible_problem']}\n{s1_visible}"]
+    if s2_causes:
+        parts.append(f"{hdr['possible_causes']}\n{s2_causes}")
+    parts.append(f"{hdr['seriousness']}\n{s3_seriousness}")
+    parts.append(f"{hdr['do_now']}\n{s4_do_now}")
+    if s5_treatments:
+        parts.append(f"{hdr['evidence_treatments']}\n{s5_treatments}")
+    if s6_precautions:
+        parts.append(f"{hdr['precautions']}\n{s6_precautions}")
+    parts.append(f"{hdr['check_next']}\n{s7_check_next}")
     parts.append(f"{hdr['source']} {src}")
 
     return "\n\n".join(parts)

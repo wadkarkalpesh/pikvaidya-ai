@@ -1,5 +1,7 @@
 import io
+import json
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 from PIL import Image
@@ -18,6 +20,7 @@ from app.models.crop_cycle import CropCycle
 from app.models.diagnosis import Diagnosis, DiagnosisStatus
 from app.schemas.diagnosis import (
     DiagnosisDetailResponse,
+    DiagnosisFollowUpComparisonResponse,
     DiagnosisFollowUpRequest,
     DiagnosisSummaryResponse,
     PredictResponse,
@@ -268,10 +271,76 @@ def record_diagnosis_follow_up(
     if payload.follow_up_notes is not None:
         diagnosis.follow_up_notes = payload.follow_up_notes.strip() or None
     diagnosis.health_trend = payload.health_trend
+
+    try:
+        history = json.loads(diagnosis.follow_up_history_json) if diagnosis.follow_up_history_json else []
+        if not isinstance(history, list):
+            history = []
+    except (ValueError, TypeError):
+        history = []
+
+    history.append({
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "health_trend": payload.health_trend,
+        "treatment_applied": diagnosis.treatment_applied,
+        "actions_taken": payload.actions_taken.strip() if payload.actions_taken else None,
+        "follow_up_notes": diagnosis.follow_up_notes,
+        "is_expert_verified": False,
+    })
+    diagnosis.follow_up_history_json = json.dumps(history[-25:], ensure_ascii=False)
+
     db.add(diagnosis)
     db.commit()
     db.refresh(diagnosis)
     return diagnosis
+
+
+@router.post(
+    "/diagnostics/{diagnosis_id}/follow-up-image",
+    response_model=DiagnosisFollowUpComparisonResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload a follow-up crop image linked to an existing diagnosis for comparison",
+)
+async def upload_follow_up_image(
+    diagnosis_id: int,
+    file: UploadFile = File(...),
+    notes: Optional[str] = Form(None),
+    treatment_applied: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Links a follow-up leaf photo to a baseline diagnosis and compares AI observations without claiming ground truth."""
+    baseline = _get_user_diagnosis(diagnosis_id, current_user.id, db)
+    followup = await diagnostic_service.run_authenticated_crop_diagnosis(
+        crop_id=baseline.crop_cycle_id,
+        file=file,
+        notes=notes,
+        db=db,
+        current_user=current_user,
+    )
+    followup.parent_diagnosis_id = baseline.id
+    if treatment_applied and treatment_applied.strip():
+        followup.treatment_applied = treatment_applied.strip()[:255]
+    db.add(followup)
+    db.commit()
+    db.refresh(followup)
+
+    conf_delta = None
+    if baseline.confidence is not None and followup.confidence is not None:
+        conf_delta = round(float(followup.confidence) - float(baseline.confidence), 4)
+
+    summary = (
+        f"Baseline ({baseline.disease_name_en or 'Unknown'}, conf={baseline.confidence}) vs. "
+        f"Follow-up ({followup.disease_name_en or 'Unknown'}, conf={followup.confidence})."
+    )
+    return DiagnosisFollowUpComparisonResponse(
+        baseline_diagnosis_id=baseline.id,
+        followup_diagnosis=followup,
+        baseline_disease_en=baseline.disease_name_en,
+        followup_disease_en=followup.disease_name_en,
+        confidence_delta=conf_delta,
+        comparison_summary=summary,
+    )
 
 
 @router.delete(

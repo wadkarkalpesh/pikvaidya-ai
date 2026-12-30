@@ -49,6 +49,7 @@ from app.services.rag.agronomy_advisor import (
 )
 from app.services.rag.indexer import rag_indexer
 from app.services.rag.fact_checker import AgriculturalFactChecker
+from app.services.rag.differential_diagnosis import DifferentialDiagnosisEngine
 from app.services.crop_detector import crop_detector
 from app.services.segmentation_service import segmentation_service
 from app.services.diagnostic_service import diagnostic_service
@@ -1592,11 +1593,11 @@ class LLMToolOrchestrator:
             f"(Sugarcane, Tomato, Onion, Soybean). Respond ONLY in simple, everyday {lang_name}. "
             "COMMUNICATION & SAFETY RULES:\n"
             "1. Use short sentences and everyday farming words. NEVER use academic jargon, research-paper language, Latin pathogen names, raw percentages, JSON, or technical logs.\n"
-            "2. For crop disease or crop-problem questions, organize the answer into these 8 simple sections (omit any section that is not relevant):\n"
-            "   1. Your Crop | 2. Problem Found | 3. What Is Happening | 4. Why It May Be Happening | "
-            "5. How to Solve It (clear numbered steps, most important first) | "
-            "6. Products You Can Use (name, purpose, approved crop & disease, official label dosage, application method, protective gear, REI if given, PHI if given) | "
-            "7. Safety | 8. Next Step.\n"
+            "2. For crop disease or crop-problem questions, organize the answer into these 7 simple sections (omit any section that is not relevant):\n"
+            "   1. What Problem Is Visible? | 2. What May Be Causing It? | 3. How Serious Does It Appear? | "
+            "4. What Should You Do Now? (immediate & cultural steps) | "
+            "5. What Treatment Options Are Supported by Evidence? (biological + verified chemical label details) | "
+            "6. What Precautions Are Necessary? | 7. What Should You Check Next?\n"
             "3. ONLY cite facts, verified product names, dosages, PHI/REI days, soil values, yield ranges, and numbers present in TOOL_CONTEXT.\n"
             "4. NEVER invent product names, dosages, mixtures, or chemical instructions. If a suitable chemical treatment cannot be verified, say clearly: "
             "'We cannot verify a suitable chemical treatment right now. Please contact your local agricultural officer before applying any chemical.' (in the farmer's language).\n"
@@ -1694,6 +1695,7 @@ class LLMToolOrchestrator:
         include_urea_note: bool = False,
         has_nutrient_deficiency: bool = False,
         agronomy_reply: Optional[str] = None,
+        differential_candidates: Optional[List[Dict[str, Any]]] = None,
     ) -> str:
         """Synthesizes clean, structured, evidence-grounded markdown reply from verified tool outputs."""
         sections: List[str] = []
@@ -1766,6 +1768,7 @@ class LLMToolOrchestrator:
                     crop_stage=crop_stage,
                     include_urea_note=include_urea_note,
                     has_nutrient_deficiency=has_nutrient_deficiency,
+                    differential_candidates=differential_candidates,
                 )
             )
         elif has_rag_disease:
@@ -2588,6 +2591,17 @@ class LLMToolOrchestrator:
                         has_nutrient_deficiency = True
                         break
 
+        differential_shortlist = DifferentialDiagnosisEngine.build_differential_shortlist(
+            crop=resolved_crop,
+            diag_result=diag_result,
+            message_text=effective_message,
+            growth_stage=eff_stage,
+            weather_result=weather_result,
+            soil_result=soil_result,
+            irrigation_result=irrigation_result,
+            surveillance_result=surveillance_result,
+        )
+
         # Agricultural Fact-Checking Engine verification
         fact_report = AgriculturalFactChecker.verify_response_evidence(
             crop=resolved_crop,
@@ -2614,12 +2628,26 @@ class LLMToolOrchestrator:
             f"{m.role}: {m.content[:220]}" for m in session.history[-4:]
         ) if session.history else None
 
+        if not clarification_needed and (diag_result or differential_shortlist):
+            clarification_needed = DifferentialDiagnosisEngine.select_targeted_question(
+                lang=detected_lang,
+                resolved_crop=resolved_crop,
+                growth_stage=eff_stage,
+                irrigation_method=eff_irrigation,
+                message_text=effective_message,
+                sprayed_chemicals=crop_info.get("sprayed_chemicals"),
+                applied_fertilizers=crop_info.get("applied_fertilizers"),
+                diag_result=diag_result,
+                history_text=recent_history_summary or "",
+            )
+
         tool_bundle = {
             "crop_info": crop_info,
             "crop_stage": eff_stage,
             "farm_district": eff_district,
             "agronomy_intent": agronomy_intent,
             "agronomy_reply": agronomy_reply,
+            "differential_diagnosis": differential_shortlist,
             "diagnostic_result": diag_result,
             "diag_errors": diag_errors,
             "weather_result": weather_result,
@@ -2664,6 +2692,7 @@ class LLMToolOrchestrator:
             include_urea_note=include_urea_note,
             has_nutrient_deficiency=has_nutrient_deficiency,
             agronomy_reply=agronomy_reply,
+            differential_candidates=differential_shortlist,
         )
 
         # Update Consent-Gated FarmerMemory & DB Thread
@@ -2706,6 +2735,7 @@ class LLMToolOrchestrator:
             sources_json=sources_list,
             structured_data_json={
                 "diagnostic_result": diag_result,
+                "differential_diagnosis": differential_shortlist,
                 "weather_result": weather_result,
                 "surveillance_result": surveillance_result,
                 "irrigation_result": irrigation_result,
