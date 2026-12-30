@@ -17,28 +17,43 @@ import re
 from typing import Any, Dict, List, Optional
 
 
-FIVE_SECTION_HEADERS: Dict[str, Dict[str, str]] = {
+SEVEN_SECTION_HEADERS: Dict[str, Dict[str, str]] = {
     "en": {
         "direct": "**1. Direct Answer:**",
         "quantity": "**2. Required Quantity:**",
-        "steps": "**3. Step-by-Step Guidance:**",
-        "advice": "**4. Important Advice:**",
-        "followup": "**5. One Follow-up Question:**",
+        "why": "**3. Why Is It Needed?**",
+        "steps": "**4. How to Do It?**",
+        "advice": "**5. Important Precautions:**",
+        "source": "**6. Source:**",
+        "followup": "**7. Next Step:**",
     },
     "mr": {
         "direct": "**१. थेट उत्तर:**",
         "quantity": "**२. आवश्यक प्रमाण:**",
-        "steps": "**३. टप्प्याटप्प्याने मार्गदर्शन:**",
-        "advice": "**४. महत्त्वाचा सल्ला:**",
-        "followup": "**५. एक पुढचा प्रश्न:**",
+        "why": "**३. हे का आवश्यक आहे?**",
+        "steps": "**४. हे कसे करावे?**",
+        "advice": "**५. महत्त्वाची काळजी:**",
+        "source": "**६. स्रोत:**",
+        "followup": "**७. पुढचे पाऊल:**",
     },
     "hi": {
         "direct": "**1. सीधा उत्तर:**",
         "quantity": "**2. जरूरी मात्रा:**",
-        "steps": "**3. कदम-दर-कदम मार्गदर्शन:**",
-        "advice": "**4. जरूरी सलाह:**",
-        "followup": "**5. एक अगला सवाल:**",
+        "why": "**3. यह क्यों जरूरी है?**",
+        "steps": "**4. इसे कैसे करें?**",
+        "advice": "**5. जरूरी सावधानियां:**",
+        "source": "**6. स्रोत:**",
+        "followup": "**7. अगला कदम:**",
     },
+}
+
+# Backward-compatible alias
+FIVE_SECTION_HEADERS = SEVEN_SECTION_HEADERS
+
+DEFAULT_AGRONOMY_SOURCE: Dict[str, str] = {
+    "en": "ICAR & Maharashtra Agricultural Universities (MPKV Rahuri, VNMKV Parbhani, PDKV Akola)",
+    "mr": "भारतीय कृषी संशोधन परिषद (ICAR) व महाराष्ट्र कृषी विद्यापीठे (MPKV राहुरी, VNMKV परभणी, PDKV अकोला)",
+    "hi": "भारतीय कृषि अनुसंधान परिषद (ICAR) एवं महाराष्ट्र कृषि विश्वविद्यालय (MPKV राहुरी, VNMKV परभणी, PDKV अकोला)",
 }
 
 
@@ -49,19 +64,25 @@ def format_five_section_advice(
     steps: Optional[List[str]] = None,
     important_advice: Optional[str] = None,
     followup_question: Optional[str] = None,
+    why_needed: Optional[str] = None,
+    source: Optional[str] = None,
 ) -> str:
-    """Formats practical farming guidance into the 5-section structure, omitting unused sections."""
+    """Formats practical farming guidance into the 7-section structure, omitting unused sections."""
     l = lang if lang in ("en", "mr", "hi") else "en"
-    hdr = FIVE_SECTION_HEADERS[l]
+    hdr = SEVEN_SECTION_HEADERS[l]
     parts: List[str] = [f"{hdr['direct']}\n{direct_answer.strip()}"]
     if required_quantity and required_quantity.strip():
         parts.append(f"{hdr['quantity']}\n{required_quantity.strip()}")
+    if why_needed and why_needed.strip():
+        parts.append(f"{hdr['why']}\n{why_needed.strip()}")
     if steps:
         numbered = "\n".join(f"{idx}. {s.strip()}" for idx, s in enumerate(steps, 1) if s.strip())
         if numbered:
             parts.append(f"{hdr['steps']}\n{numbered}")
     if important_advice and important_advice.strip():
         parts.append(f"{hdr['advice']}\n{important_advice.strip()}")
+    if source and source.strip():
+        parts.append(f"{hdr['source']}\n{source.strip()}")
     if followup_question and followup_question.strip():
         parts.append(f"{hdr['followup']}\n{followup_question.strip()}")
     return "\n\n".join(parts)
@@ -729,11 +750,16 @@ def build_practical_agronomy_reply(
     if intent == "harvesting" and has_crop_stage:
         followup = None
 
+    why_txt = entry["why"].get(l) if isinstance(entry.get("why"), dict) else None
+    src_txt = entry["source"].get(l) if isinstance(entry.get("source"), dict) else DEFAULT_AGRONOMY_SOURCE[l]
+
     return format_five_section_advice(
         lang=l,
         direct_answer=entry["direct"][l],
         required_quantity=entry["quantity"][l],
+        why_needed=why_txt,
         steps=entry["steps"][l],
         important_advice=entry["advice"][l],
+        source=src_txt,
         followup_question=followup,
     )

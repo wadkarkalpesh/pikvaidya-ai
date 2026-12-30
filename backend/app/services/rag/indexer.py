@@ -17,6 +17,7 @@ Architecture:
 import math
 import re
 import os
+import time
 import hashlib
 import logging
 from pathlib import Path
@@ -219,6 +220,10 @@ class AgriculturalRAGIndexer:
         self.avg_doc_length: float = 0.0
         self.idf_cache: Dict[str, float] = {}
         self.is_indexed: bool = False
+        self._query_cache: Dict[Tuple[Any, ...], Tuple[float, List[RetrievalResult]]] = {}
+        self._cache_ttl_seconds: float = 300.0
+        self.cache_hits: int = 0
+        self.cache_misses: int = 0
 
     def build_index(self, include_knowledge_base: bool = True):
         """Builds comprehensive knowledge chunks from authoritative seed records and pipeline documents."""
@@ -425,6 +430,7 @@ class AgriculturalRAGIndexer:
             self.idf_cache[term] = max(idf, 0.1)
 
         self.is_indexed = True
+        self._query_cache.clear()
 
     def search(
         self,
@@ -441,6 +447,23 @@ class AgriculturalRAGIndexer:
         """
         if not self.is_indexed or not self.chunks:
             self.build_index_from_seeds()
+
+        cache_key = None
+        if diagnostic_context is None and weather_context is None:
+            cache_key = (
+                (query or "").strip().lower(),
+                crop_filter.lower() if isinstance(crop_filter, str) else crop_filter,
+                language_filter.lower() if isinstance(language_filter, str) else language_filter,
+                top_k,
+            )
+            cached_entry = self._query_cache.get(cache_key)
+            if cached_entry is not None:
+                cached_ts, cached_results = cached_entry
+                if (time.monotonic() - cached_ts) < self._cache_ttl_seconds:
+                    self.cache_hits += 1
+                    return cached_results
+                self._query_cache.pop(cache_key, None)
+            self.cache_misses += 1
 
         query_tokens = MultilingualTokenizer.get_subword_ngrams(query)
         query_vec = DenseSemanticEncoder.encode(query)
@@ -608,6 +631,12 @@ class AgriculturalRAGIndexer:
                     rank=rank
                 )
             )
+
+        if cache_key is not None:
+            if len(self._query_cache) >= 256:
+                oldest_key = next(iter(self._query_cache))
+                self._query_cache.pop(oldest_key, None)
+            self._query_cache[cache_key] = (time.monotonic(), results)
 
         return results
 

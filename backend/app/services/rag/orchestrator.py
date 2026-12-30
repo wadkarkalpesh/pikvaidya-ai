@@ -48,6 +48,7 @@ from app.services.rag.agronomy_advisor import (
     detect_agronomy_intent,
 )
 from app.services.rag.indexer import rag_indexer
+from app.services.rag.fact_checker import AgriculturalFactChecker
 from app.services.crop_detector import crop_detector
 from app.services.segmentation_service import segmentation_service
 from app.services.diagnostic_service import diagnostic_service
@@ -951,6 +952,11 @@ class LLMToolOrchestrator:
             limitation_notice = getattr(w_data, "limitation_notice", None) if is_stale else None
 
             duration_ms = (time.perf_counter() - start_t) * 1000.0
+            last_updated_str = (
+                insitu_telemetry.timestamp.strftime("%Y-%m-%d %H:%M UTC")
+                if insitu_telemetry and getattr(insitu_telemetry, "timestamp", None)
+                else (getattr(w_data, "timestamp", None) or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+            )
             result = {
                 "location": f"Farm #{effective_farm_id} In-Situ IoT" if insitu_telemetry else loc_name,
                 "temperature_c": temp_eval,
@@ -965,6 +971,7 @@ class LLMToolOrchestrator:
                 "soil_moisture_pct": insitu_telemetry.soil_moisture_10cm_pct if insitu_telemetry else None,
                 "is_stale_or_unavailable": is_stale,
                 "limitation_notice": limitation_notice,
+                "last_updated": last_updated_str,
             }
 
             summary_msg = (
@@ -1955,23 +1962,27 @@ class LLMToolOrchestrator:
         # 6. Weather & Spray Safety Advisory
         if weather_result and not weather_result.get("error"):
             is_safe = weather_result.get("is_safe_to_spray", False)
+            w_updated = weather_result.get("last_updated") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
             if lang == "mr":
                 spray_status = "✅ फवारणीसाठी योग्य" if is_safe else "❌ फवारणी टाळा (प्रतिकूल हवामान)"
                 weather_note = (
                     f"🌦️ **हवामान व फवारणी सल्ला ({weather_result.get('location')}):** {spray_status} | "
-                    f"तापमान: {weather_result.get('temperature_c')}°C, आर्द्रता: {weather_result.get('relative_humidity_pct')}%"
+                    f"तापमान: {weather_result.get('temperature_c')}°C, आर्द्रता: {weather_result.get('relative_humidity_pct')}%\n"
+                    f"- *शेवटचे अपडेट:* {w_updated} | *टीप: हवामानामुळे रोगाचा धोका वाढू शकतो, पण केवळ हवामानावरून कोणताही रोग निश्चित सांगता येत नाही.*"
                 )
             elif lang == "hi":
                 spray_status = "✅ छिड़काव के लिए सुरक्षित" if is_safe else "❌ छिड़काव टालें (प्रतिकूल मौसम)"
                 weather_note = (
                     f"🌦️ **मौसम एवं छिड़काव सलाह ({weather_result.get('location')}):** {spray_status} | "
-                    f"तापमान: {weather_result.get('temperature_c')}°C, नमी: {weather_result.get('relative_humidity_pct')}%"
+                    f"तापमान: {weather_result.get('temperature_c')}°C, नमी: {weather_result.get('relative_humidity_pct')}%\n"
+                    f"- *अंतिम अपडेट:* {w_updated} | *नोट: मौसम फसल में रोग का जोखिम बढ़ा सकता है, लेकिन केवल मौसम से रोग की पुष्टि नहीं की जा सकती।*"
                 )
             else:
                 spray_status = "✅ Safe to Spray" if is_safe else "❌ Avoid Spraying (Adverse Weather)"
                 weather_note = (
                     f"🌦️ **Weather & Spray Advice ({weather_result.get('location')}):** {spray_status} | "
-                    f"Temp: {weather_result.get('temperature_c')}°C, RH: {weather_result.get('relative_humidity_pct')}%"
+                    f"Temp: {weather_result.get('temperature_c')}°C, RH: {weather_result.get('relative_humidity_pct')}%\n"
+                    f"- *Last updated:* {w_updated} | *Note: Weather affects crop disease risk, but weather alone cannot confirm a disease.*"
                 )
             if weather_limitation:
                 weather_note += f"\n- ⚠️ {weather_limitation}"
@@ -2576,6 +2587,28 @@ class LLMToolOrchestrator:
                     if str(ev.get("parameter") or "").lower() in ("nitrogen", "n", "available_nitrogen"):
                         has_nutrient_deficiency = True
                         break
+
+        # Agricultural Fact-Checking Engine verification
+        fact_report = AgriculturalFactChecker.verify_response_evidence(
+            crop=resolved_crop,
+            advisory_ak=(rag_data or {}).get("advisory_ak") if isinstance(rag_data, dict) else None,
+            agronomy_intent=agronomy_intent,
+            soil_result=soil_result,
+            yield_result=yield_result,
+            economics_result=economics_result,
+        )
+        if isinstance(rag_data, dict):
+            if not fact_report.chemical_label_verified and isinstance(rag_data.get("advisory_ak"), dict):
+                rag_data["advisory_ak"]["is_chemical_permitted"] = False
+                rag_data["advisory_ak"]["chemical_prescriptions"] = []
+            existing_sources = [
+                s for s in (rag_data.get("sources") or [])
+                if not isinstance(s, dict) or AgriculturalFactChecker.is_trusted_source(s)
+            ]
+            for ts in fact_report.trusted_sources:
+                if ts not in existing_sources:
+                    existing_sources.append(ts)
+            rag_data["sources"] = existing_sources
 
         recent_history_summary = "\n".join(
             f"{m.role}: {m.content[:220]}" for m in session.history[-4:]
