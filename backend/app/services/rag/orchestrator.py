@@ -50,6 +50,10 @@ from app.services.rag.agronomy_advisor import (
 from app.services.rag.indexer import rag_indexer
 from app.services.rag.fact_checker import AgriculturalFactChecker
 from app.services.rag.differential_diagnosis import DifferentialDiagnosisEngine
+from app.services.rag.web_researcher import (
+    LiveAgriculturalWebResearcher,
+    live_web_researcher,
+)
 from app.services.crop_detector import crop_detector
 from app.services.segmentation_service import segmentation_service
 from app.services.diagnostic_service import diagnostic_service
@@ -1696,6 +1700,7 @@ class LLMToolOrchestrator:
         has_nutrient_deficiency: bool = False,
         agronomy_reply: Optional[str] = None,
         differential_candidates: Optional[List[Dict[str, Any]]] = None,
+        web_research_result: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Synthesizes clean, structured, evidence-grounded markdown reply from verified tool outputs."""
         sections: List[str] = []
@@ -2086,6 +2091,49 @@ class LLMToolOrchestrator:
                     f"- **Institutions / KVK:** {inst_names}\n"
                     f"- *{ecosystem_result.get('consent_notice')}*"
                 )
+
+        # 6e. Live Verified Internet Research (when local KB lacked coverage or query is time-sensitive)
+        if web_research_result:
+            v_sources = web_research_result.get("verified_sources") or []
+            g_sources = web_research_result.get("general_sources") or []
+            fetched_at = web_research_result.get("fetched_at", "")
+            has_conflict = bool(web_research_result.get("has_conflict"))
+
+            if v_sources:
+                hdr_w = {
+                    "mr": f"🌐 **अधिकृत ऑनलाइन कृषी संदर्भ** *(तपासलेले: {fetched_at})*:",
+                    "hi": f"🌐 **आधिकारिक ऑनलाइन कृषि संदर्भ** *(जांच समय: {fetched_at})*:",
+                    "en": f"🌐 **Verified Online Agricultural Evidence** *(Checked: {fetched_at})*:",
+                }[lang]
+                w_lines = [hdr_w]
+                for src in v_sources[:3]:
+                    w_lines.append(
+                        f"- **{src.get('organization')}** — [{src.get('title')}]({src.get('url')}) "
+                        f"({src.get('publication_date', 'Date not specified')}): {src.get('snippet', '')}"
+                    )
+                if has_conflict:
+                    w_lines.append({
+                        "mr": "- ⚠️ *टीप: विविध स्रोतांमध्ये प्रमाण किंवा आकड्यांमध्ये थोडा फरक आढळला आहे. कृपया स्थानिक कृषी अधिकाऱ्यांकडून खात्री करून घ्या.*",
+                        "hi": "- ⚠️ *नोट: अलग-अलग स्रोतों में मात्रा या आंकड़ों में कुछ अंतर दिखा है। कृपया स्थानीय कृषि अधिकारी से पुष्टि करें।*",
+                        "en": "- ⚠️ *Note: Retrieved sources show some variation in numbers. Please confirm the exact recommendation with your local agricultural officer.*",
+                    }[lang])
+                sections.append("\n".join(w_lines))
+            elif g_sources:
+                hdr_g = {
+                    "mr": f"🌐 **सामान्य वेब माहिती (अधिकृत कृषी विद्यापीठ/ICAR पुष्टी नाही)** *(तपासलेले: {fetched_at})*:",
+                    "hi": f"🌐 **सामान्य वेब जानकारी (आधिकारिक कृषि विश्वविद्यालय/ICAR पुष्टि नहीं)** *(जांच समय: {fetched_at})*:",
+                    "en": f"🌐 **General Web Results (Not Official ICAR/University Confirmed)** *(Checked: {fetched_at})*:",
+                }[lang]
+                g_lines = [hdr_g]
+                for src in g_sources[:2]:
+                    g_lines.append(f"- [{src.get('title')}]({src.get('url')}): {src.get('snippet', '')}")
+                sections.append("\n".join(g_lines))
+            else:
+                sections.append({
+                    "mr": "🌐 **ऑनलाइन पडताळणी सूचना:** सध्या या प्रश्नासाठी अधिकृत कृषी संस्थेचा (ICAR/कृषी विद्यापीठ) ठोस पुरावा ऑनलाइन उपलब्ध झाला नाही. कृपया जवळच्या कृषी विज्ञान केंद्राशी (KVK) किंवा कृषी अधिकाऱ्यांशी संपर्क साधा.",
+                    "hi": "🌐 **ऑनलाइन सत्यापन सूचना:** अभी इस प्रश्न के लिए किसी आधिकारिक कृषि संस्थान (ICAR/कृषि विश्वविद्यालय) का पक्का प्रमाण ऑनलाइन नहीं मिला। कृपया अपने नजदीकी KVK या कृषि अधिकारी से सलाह लें।",
+                    "en": "🌐 **Online Verification Notice:** Could not verify sufficient official agricultural evidence (ICAR/University/Govt) online for this query right now. Please consult your nearest KVK or agricultural officer.",
+                }[lang])
 
         # 7. Expert Referral Guidance
         if expert_result and expert_result.get("guidance"):
@@ -2498,6 +2546,36 @@ class LLMToolOrchestrator:
             yield ("tool", rag_trace.model_dump())
 
         # ------------------------------------------------------------------
+        # Tool 4b: Live Verified Internet Research (only when KB gap / time-sensitive)
+        # ------------------------------------------------------------------
+        web_research_result: Optional[Dict[str, Any]] = None
+        should_search, search_reason, is_time_sensitive = LiveAgriculturalWebResearcher.should_trigger_research(
+            query=normalized_query,
+            rag_data=rag_data,
+            agronomy_reply=agronomy_reply,
+            unsupported_crop=unsupported_crop,
+        )
+        if should_search and (is_time_sensitive or not (has_images and diag_result and not diag_result.get("is_uncertain"))):
+            w_start = time.perf_counter()
+            web_research_result = await live_web_researcher.research(
+                query=normalized_query,
+                lang=detected_lang,
+                crop=resolved_crop or unsupported_crop,
+                district=eff_district,
+                is_time_sensitive=is_time_sensitive,
+            )
+            w_ms = (time.perf_counter() - w_start) * 1000.0
+            v_cnt = len(web_research_result.get("verified_sources") or [])
+            w_trace = ToolExecutionTrace(
+                tool_name="live_web_research_tool",
+                status="SUCCESS" if not web_research_result.get("search_error") else "DEGRADED",
+                summary=f"Live research ({search_reason}): {v_cnt} authoritative source(s) verified",
+                latency_ms=round(w_ms, 2),
+            )
+            tools_invoked.append(w_trace)
+            yield ("tool", w_trace.model_dump())
+
+        # ------------------------------------------------------------------
         # Tool 5: Crop Production & Yield Intelligence
         # ------------------------------------------------------------------
         needs_yield = bool(any(kw in msg_lower for kw in YIELD_KEYWORDS))
@@ -2648,6 +2726,7 @@ class LLMToolOrchestrator:
             "agronomy_intent": agronomy_intent,
             "agronomy_reply": agronomy_reply,
             "differential_diagnosis": differential_shortlist,
+            "web_research": web_research_result,
             "diagnostic_result": diag_result,
             "diag_errors": diag_errors,
             "weather_result": weather_result,
@@ -2693,6 +2772,7 @@ class LLMToolOrchestrator:
             has_nutrient_deficiency=has_nutrient_deficiency,
             agronomy_reply=agronomy_reply,
             differential_candidates=differential_shortlist,
+            web_research_result=web_research_result,
         )
 
         # Update Consent-Gated FarmerMemory & DB Thread
@@ -2719,6 +2799,15 @@ class LLMToolOrchestrator:
             attachments.append({"type": "voice"})
 
         sources_list = (rag_data or {}).get("sources", [])
+        if web_research_result and web_research_result.get("verified_sources"):
+            for ws in web_research_result["verified_sources"]:
+                sources_list.append({
+                    "source_name": ws.get("title"),
+                    "organization": ws.get("organization"),
+                    "url": ws.get("url"),
+                    "publication_date": ws.get("publication_date"),
+                    "reliability_tier": ws.get("reliability_tier"),
+                })
         if soil_result and soil_result.get("citations"):
             for c in soil_result["citations"]:
                 if c not in sources_list:
@@ -2736,6 +2825,7 @@ class LLMToolOrchestrator:
             structured_data_json={
                 "diagnostic_result": diag_result,
                 "differential_diagnosis": differential_shortlist,
+                "web_research_result": web_research_result,
                 "weather_result": weather_result,
                 "surveillance_result": surveillance_result,
                 "irrigation_result": irrigation_result,
