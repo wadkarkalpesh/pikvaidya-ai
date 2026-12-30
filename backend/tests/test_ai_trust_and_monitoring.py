@@ -60,7 +60,7 @@ def test_uncertain_formatter_surfaces_top_k_candidates():
     text = format_farmer_disease_guidance("en", "Uncertain", diag_result=diag)
     assert "Red Rot" in text
     assert "Leaf Rust" in text
-    assert "possible diagnosis, not a confirmed diagnosis" in text
+    assert "possible finding, not a confirmed diagnosis" in text
 
 
 def test_technical_prediction_monitoring_rbac_and_metrics(

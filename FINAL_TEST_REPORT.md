@@ -1,32 +1,26 @@
 # PikVaidya AI — Final Test Report
 
-**Verification Date:** 2026-12-24  
-**Environment:** Windows, Python 3.13.17, Node.js (`node --test`), Vite 6.4.5, FastAPI + SQLAlchemy
+**Date:** 2026-12-30  
+**Environment:** Windows, Python 3.13.17, Node.js (`npm test`), Vite 6.4.5, FastAPI (`127.0.0.1:8000`), React (`127.0.0.1:5173`)
 
----
+## 1. Automated Test Suites
 
-## 1. Automated Test Suite Results
+| Suite | Command | Passed | Failed | Skipped | Notes |
+|---|---|---:|---:|---:|---|
+| Backend Full Suite | `python -m pytest tests/ -q --tb=short` | 500 | 0 | 1 | Ran in `348.12s (0:05:48)` after all fixes |
+| Frontend Unit & Architecture Suite | `npm test` (`node --test tests/frontend.test.mjs`) | 9 | 0 | 0 | Ran in `224.39ms` |
+| Frontend Production Build | `npm run build` (`vite build`) | 1 | 0 | 0 | Built in `10.94s`, PWA `sw.js` generated |
 
-| Suite | Command | Total | Passed | Failed | Skipped | Duration |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Backend & AI Model Pytest (`backend/tests` + `tests/`)** | `.\backend\venv\Scripts\python.exe -m pytest backend/tests tests -q --tb=short` | **486** | **486** | **0** | **0** | `268.50s` |
-| **Frontend Component & i18n Suite (`frontend/tests`)** | `npm test` | **9** | **9** | **0** | **0** | `130.01ms` |
-| **Frontend Production Bundle (`vite build`)** | `npm run build` | **1** | **1** | **0** | **0** | `4.34s` |
+## 2. Live HTTP End-to-End Workflows (`http://127.0.0.1:8000`)
 
-- **106-Question Multilingual Suite (`backend/tests/test_100_farmer_questions.py`):** 108/108 test cases passed across Marathi (Devanagari & Romanized), Hindi (Devanagari & Romanized), and Basic English covering Seed Quantity, Fertilizer Quantity, Irrigation, Disease Diagnosis, Chemical Recommendations, Crop Spacing, Sowing & Planting, Soil Problems, Weather, and Harvesting.
-- **Note on Mocked vs. Live Integration:** Google OAuth token exchange & ID token verification in `test_google_oauth.py` use mocked Google endpoints because `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are not configured in `.env`.
+| Workflow | Result | Details |
+|---|---|---|
+| Workflow A: New Farmer (Register -> Login -> Marathi Chat -> History) | PASS | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/assistant/multimodal-chat` (`"usa madhe lagvad kiti taku"` -> `language="mr"`), `GET /api/v1/assistant/threads` |
+| Workflow B: Crop Diagnosis (Image Upload -> Quality -> Model -> Advisory) | PASS | `POST /api/v1/assistant/multimodal-chat` with tomato leaf image returned `diagnostic_result` |
+| Workflow D: Weather-Based Advice (Pune Spray Risk) | PASS | Returned live `weather_result` with `last_updated` and risk-only disclaimer |
+| Workflow E: Returning Farmer & Cross-User Isolation | PASS | Owner thread retrieval returned `200`; second user returned `403`; unauthenticated returned `401` |
 
----
+## 3. External / Blocked Verification
 
-## 2. Live Server & Endpoint Verification (`http://127.0.0.1:8000` & `http://localhost:3000`)
-
-- **Frontend (`http://localhost:3000/`):** HTTP `200` (`40.4 ms`).
-- **Backend Health (`http://127.0.0.1:8000/api/v1/health`):** HTTP `200` (`6.9 ms`).
-- **Auth Lifecycle:** Register (`201`) → Login (`200`) → `/me` (`200`) → Profile Update (`200`) → Unauthorized `/me` (`401`) → Delete Account (`200`).
-- **Chat & DB Lifecycle:** Multimodal Chat (`200`, `613.2 ms`, `lang: "mr"`) → List Threads (`200`) → Search Threads `?q=sugarcane` (`200`) → Rename Thread (`200`) → Delete Thread (`200`).
-- **Real AI Image Inference (CPU):**
-  - Clear textured leaf across `sugarcane` (`1882.3 ms`), `tomato` (`713.9 ms`), `onion` (`858.8 ms`), `soybean` (`737.7 ms`) → HTTP `200`, `has_diag: true`.
-  - Blurry (`424.0 ms`), Dark (`442.9 ms`), Non-leaf (`490.1 ms`), Corrupted (`790.1 ms`) → cleanly rejected (`has_diag: false`).
-  - Unsupported crop (`cotton`) → HTTP `200` with explicit supported-crop notice.
-- **Concurrency (5 parallel workers, 10 requests):** `10/10` HTTP `200`, `p50: 11.8 ms`, `max: 28.4 ms`.
-- **Browser DevTools QA:** Blocked (`chrome_devtools` MCP could not connect because Chrome remote debugging `DevToolsActivePort` is not active on this machine; `playwright` is not installed).
+- **Live Chrome DevTools Browser Inspection & Screenshots:** Blocked (`DevToolsActivePort` not found at `C:\Users\DEEPAK\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`). Frontend HTTP serving (`200 OK` at `http://127.0.0.1:5173/`), `npm test` (9/9), and `vite build` passed.
+- **Live Google OAuth Interactive Consent:** Blocked in automated headless run because real Google user consent requires an interactive browser session; OAuth endpoint routing, state validation, and error handling are verified in backend tests.

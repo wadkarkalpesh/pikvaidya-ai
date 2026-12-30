@@ -10,6 +10,7 @@ Validates:
 
 import os
 import io
+from pathlib import Path
 import numpy as np
 import pytest
 import onnx
@@ -54,7 +55,8 @@ class TestPhase8EdgeModels:
         ("onion", "onion_mobilenetv3_large_int8.onnx", 4),
     ])
     def test_model_files_exist_and_valid_onnx(self, crop, filename, expected_classes):
-        path = os.path.join("models", filename)
+        repo_root = Path(__file__).resolve().parents[2]
+        path = str(repo_root / "models" / filename)
         assert os.path.exists(path), f"Quantized model file missing: {path}"
         assert os.path.getsize(path) > 10 * 1024 * 1024, f"Model file too small: {path}"
 
@@ -147,7 +149,8 @@ class TestPhase8PWAArtifacts:
     """Verifies production PWA service worker and Web App Manifest build artifacts."""
 
     def test_pwa_dist_files_exist(self):
-        dist_dir = os.path.join("frontend", "dist")
+        repo_root = Path(__file__).resolve().parents[2]
+        dist_dir = str(repo_root / "frontend" / "dist")
         assert os.path.exists(dist_dir), "frontend/dist not found"
 
         sw_path = os.path.join(dist_dir, "sw.js")

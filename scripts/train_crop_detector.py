@@ -33,6 +33,17 @@ def load_manifest_paths(crop_name: str, split: str, limit: int) -> list[str]:
                     p = Path.cwd() / p
                 if p.exists():
                     paths.append(str(p))
+    if crop_name == "onion":
+        onion_dir = Path("onion_dataset") / "processed" / split
+        if onion_dir.exists():
+            extra = [str(p) for p in onion_dir.rglob("*.jpg")] + [str(p) for p in onion_dir.rglob("*.jpeg")]
+            random.shuffle(extra)
+            if paths:
+                half = limit // 2
+                random.shuffle(paths)
+                paths = paths[:half] + extra[: limit - half]
+            else:
+                paths = extra
     random.shuffle(paths)
     return paths[:limit]
 

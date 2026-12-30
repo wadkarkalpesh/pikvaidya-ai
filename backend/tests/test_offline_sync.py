@@ -108,7 +108,7 @@ async def test_offline_sync_auto_crop_detection():
         assert resp.status_code == 200
         result = resp.json()
 
-        assert result["crop_type"] in ["sugarcane", "tomato", "onion"]
+        assert result["crop_type"] in ["sugarcane", "tomato", "onion", "soybean"]
         assert result["captured_at"] == offline_timestamp
         assert result["is_offline_synced"] is True
 

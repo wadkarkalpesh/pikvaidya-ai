@@ -134,7 +134,9 @@ uploads_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
 # Model serving for Edge AI / PWA offline model caching
-models_dir = Path("models")
+models_dir = _backend_dir.parent / "models"
+if not models_dir.exists():
+    models_dir = Path("models")
 if models_dir.exists():
     app.mount("/models", StaticFiles(directory=str(models_dir)), name="models")
 

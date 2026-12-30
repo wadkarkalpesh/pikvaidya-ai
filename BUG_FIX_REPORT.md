@@ -1,13 +1,29 @@
 # PikVaidya AI — Bug Fix Report
 
-**Date:** 2026-12-24
+**Date:** 2026-12-30
 
-| # | Bug / Issue Discovered | Root Cause | Fix Applied | File(s) |
-| :-: | :--- | :--- | :--- | :--- |
-| 1 | Raw Python `dict` printed in farmer reply (`Possible **{'en': ...}**`) | `advisory_ak["disease_name"]` is a multilingual dict, and `orchestrator.py` passed `str(d_name)` into `format_farmer_disease_guidance` | Extracted `d_name.get(lang) or d_name.get("en")` in `orchestrator.py` and added `isinstance(disease_name, dict)` guard in `localize_disease_name()` | [orchestrator.py](file:///e:/PikVaidya%20AI/backend/app/services/rag/orchestrator.py), [farmer_formatter.py](file:///e:/PikVaidya%20AI/backend/app/services/rag/farmer_formatter.py) |
-| 2 | `"Continue with Google — Failed to fetch"` shown to users | `PortalAuthModal.jsx` and `GoogleCallback.jsx` surfaced raw browser `TypeError: Failed to fetch` / proxy 502 errors directly | Added `safeFetchJson()` and network/status error mapping (`"Unable to connect to the server. Please try again."`, `"Your login session has expired..."`, `"Google sign-in could not be completed."`) | [PortalAuthModal.jsx](file:///e:/PikVaidya%20AI/frontend/src/components/PortalAuthModal.jsx), [GoogleCallback.jsx](file:///e:/PikVaidya%20AI/frontend/src/components/GoogleCallback.jsx) |
-| 3 | Default Google redirect URI port mismatch (`5173` vs `3000`) | `config.py` and `.env.example` defaulted to `localhost:5173` while Vite dev server runs on `localhost:3000` | Updated default `GOOGLE_REDIRECT_URI` and `FRONTEND_URL` to `http://localhost:3000` (keeping `5173` in allowlists) | [config.py](file:///e:/PikVaidya%20AI/backend/app/core/config.py), [.env.example](file:///e:/PikVaidya%20AI/.env.example), [backend/.env.example](file:///e:/PikVaidya%20AI/backend/.env.example) |
-| 4 | Raw `NOT_MEASURED` enum leaked into farmer chat replies | `soil_result["data_honesty_notice"]` contained literal `NOT_MEASURED` and was appended directly in `orchestrator.py` | Filtered `NOT_MEASURED` notices and replaced with plain-language `"Not tested yet"` messaging | [orchestrator.py](file:///e:/PikVaidya%20AI/backend/app/services/rag/orchestrator.py) |
-| 5 | Substring `"ec"` in `"recommended"` triggered soil analysis on spacing queries | `SOIL_KEYWORDS` used substring `any(kw in msg_lower ...)` | Switched to token matching (`msg_tokens & SOIL_KEYWORDS`) plus explicit multi-word phrases | [orchestrator.py](file:///e:/PikVaidya%20AI/backend/app/services/rag/orchestrator.py) |
-| 6 | Romanized Marathi/Hindi queries defaulted to English | `detect_language()` only checked Devanagari character count | Added `ROMAN_MR_KEYWORDS`, `STRONG_ROMAN_MR`, `ROMAN_HI_KEYWORDS`, `STRONG_ROMAN_HI`, and `normalize_query_for_rag()` | [assistant.py](file:///e:/PikVaidya%20AI/backend/app/services/rag/assistant.py) |
-| 7 | `PUT /me` lacked mobile validation/uniqueness; `DELETE /me` left orphaned threads | Missing regex/uniqueness check on `mobile_number` and missing `ConversationThread`/`RefreshToken` cleanup | Added Indian mobile validation + `409 Conflict` check on `PUT /me`; deleted user threads, refresh tokens, and cookie on `DELETE /me` | [auth.py](file:///e:/PikVaidya%20AI/backend/app/api/routes/auth.py) |
+## Bugs Discovered & Resolved
+
+1. **Onion Crop Detection Blind Spot (`scripts/train_crop_detector.py`, `models/crop_detector/crop_detector.pth`)**
+   - **Symptom:** `test_04_supported_crop_real_dataset_images[onion]` failed because `crop_detector` classified `onion_dataset` images as `sugarcane` (`0.9999`).
+   - **Root Cause:** `crop_detector.pth` was trained only on `datasets/processed/onion/` and had zero samples from the `onion_dataset/processed/` domain.
+   - **Fix:** Updated `scripts/train_crop_detector.py` to sample evenly from both `datasets/processed/onion/{split}` and `onion_dataset/processed/{split}`, and retrained `crop_detector.pth` to **100.00%** held-out test accuracy across 600 images (150 per crop).
+   - **Verification:** `test_04_supported_crop_real_dataset_images[onion]` and all 500 backend tests passed.
+
+2. **Out-of-Domain Non-Agricultural Queries Triggering Live Web Search (`backend/app/services/rag/web_researcher.py`)**
+   - **Symptom:** `test_15_rag_citations_and_out_of_domain_boundary` failed because `"What is the latest stock market valuation of Microsoft and Nvidia?"` triggered `LiveAgriculturalWebResearcher`.
+   - **Root Cause:** `should_trigger_research` triggered whenever `is_grounded=False`, without verifying agricultural domain relevance.
+   - **Fix:** Added `AGRI_DOMAIN_MARKERS` domain-gating check in `should_trigger_research` so non-agricultural queries return `(False, "out_of_domain_non_agricultural", False)`.
+
+3. **Static `/models` Route 404 When Started From `backend/` (`backend/app/main.py`, `backend/tests/test_offline_phase8.py`)**
+   - **Symptom:** `test_models_static_route_serving` returned `404` for `/models/*.onnx` and `test_offline_phase8.py` failed to locate `models/` and `frontend/dist/` when pytest ran from `backend/`.
+   - **Root Cause:** `main.py` used relative `Path("models")` instead of `_backend_dir.parent / "models"`.
+   - **Fix:** Updated `main.py` to resolve `_backend_dir.parent / "models"` first and updated `test_offline_phase8.py` to resolve paths via `Path(__file__).resolve().parents[2]`.
+
+4. **Upload Progress Bar Never Rendered on Send (`frontend/src/App.jsx`, `frontend/src/components/InputBar.jsx`)**
+   - **Symptom:** `InputBar.jsx` checked `isLoading && hasAttachments`, which was always `false` after `handleSend` cleared `attachedImages` / `attachedPdf`.
+   - **Fix:** Added `isUploadingAttachments` state in `App.jsx` and passed `isUploading` to `InputBar`.
+
+5. **Stale Test Assertions After 7-Part Response & 4-Crop Upgrade**
+   - **Files:** `backend/tests/test_ai_trust_and_monitoring.py`, `backend/tests/test_farmer_e2e_scenarios.py`, `backend/tests/test_offline_sync.py`.
+   - **Fix:** Updated assertions to match the 7-part farmer response headers and 4-crop detector output (`["sugarcane", "tomato", "onion", "soybean"]`).

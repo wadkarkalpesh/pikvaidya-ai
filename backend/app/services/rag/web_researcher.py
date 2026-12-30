@@ -80,6 +80,20 @@ TIME_SENSITIVE_MARKERS = (
     "alert", "warning", "forecast", "इशारा", "चेतावनी",
 )
 
+AGRI_DOMAIN_MARKERS = (
+    "crop", "farm", "farmer", "soil", "seed", "sow", "plant", "spacing", "fertilizer",
+    "manure", "urea", "npk", "drip", "irrigat", "water", "rain", "weather", "harvest",
+    "yield", "leaf", "leaves", "stem", "root", "blight", "rot", "rust", "mosaic", "spot",
+    "pest", "insect", "fungus", "fungicide", "pesticide", "herbicide", "spray", "weed",
+    "sugarcane", "tomato", "onion", "soybean", "cotton", "wheat", "rice", "banana", "grape",
+    "pomegranate", "turmeric", "ginger", "maize", "gram", "chilli", "kvk", "icar", "mpkv",
+    "पीक", "शेत", "माती", "बियाणे", "लागवड", "खत", "पाणी", "हवामान", "काढणी", "उत्पादन",
+    "पान", "रोग", "कीड", "फवारणी", "औषध", "ऊस", "टोमॅटो", "कांदा", "सोयाबीन", "डाळिंब",
+    "फसल", "खेत", "मिट्टी", "बीज", "बुवाई", "खाद", "सिंचाई", "मौसम", "कटाई", "उपज",
+    "पत्ती", "रोग", "कीट", "छिड़काव", "दवा", "गन्ना", "टमाटर", "प्याज", "सोयाबीन",
+    "usa", "kanda", "shet", "khat", "pani", "lagvad", "pyaj", "ganna", "khad",
+)
+
 PII_PATTERNS = (
     re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"\b(?:\+91[-\s]?)?[6-9]\d{9}\b"),
@@ -182,6 +196,9 @@ class LiveAgriculturalWebResearcher:
 
         if unsupported_crop:
             return True, f"crop_outside_local_models:{unsupported_crop}", False
+
+        if not any(tok in q_l for tok in AGRI_DOMAIN_MARKERS):
+            return False, "out_of_domain_non_agricultural", False
 
         if not isinstance(rag_data, dict) or not rag_data.get("is_grounded"):
             return True, "missing_or_insufficient_local_kb", False
